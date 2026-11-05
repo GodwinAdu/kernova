@@ -20,6 +20,9 @@ import { parseInstructions, selectInstructions } from './dynamic-instructions.js
 import { createWebSocketServer } from './websocket.js';
 import { cronMatches, getNextCronTime } from './cron.js';
 import { discoverMiddleware, type DiscoveredMiddleware } from './middleware-pipeline.js';
+import { prepareArguments, toJsonSchema as toolParametersSchema } from './tool-schema.js';
+import { createToolStore } from './tool-store.js';
+import type { ToolContext } from '../types/tool.js';
 import { submitInContext, toolRequestFields } from './request-context.js';
 import { MCPManager } from '../mcp/mcp-manager.js';
 import {
@@ -218,6 +221,19 @@ export async function createServer(options: ServerOptions = {}) {
   // Register discovered agents with the kernel
   const agentRouteMap = new Map<string, string>(); // route → definitionId
 
+  // What every tool's execute() receives: request info, env, a logger, and the app's tool store
+  // (PostgreSQL when the app has a database, else kernova-data/tool-store.json; opened on first use)
+  const toolStore = createToolStore({
+    url: config.memory?.url || process.env.DATABASE_URL,
+    path: `${projectRoot}/kernova-data/tool-store.json`,
+  });
+  const toolContext = (toolName: string): ToolContext => ({
+    ...toolRequestFields(),
+    env: process.env as Record<string, string | undefined>,
+    log: (msg: string) => console.log(`  [tool:${toolName}] ${msg}`),
+    store: toolStore,
+  });
+
   // Skills and MCP servers: a skill adds instructions, knowledge, tools, and MCP requirements to its agent
   const mcpManager = new MCPManager();
   await mcpManager.discoverFromDirectory(projectRoot);
@@ -242,11 +258,12 @@ export async function createServer(options: ServerOptions = {}) {
             name: tool.id,
             description: tool.description,
             parameters: tool.parameters,
-            execute: (params: Record<string, unknown>) => tool.execute(params, {
-              ...toolRequestFields(),
-              env: process.env as Record<string, string | undefined>,
-              log: (msg: string) => console.log(`  [tool:${tool.id}] ${msg}`),
-            }),
+            execute: async (params: Record<string, unknown>) => {
+              // Arguments that don't fit the parameters go back to the model as an error
+              const prepared = prepareArguments(tool.parameters as any, params);
+              if (!prepared.ok) return { error: prepared.error };
+              return tool.execute(prepared.params, toolContext(tool.id));
+            },
           }],
         }).catch(() => { /* already registered by another agent using the same skill */ });
       }
@@ -335,24 +352,13 @@ export async function createServer(options: ServerOptions = {}) {
           id: cleanId,
           name: cleanId,
           description: tool.definition.description,
-          parameters: {
-            type: 'object',
-            properties: Object.fromEntries(
-              Object.entries(tool.definition.parameters).map(([name, param]) => [
-                name,
-                { type: param.type, description: param.description },
-              ])
-            ),
-            required: Object.entries(tool.definition.parameters)
-              .filter(([_, param]) => param.required)
-              .map(([name]) => name),
-          },
+          // With each parameter's enum, default, and array item type, so the model knows them
+          parameters: toolParametersSchema(tool.definition.parameters),
           execute: async (params: Record<string, unknown>) => {
-            const result = await tool.definition.execute(params as any, {
-              ...toolRequestFields(),
-              env: process.env as Record<string, string | undefined>,
-              log: (msg: string) => console.log(`  [tool:${tool.name}] ${msg}`),
-            });
+            // Arguments that don't fit the parameters go back to the model as an error
+            const prepared = prepareArguments(tool.definition.parameters, params);
+            if (!prepared.ok) return { error: prepared.error };
+            const result = await tool.definition.execute(prepared.params as any, toolContext(tool.name));
 
             // Auto-persist tool results to memory (only if config.memory.autoSave is enabled)
             const shouldPersistTool = config.memory && (config.memory as any).autoSave === true;

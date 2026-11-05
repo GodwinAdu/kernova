@@ -3,6 +3,7 @@
  * per request — middleware, skills, MCP servers, model selection, and budgets.
  */
 
+import { toJsonSchema } from './tool-schema.js';
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname, isAbsolute, resolve } from 'node:path';
 import { createProvider, resolveProviderAlias, type KernovaKernel, type ModelProvider } from '@kernova/core';
@@ -174,17 +175,8 @@ export async function loadAgentSkills(names: string[], projectRoot: string): Pro
   return result;
 }
 
-/** Accepts a JSON Schema object or a framework-style map of { name: { type, description, required } } */
-export function toJsonSchema(parameters: Record<string, unknown> | undefined): Record<string, unknown> {
-  if (!parameters) return { type: 'object', properties: {} };
-  if (parameters.type === 'object') return parameters;
-  const entries = Object.entries(parameters) as Array<[string, { type?: string; description?: string; required?: boolean }]>;
-  return {
-    type: 'object',
-    properties: Object.fromEntries(entries.map(([key, p]) => [key, { type: p.type ?? 'string', description: p.description }])),
-    required: entries.filter(([, p]) => p.required).map(([key]) => key),
-  };
-}
+/** Accepts a JSON Schema object or a framework-style map of { name: { type, description, required, enum, ... } } */
+export { toJsonSchema } from './tool-schema.js';
 
 function safeId(name: string): string {
   return name.replace(/[^a-zA-Z0-9_-]/g, '_');

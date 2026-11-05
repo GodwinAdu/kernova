@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **`ctx.store` for tools:** persistent key-value storage (`get`, `set`, `delete`, `list`) shared by an app's tools. It uses PostgreSQL when the app has a database (`memory.url` or `DATABASE_URL`, table `kernova_tool_store`) and `kernova-data/tool-store.json` otherwise, so a tool can remember things without database code
+- **Typed tool arguments:** `defineTool` infers the type of each `execute` argument from `parameters` (enums become unions; required parameters and ones with a `default` are always present). `defineTool<MyArgs>(...)` still works
+- **`runTool(tool, args, options)`** runs a tool as an agent would (argument checks, an in-memory store, captured logs) for tests; `memoryToolStore()` makes a store to pass in
+
+### Changed
+
+- **Tool arguments are checked before `execute` runs.** Missing required arguments, and values that don't fit their type or `enum`, go back to the model as an error instead of reaching your code; numbers and booleans sent as text are converted, `enum` values match regardless of case, and defaults fill in missing arguments
+- `ToolContext` has a new required `store` field. Code that calls a tool's `execute` directly needs to pass one (`memoryToolStore()`), or use `runTool`
+
+### Fixed
+
+- **Tool schemas sent to the model left out each parameter's `enum`, `default`, and array `items`,** so models didn't see a parameter's allowed values, and an `array` parameter had no item type (which OpenAI rejects)
+
 ## [2.0.1] — 2026-11-04
 
 Releases: `@kernova/framework` 2.0.1, `@kernova/cli` 1.2.1.

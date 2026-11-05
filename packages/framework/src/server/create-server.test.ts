@@ -4,7 +4,7 @@
  */
 
 import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync, readFileSync } from 'node:fs';
 import { createServer as createHttpServer, type Server } from 'node:http';
 import { once } from 'node:events';
 import { tmpdir } from 'node:os';
@@ -27,6 +27,16 @@ function startFakeOllama(): Promise<{ server: Server; url: string; requests: Cha
       const body = raw ? JSON.parse(raw) : {};
       if (req.url === '/api/chat') {
         requests.push(body);
+        // Call the notebook tool with the arguments a test chose (once per conversation)
+        const notebook = (body.tools ?? []).find((t: any) => String(t.function?.name).includes('notebook'));
+        if (notebook && !body.messages.some((m: any) => m.role === 'tool')) {
+          res.writeHead(200, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({
+            message: { role: 'assistant', content: '', tool_calls: [{ function: { name: notebook.function.name, arguments: (globalThis as any).__notebookArgs } }] },
+            done: true, prompt_eval_count: 10, eval_count: 5,
+          }));
+          return;
+        }
         // Call the test tool when it's offered and hasn't been called yet in this conversation
         const whoami = (body.tools ?? []).find((t: any) => String(t.function?.name).includes('whoami'));
         if (whoami && !body.messages.some((m: any) => m.role === 'tool')) {
@@ -110,6 +120,26 @@ function writeProject(root: string, ollamaUrl: string): void {
     },
   };`);
   file('agents/tooly.agent.js', `export default { name: 'Tooly', instructions: 'Use whoami.', tools: ['whoami'], middleware: [] };`);
+  // A tool with typed parameters that keeps its notes in ctx.store
+  file('tools/notebook.js', `export default {
+    name: 'notebook',
+    description: 'Keep notes',
+    parameters: {
+      action: { type: 'string', description: 'add or list', required: true, enum: ['add', 'list'] },
+      entry: { type: 'string', description: 'The note' },
+      priority: { type: 'number', description: 'Priority', default: 1 },
+      tags: { type: 'array', description: 'Tags' },
+    },
+    execute: async (params, ctx) => {
+      globalThis.__notebookCalls.push(params);
+      const notes = (await ctx.store.get('notebook:notes')) ?? [];
+      if (params.action === 'list') return { notes };
+      notes.push({ entry: params.entry, priority: params.priority });
+      await ctx.store.set('notebook:notes', notes);
+      return { saved: notes.length };
+    },
+  };`);
+  file('agents/notey.agent.js', `export default { name: 'Notey', instructions: 'Keep notes.', tools: ['notebook'], middleware: [] };`);
   file('agents/triggers/ping.js', `export default {
     name: 'ping', event: 'test.ping', agent: 'tooly', goal: 'Ping goal', cooldown: 1,
     when: () => globalThis.__allowPing === true,
@@ -132,6 +162,7 @@ describe('framework server', () => {
 
   beforeAll(async () => {
     (globalThis as any).__toolCalls = [];
+    (globalThis as any).__notebookCalls = [];
     (globalThis as any).__allowPing = false;
     vi.spyOn(console, 'log').mockImplementation(() => {});
     root = mkdtempSync(join(tmpdir(), 'kernova-fw-'));
@@ -207,6 +238,36 @@ describe('framework server', () => {
     expect(res.status).toBe(200);
     expect(await res.text()).toContain('reply from default-model');
     expect(ollama.requests.at(-1)).toMatchObject({ model: 'default-model', stream: true });
+  });
+
+  it("tells the model each parameter's enum, default, and array item type", async () => {
+    (globalThis as any).__notebookArgs = { action: 'list' };
+    expect((await post('/agents/notey', { input: 'show notes', threadId: 'nb0' })).status).toBe(200);
+    const offered = ollama.requests.find(r => (r as any).tools?.some((t: any) => t.function.name.includes('notebook'))) as any;
+    const schema = offered.tools.find((t: any) => t.function.name.includes('notebook')).function.parameters;
+    expect(schema.properties.action).toEqual({ type: 'string', description: 'add or list', enum: ['add', 'list'] });
+    expect(schema.properties.priority).toMatchObject({ type: 'number', default: 1 });
+    expect(schema.properties.tags).toMatchObject({ type: 'array', items: { type: 'string' } });
+    expect(schema.required).toEqual(['action']);
+  });
+
+  it('converts the arguments the model sends and gives tools a persistent store', async () => {
+    (globalThis as any).__notebookCalls = [];
+    (globalThis as any).__notebookArgs = { action: 'ADD', entry: 'buy milk', priority: '2', tags: 'home, errands' };
+    expect((await post('/agents/notey', { input: 'note: buy milk', threadId: 'nb1' })).status).toBe(200);
+    expect((globalThis as any).__notebookCalls).toEqual([{ action: 'add', entry: 'buy milk', priority: 2, tags: ['home', 'errands'] }]);
+
+    const stored = JSON.parse(readFileSync(join(root, 'kernova-data', 'tool-store.json'), 'utf8'));
+    expect(stored['notebook:notes']).toEqual([{ entry: 'buy milk', priority: 2 }]);
+  });
+
+  it("doesn't run a tool whose arguments don't fit, and tells the model why", async () => {
+    (globalThis as any).__notebookCalls = [];
+    (globalThis as any).__notebookArgs = { action: 'delete' };
+    expect((await post('/agents/notey', { input: 'delete my notes', threadId: 'nb2' })).status).toBe(200);
+    expect((globalThis as any).__notebookCalls).toEqual([]);
+    const toolMessage = ollama.requests.at(-1)!.messages.find(m => (m as any).role === 'tool');
+    expect(JSON.parse(String(toolMessage?.content)).error).toContain('"action" must be one of: add, list');
   });
 
   it('tells tools which thread, user, and agent a request is for', async () => {

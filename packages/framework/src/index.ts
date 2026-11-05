@@ -11,6 +11,11 @@
 // Core definition APIs
 export { defineAgent } from './define-agent.js';
 export { defineTool } from './define-tool.js';
+export type { TypedToolDefinition } from './define-tool.js';
+export { runTool } from './run-tool.js';
+export type { RunToolOptions, RunToolResult } from './run-tool.js';
+export { memoryToolStore } from './server/tool-store.js';
+export { prepareArguments } from './server/tool-schema.js';
 export { defineMemory } from './define-memory.js';
 export { defineMemoryConfig } from './memory/index.js';
 export { defineConfig } from './config/index.js';
@@ -41,6 +46,9 @@ export type {
   ToolContext,
   ToolParameter,
   ToolParameters,
+  ToolParameterValue,
+  ToolStore,
+  InferToolParams,
 } from './types/tool.js';
 
 export type {
