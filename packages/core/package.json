@@ -1,6 +1,6 @@
 {
     "name": "@kernova/core",
-    "version": "2.0.0",
+    "version": "2.1.0",
     "description": "Kernova Core - The AI Agent Runtime Engine",
     "keywords": [
         "kernova",
@@ -41,7 +41,7 @@
         "prepublishOnly": "npm run build"
     },
     "dependencies": {
-        "@kernova/types": "^1.1.0",
+        "@kernova/types": "^1.2.0",
         "better-sqlite3": "^13.0.3",
         "cron-parser": "^5.10.3",
         "ws": "^8.18.0",

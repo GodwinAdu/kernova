@@ -123,6 +123,7 @@ export default defineConfig({
 
             { label: 'Model Providers', slug: 'guides/providers' },
             { label: 'Streaming', slug: 'guides/streaming' },
+            { label: 'Mobile Apps (Expo)', slug: 'guides/expo' },
             { label: 'Building Agents', slug: 'guides/agents' },
             { label: 'Auth Profiles', slug: 'guides/auth-profiles' },
             { label: 'Background Loops', slug: 'guides/background-loops' },

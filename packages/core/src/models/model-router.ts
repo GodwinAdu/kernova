@@ -4,7 +4,9 @@
  * The intelligence layer that decides which model provider handles a request.
  * Supports:
  * - Default provider selection
- * - Fallback chains (if primary fails, try secondary)
+ * - Failover chains: when a model fails (rate limit, outage, bad key, …) the next model in its
+ *   chain answers, for complete() and stream() alike; failing models and providers are paused
+ *   for a while according to why they failed (see failover.ts)
  * - Purpose-based routing (use different models for different tasks)
  * - Token tracking across all requests
  */
@@ -24,6 +26,14 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 import type { ModelProvider } from './provider.js';
 import { EventBus } from '../events/event-bus.js';
 import { generateId, now } from '../utils.js';
+import {
+  classifyModelError,
+  CooldownTracker,
+  label,
+  ModelFailoverError,
+  type FailoverAttempt,
+  type ModelTarget,
+} from './failover.js';
 
 /** The usage totals of the ModelRouter.measureUsage() scopes a model call is running in (outermost first) */
 const usageScope = new AsyncLocalStorage<TokenUsage[]>();
@@ -32,12 +42,23 @@ export interface ModelRouterConfig {
   routing: ModelRoutingConfig;
   providers: ModelProvider[];
   eventBus?: EventBus;
+  /** Pause bookkeeping for failover (default: a new tracker; pass one to share or to test) */
+  cooldowns?: CooldownTracker;
 }
+
+/** Any model without its own chain */
+const ANY_MODEL = '*';
 
 export class ModelRouter {
   private providers: Map<ModelProviderId, ModelProvider> = new Map();
   private routing: ModelRoutingConfig;
   private eventBus?: EventBus;
+
+  /** Failover chains by "provider/model" ("provider/*" for any model of a provider, "*" for any) */
+  private chains = new Map<string, ModelTarget[]>();
+
+  /** Models and providers paused after failures */
+  readonly cooldowns: CooldownTracker;
 
   /** Cumulative token usage across all requests */
   private totalUsage: TokenUsage = {
@@ -53,108 +74,146 @@ export class ModelRouter {
   constructor(config: ModelRouterConfig) {
     this.routing = config.routing;
     this.eventBus = config.eventBus;
+    this.cooldowns = config.cooldowns ?? new CooldownTracker();
 
     for (const provider of config.providers) {
       this.providers.set(provider.id, provider);
     }
+
+    if (config.routing.fallbacks?.length) this.setFallbacks(config.routing.default, config.routing.fallbacks);
+    // The older single `fallback` backs up every model, as it always has
+    if (config.routing.fallback) this.setFallbacks(ANY_MODEL, [config.routing.fallback]);
   }
 
   /**
-   * Route a completion request to the appropriate provider.
-   * Handles fallback if the primary provider fails.
+   * Sets the models to try, in order, when `primary` fails. `primary` is a provider and model,
+   * `{ provider, model: '*' }` for every model of a provider, or '*' for any model without its
+   * own chain. An empty chain removes it.
+   */
+  setFallbacks(primary: ModelTarget | typeof ANY_MODEL, chain: ModelTarget[]): void {
+    const key = primary === ANY_MODEL ? ANY_MODEL : `${primary.provider}/${primary.model || this.defaultModelOf(primary.provider)}`;
+    if (chain.length) this.chains.set(key, chain.map(t => ({ provider: t.provider, model: t.model })));
+    else this.chains.delete(key);
+  }
+
+  /** The chain used when `primary` fails */
+  getFallbacks(primary: ModelTarget): ModelTarget[] {
+    const model = primary.model || this.defaultModelOf(primary.provider);
+    return this.chains.get(`${primary.provider}/${model}`)
+      ?? this.chains.get(`${primary.provider}/*`)
+      ?? this.chains.get(ANY_MODEL)
+      ?? [];
+  }
+
+  /**
+   * Route a completion request to the appropriate provider. When the model fails, the next model
+   * in its failover chain answers; with no chain, the model's own error is thrown as before.
    */
   async complete(
     request: CompletionRequest,
     purpose?: ModelPurpose,
   ): Promise<CompletionResponse> {
     purpose ??= request.metadata?.purpose as ModelPurpose | undefined;
+    const candidates = this.candidatesFor(request, purpose);
 
-    // Determine which provider/model to use
-    const target = this.resolveTarget(purpose, request.provider);
-    const primaryProvider = this.providers.get(target.provider);
-
-    if (!primaryProvider) {
-      throw new Error(
-        `Model provider "${target.provider}" not registered. ` +
-        `Available: ${Array.from(this.providers.keys()).join(', ')}`
-      );
-    }
-
-    // Set the model on the request
-    const fullRequest: CompletionRequest = {
-      ...request,
-      model: request.model || target.model,
-    };
-
-    // Try primary provider
-    try {
-      const response = await primaryProvider.complete(fullRequest);
-      this.trackUsage(response, purpose);
-      return response;
-    } catch (primaryError) {
-      // Try fallback if configured
-      if (this.routing.fallback) {
-        const fallbackProvider = this.providers.get(this.routing.fallback.provider);
-
-        if (fallbackProvider && fallbackProvider.isAvailable()) {
-          const fallbackRequest: CompletionRequest = {
-            ...fullRequest,
-            model: this.routing.fallback.model,
-          };
-
-          this.emitEvent('model.fallback', {
-            primaryProvider: target.provider,
-            fallbackProvider: this.routing.fallback.provider,
-            reason: (primaryError as Error).message,
-          });
-
-          try {
-            const response = await fallbackProvider.complete(fallbackRequest);
-            this.trackUsage(response, purpose);
-            return response;
-          } catch (fallbackError) {
-            throw new Error(
-              `Both primary (${target.provider}) and fallback (${this.routing.fallback.provider}) failed. ` +
-              `Primary: ${(primaryError as Error).message}. ` +
-              `Fallback: ${(fallbackError as Error).message}`
-            );
-          }
-        }
+    // One model: no failover, and the same errors as always
+    if (candidates.length === 1) {
+      const [only] = candidates;
+      const provider = this.requireProvider(only.provider);
+      try {
+        const response = await provider.complete(this.requestFor(request, only));
+        this.cooldowns.succeeded(only);
+        this.trackUsage(response, purpose);
+        return response;
+      } catch (error) {
+        this.cooldowns.record(only, classifyModelError(error));
+        throw error;
       }
-
-      throw primaryError;
     }
+
+    const attempts: FailoverAttempt[] = [];
+    for (const target of this.tryOrder(candidates, attempts)) {
+      const provider = this.providers.get(target.provider)!;
+      try {
+        const response = await provider.complete(this.requestFor(request, target));
+        this.cooldowns.succeeded(target);
+        this.trackUsage(response, purpose);
+        if (attempts.length) {
+          response.metadata.fallbacks = attempts.map(a => ({ provider: a.provider, model: a.model, reason: a.message }));
+          this.emitFallback(attempts, target);
+        }
+        return response;
+      } catch (error) {
+        attempts.push(this.recordFailure(target, error));
+      }
+    }
+    throw this.exhausted(attempts);
   }
 
   /**
    * Stream a completion response token-by-token.
    * If the provider doesn't support streaming, simulates with a single chunk.
+   * Failover happens only before the first chunk: once text has been sent it can't be taken back,
+   * so a failure after that is thrown.
    */
   async *stream(
     request: CompletionRequest,
     purpose?: ModelPurpose,
   ): AsyncGenerator<StreamChunk> {
     purpose ??= request.metadata?.purpose as ModelPurpose | undefined;
-    const target = this.resolveTarget(purpose, request.provider);
-    const provider = this.providers.get(target.provider);
+    const candidates = this.candidatesFor(request, purpose);
 
-    if (!provider) {
-      throw new Error(`Model provider "${target.provider}" not registered.`);
+    if (candidates.length === 1) {
+      const [only] = candidates;
+      const provider = this.providers.get(only.provider);
+      if (!provider) throw new Error(`Model provider "${only.provider}" not registered.`);
+      try {
+        yield* this.streamFrom(provider, this.requestFor(request, only), purpose);
+        this.cooldowns.succeeded(only);
+      } catch (error) {
+        this.cooldowns.record(only, classifyModelError(error));
+        throw error;
+      }
+      return;
     }
 
-    const fullRequest: CompletionRequest = {
-      ...request,
-      model: request.model || target.model,
-    };
+    const attempts: FailoverAttempt[] = [];
+    for (const target of this.tryOrder(candidates, attempts)) {
+      const provider = this.providers.get(target.provider)!;
+      let started = false;
+      try {
+        for await (const chunk of this.streamFrom(provider, this.requestFor(request, target), purpose)) {
+          if (!started) {
+            started = true;
+            if (attempts.length) this.emitFallback(attempts, target);
+          }
+          yield chunk;
+        }
+        this.cooldowns.succeeded(target);
+        return;
+      } catch (error) {
+        const attempt = this.recordFailure(target, error);
+        // Text already reached the caller: switching models now would mix two answers
+        if (started) throw error;
+        attempts.push(attempt);
+      }
+    }
+    throw this.exhausted(attempts);
+  }
 
-    // If provider supports streaming, use it
+  /** One provider's stream, or its complete() reply as chunks when it can't stream */
+  private async *streamFrom(
+    provider: ModelProvider,
+    fullRequest: CompletionRequest,
+    purpose?: ModelPurpose,
+  ): AsyncGenerator<StreamChunk> {
     if (provider.stream) {
       for await (const chunk of provider.stream(fullRequest)) {
         // Track usage from the final chunk before handing it on
         if (chunk.done) {
           this.recordUsage(
             chunk.usage ?? { promptTokens: 0, completionTokens: 0, totalTokens: 0 },
-            chunk.provider ?? target.provider,
+            chunk.provider ?? provider.id,
             chunk.model ?? fullRequest.model,
             purpose,
           );
@@ -175,7 +234,6 @@ export class ModelRouter {
     // Yield content in chunks (simulate streaming)
     const words = response.content.split(' ');
     for (let i = 0; i < words.length; i++) {
-      const isLast = i === words.length - 1;
       yield {
         content: (i > 0 ? ' ' : '') + words[i],
         done: false,
@@ -195,6 +253,105 @@ export class ModelRouter {
       toolCalls: response.toolCalls,
       ...(response.providerData && { providerData: response.providerData }),
     };
+  }
+
+  /** The model the request asks for, then its failover chain (each model once) */
+  private candidatesFor(request: CompletionRequest, purpose?: ModelPurpose): ModelTarget[] {
+    const target = this.resolveTarget(purpose, request.provider);
+    const primary = { provider: target.provider, model: request.model || target.model || this.defaultModelOf(target.provider) };
+    const chain = request.fallbacks ?? this.getFallbacks(primary);
+    const seen = new Set<string>();
+    const candidates: ModelTarget[] = [];
+    for (const t of [primary, ...chain]) {
+      const resolved = { provider: t.provider, model: t.model || this.defaultModelOf(t.provider) };
+      const key = `${resolved.provider}/${resolved.model}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      candidates.push(resolved);
+    }
+    return candidates;
+  }
+
+  /**
+   * Candidates worth trying, in order. Providers that aren't registered or set up, and models
+   * paused for lasting reasons, are recorded in `attempts` as skipped.
+   */
+  private tryOrder(candidates: ModelTarget[], attempts: FailoverAttempt[]): ModelTarget[] {
+    const usable: ModelTarget[] = [];
+    for (const target of candidates) {
+      const provider = this.providers.get(target.provider);
+      if (!provider || !provider.isAvailable()) {
+        attempts.push({
+          ...target,
+          kind: 'unavailable',
+          skipped: true,
+          message: provider ? `${provider.name} isn't set up` : `provider "${target.provider}" isn't registered`,
+        });
+        continue;
+      }
+      usable.push(target);
+    }
+    const { tryOrder, skipped } = this.cooldowns.order(usable);
+    for (const { target, pause } of skipped) {
+      attempts.push({ ...target, kind: pause.kind, skipped: true, message: pause.reason, pausedForMs: Math.max(0, pause.untilMs - Date.now()) });
+    }
+    return tryOrder;
+  }
+
+  private recordFailure(target: ModelTarget, error: unknown): FailoverAttempt {
+    const failure = classifyModelError(error);
+    const pausedForMs = this.cooldowns.record(target, failure);
+    this.emitEvent('model.failed', {
+      provider: target.provider,
+      model: target.model,
+      kind: failure.kind,
+      status: failure.status,
+      reason: failure.message,
+      pausedForMs,
+    });
+    return {
+      ...target,
+      kind: failure.kind,
+      message: failure.message,
+      ...(failure.status !== undefined && { status: failure.status }),
+      ...(pausedForMs > 0 && { pausedForMs }),
+    };
+  }
+
+  private exhausted(attempts: FailoverAttempt[]): ModelFailoverError {
+    const lastReal = [...attempts].reverse().find(a => !a.skipped);
+    return new ModelFailoverError(attempts, lastReal?.status);
+  }
+
+  private emitFallback(attempts: FailoverAttempt[], answeredBy: ModelTarget): void {
+    this.emitEvent('model.fallback', {
+      primaryProvider: attempts[0]?.provider,
+      fallbackProvider: answeredBy.provider,
+      answeredBy: label(answeredBy),
+      failed: attempts.map(a => ({ target: label(a), kind: a.kind, skipped: a.skipped === true })),
+      reason: attempts[0]?.message,
+    });
+  }
+
+  /** The request as sent to one candidate */
+  private requestFor(request: CompletionRequest, target: ModelTarget): CompletionRequest {
+    const { fallbacks: _fallbacks, ...rest } = request;
+    return { ...rest, provider: target.provider, model: target.model };
+  }
+
+  private requireProvider(id: ModelProviderId): ModelProvider {
+    const provider = this.providers.get(id);
+    if (!provider) {
+      throw new Error(
+        `Model provider "${id}" not registered. ` +
+        `Available: ${Array.from(this.providers.keys()).join(', ')}`
+      );
+    }
+    return provider;
+  }
+
+  private defaultModelOf(providerId: ModelProviderId): string {
+    return this.providers.get(providerId)?.defaultModel ?? '';
   }
 
   /**

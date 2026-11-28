@@ -117,9 +117,9 @@ export default defineConfig({
 
   // Write package.json
   const deps: Record<string, string> = {
-    '@kernova/framework': '^1.0.0',
-    '@kernova/core': '^1.0.0',
-    '@kernova/cli': '^1.0.0',
+    '@kernova/framework': '^2.1.0',
+    '@kernova/core': '^2.1.0',
+    '@kernova/cli': '^1.3.0',
   };
 
   if (options.framework === 'next') {
@@ -168,6 +168,10 @@ export default defineConfig({
   // Write .env.local
   writeFileSync(resolve(projectDir, '.env.local'), `# AI Model Configuration
 OPENAI_API_KEY=your-openai-key-here
+
+# No paid key? Use free models through FreeLLMAPI (https://github.com/tashfeenahmed/freellmapi):
+# start the app, then paste its unified key here and use provider 'freellmapi', model 'auto'
+# FREELLMAPI_API_KEY=freellmapi-...
 `);
 
   // Write .gitignore

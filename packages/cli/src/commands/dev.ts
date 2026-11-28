@@ -19,7 +19,10 @@ import { existsSync, readFileSync, mkdirSync, writeFileSync } from 'node:fs';
 import { resolve, join } from 'node:path';
 import { spawn } from 'node:child_process';
 import type { ChildProcess } from 'node:child_process';
+import { networkInterfaces } from 'node:os';
 import { printBanner, success, info, warn, error } from '../ui.js';
+import { parseEnv } from '../env-file.js';
+import { findFreeLLMAPI, isFreeLLMAPI, rootUrl, startManagedFreeLLMAPI, withFreeFallback, DESKTOP_PORT } from '../freellmapi.js';
 
 interface ProjectType {
   mode: 'fullstack' | 'agents-only' | 'legacy';
@@ -60,6 +63,7 @@ export async function handleDev(args: string[]): Promise<void> {
   const appOnly = args.includes('--app-only');
   const port = getPort(args) || 3000;
   const agentPort = getAgentPort(args) || 4555;
+  const free = args.includes('--free');
 
   if (project.mode === 'legacy') {
     // Fall back to legacy DevServer from @kernova/core
@@ -67,20 +71,95 @@ export async function handleDev(args: string[]): Promise<void> {
     return;
   }
 
+  // Free models: run FreeLLMAPI in Docker (--free), or check the one the project is connected to
+  const freeModels = appOnly ? { env: {} } : await prepareFreeModels(projectRoot, free);
+
+  // --lan: phones and other devices on this network can reach the agents (for mobile apps)
+  if (args.includes('--lan') && !appOnly) {
+    freeModels.env.KERNOVA_HOST = '0.0.0.0';
+    const addresses = lanAddresses();
+    info(`Agents reachable on this network${addresses.length ? `: ${addresses.map(a => `http://${a}:${agentPort}`).join(', ')}` : ''}`);
+    warn('  Anyone on this network can reach them. Use `auth` in kernova.config.ts so only your app gets in.');
+  }
+
   if (project.mode === 'agents-only' || agentsOnly) {
-    await runAgentsDev(projectRoot, agentPort);
+    await runAgentsDev(projectRoot, agentPort, freeModels);
     return;
   }
 
   // Full-stack mode
-  await runFullStackDev(projectRoot, port, agentPort, appOnly);
+  await runFullStackDev(projectRoot, port, agentPort, appOnly, freeModels);
+}
+
+interface FreeModels {
+  /** Settings for the agent server */
+  env: Record<string, string>;
+  /** Stops what was started for free models */
+  stop?: () => Promise<void>;
+}
+
+/** The project's env files and the shell's environment, as the agent server will see them */
+function projectEnv(projectRoot: string): NodeJS.ProcessEnv {
+  const merged: NodeJS.ProcessEnv = {};
+  for (const file of ['.env', '.env.local']) {
+    const path = join(projectRoot, file);
+    if (existsSync(path)) Object.assign(merged, parseEnv(readFileSync(path, 'utf-8')));
+  }
+  return { ...merged, ...process.env };
+}
+
+async function prepareFreeModels(projectRoot: string, managed: boolean): Promise<FreeModels> {
+  const env = projectEnv(projectRoot);
+
+  if (managed) {
+    info('Starting FreeLLMAPI in Docker (free models)…');
+    try {
+      const instance = await startManagedFreeLLMAPI({ projectRoot, env, log: info });
+      success(`FreeLLMAPI running at ${instance.root} (container ${instance.containerName})`);
+      if (instance.sharedProviders.length) {
+        info(`  Shared your keys for: ${instance.sharedProviders.join(', ')}`);
+      } else {
+        warn(`  No free-tier keys found in .env.local (GROQ_API_KEY, GEMINI_API_KEY, …). Add some, or add keys in its dashboard: ${instance.root}`);
+      }
+      info('  Free models back up every model (KERNOVA_FALLBACKS=freellmapi:auto)');
+      return {
+        env: {
+          FREELLMAPI_API_KEY: instance.apiKey,
+          FREELLMAPI_BASE_URL: instance.baseUrl,
+          KERNOVA_FALLBACKS: withFreeFallback(env.KERNOVA_FALLBACKS),
+        },
+        stop: async () => {
+          info('Stopping FreeLLMAPI…');
+          await instance.stop();
+        },
+      };
+    } catch (err) {
+      error(`Free models are off: ${(err as Error).message}`);
+      return { env: {} };
+    }
+  }
+
+  // Connected: say so when FreeLLMAPI isn't running, since free models won't answer then
+  if (env.FREELLMAPI_API_KEY) {
+    const root = rootUrl(env.FREELLMAPI_BASE_URL || `http://127.0.0.1:${DESKTOP_PORT}`);
+    if (!(await isFreeLLMAPI(root))) {
+      warn(`FreeLLMAPI isn't answering at ${root}; free models won't work until it's running.`);
+    }
+    return { env: {} };
+  }
+
+  // Running but not connected: point the way
+  const found = await findFreeLLMAPI({ env });
+  if (found) info(`FreeLLMAPI is running at ${found.root}. To use its free models: kernova connect freellmapi`);
+  return { env: {} };
 }
 
 async function runFullStackDev(
   projectRoot: string,
   port: number,
   agentPort: number,
-  appOnly: boolean
+  appOnly: boolean,
+  freeModels: FreeModels = { env: {} },
 ): Promise<void> {
   const processes: ChildProcess[] = [];
 
@@ -98,6 +177,7 @@ async function runFullStackDev(
       shell: true,
       env: {
         ...process.env,
+        ...freeModels.env,
         KERNOVA_PORT: String(agentPort),
         NODE_ENV: 'development',
       },
@@ -170,12 +250,16 @@ async function runFullStackDev(
   console.log('');
 
   // Graceful shutdown
-  const shutdown = () => {
+  let stopping = false;
+  const shutdown = async () => {
+    if (stopping) return;
+    stopping = true;
     console.log('');
     info('Shutting down...');
     for (const proc of processes) {
       proc.kill();
     }
+    await freeModels.stop?.().catch(() => {});
     success('Stopped.');
     process.exit(0);
   };
@@ -187,7 +271,7 @@ async function runFullStackDev(
   await new Promise(() => {});
 }
 
-async function runAgentsDev(projectRoot: string, port: number): Promise<void> {
+async function runAgentsDev(projectRoot: string, port: number, freeModels: FreeModels = { env: {} }): Promise<void> {
   console.log('  ┌──────────────────────────────────────────┐');
   console.log('  │  🧠 Kernova Agent Dev Server             │');
   console.log('  └──────────────────────────────────────────┘');
@@ -201,20 +285,27 @@ async function runAgentsDev(projectRoot: string, port: number): Promise<void> {
     shell: true,
     env: {
       ...process.env,
+      ...freeModels.env,
       KERNOVA_PORT: String(port),
       NODE_ENV: 'development',
     },
   });
 
+  const stop = async (code: number) => {
+    agentProcess.kill();
+    await freeModels.stop?.().catch(() => {});
+    process.exit(code);
+  };
+
   agentProcess.on('close', (code) => {
     if (code !== 0) {
       error(`Agent server exited with code ${code}`);
     }
-    process.exit(code || 0);
+    void stop(code || 0);
   });
 
-  process.on('SIGINT', () => { agentProcess.kill(); process.exit(0); });
-  process.on('SIGTERM', () => { agentProcess.kill(); process.exit(0); });
+  process.on('SIGINT', () => { void stop(0); });
+  process.on('SIGTERM', () => { void stop(0); });
 
   await new Promise(() => {});
 }
@@ -331,6 +422,14 @@ createServer({
 `);
 
   return entryPath;
+}
+
+/** This computer's IPv4 addresses on its networks (Wi-Fi, Ethernet) */
+function lanAddresses(): string[] {
+  return Object.values(networkInterfaces())
+    .flatMap(list => list ?? [])
+    .filter(a => a.family === 'IPv4' && !a.internal)
+    .map(a => a.address);
 }
 
 function getPort(args: string[]): number | null {

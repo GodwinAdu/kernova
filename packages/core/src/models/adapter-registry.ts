@@ -41,6 +41,13 @@ export const PROVIDER_ALIASES: Record<string, string> = {
   dashscope: 'qwen',
   kimi: 'moonshot',
   glm: 'zai',
+  'free-llm-api': 'freellmapi',
+  freellm: 'freellmapi',
+};
+
+/** Environment variables that override a catalog provider's base URL */
+const BASE_URL_ENV: Record<string, string> = {
+  freellmapi: 'FREELLMAPI_BASE_URL',
 };
 
 /** The catalog ID for a provider name or alias */
@@ -80,10 +87,13 @@ export function createProviderFromConfig(config: ProviderConfig): ModelProvider 
   const ownBaseUrl = config.baseUrl && config.baseUrl !== catalogEntry?.baseUrl ? config.baseUrl : undefined;
   const ownDefaultModel = config.defaultModel && config.defaultModel !== catalogEntry?.defaultModel ? config.defaultModel : undefined;
 
+  const baseUrlEnv = BASE_URL_ENV[config.id];
+  const baseUrl = (!ownBaseUrl && baseUrlEnv && process.env[baseUrlEnv]) || config.baseUrl;
+
   const compatible = () => new OpenAICompatibleProvider({
     id: config.id,
     name: config.name,
-    baseUrl: config.baseUrl,
+    baseUrl,
     apiKey,
     requiresApiKey,
     defaultModel: config.defaultModel,
@@ -111,6 +121,7 @@ export function createProviderFromConfig(config: ProviderConfig): ModelProvider 
           embeddingModel: option(config, 'embeddingModel', 'string'),
           organization: option(config, 'organization', 'string'),
           project: option(config, 'project', 'string'),
+          api: option(config, 'api', 'string') as 'auto' | 'chat' | 'responses' | undefined,
         });
       }
       return compatible();
@@ -552,6 +563,27 @@ export const PROVIDER_CATALOG: Record<string, Omit<ProviderConfig, 'apiKey'>> = 
       chat: true, embeddings: true, vision: true, audio: true, files: true, toolCalling: true,
       structuredOutput: true, streaming: true, reasoning: true, promptCaching: true,
       maxContextTokens: 1000000, maxOutputTokens: 65536,
+    },
+  },
+
+  // === Free model routers ===
+  // FreeLLMAPI (https://github.com/tashfeenahmed/freellmapi): one OpenAI-compatible endpoint that
+  // pools the free tiers of many providers and falls back between them. Run the desktop app or
+  // server, copy its unified key, and set FREELLMAPI_API_KEY. Model "auto" picks a free model.
+  // Point FREELLMAPI_BASE_URL at a hosted instance if it doesn't run on this machine.
+  freellmapi: {
+    id: 'freellmapi',
+    name: 'FreeLLMAPI',
+    adapter: 'openai',
+    baseUrl: 'http://localhost:31415/v1',
+    apiKeyEnv: 'FREELLMAPI_API_KEY',
+    defaultModel: 'auto',
+    // Requests may fall back through several free providers before one answers
+    timeoutMs: 120000,
+    capabilities: {
+      chat: true, embeddings: false, vision: false, toolCalling: true,
+      structuredOutput: true, streaming: true,
+      maxContextTokens: 128000, maxOutputTokens: 4096,
     },
   },
 

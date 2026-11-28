@@ -30,6 +30,7 @@ import {
   AgentRunError,
   BudgetExceededError,
   MiddlewareRejection,
+  applyFailover,
   connectMcpServers,
   createConfiguredProviders,
   loadAgentSkills,
@@ -40,6 +41,7 @@ import {
   resolveAgentModel,
   runWithMiddleware,
 } from './agent-runtime.js';
+import { actingUser, identify, mayUseAdmin, mayUseThread, threadOwner, type Caller } from './auth.js';
 import type { KernovaFrameworkConfig } from '../types/config.js';
 import type { AgentDefinition as FrameworkAgentDef } from '../types/agent.js';
 import type { MiddlewareContext } from '../types/middleware.js';
@@ -60,6 +62,16 @@ export interface ServerOptions {
   /** API key required for requests (simple auth) */
   apiKey?: string;
 }
+
+/** Who each request comes from (set by the server's gate, read by route handlers) */
+const callers = new WeakMap<IncomingMessage, Caller>();
+
+function callerOf(req: IncomingMessage): Caller {
+  return callers.get(req) ?? { kind: 'open' };
+}
+
+/** Routes any identified caller may use; everything else is an admin route when `auth` is on */
+const USER_ROUTE = /^\/(health|agents\/|threads(\/|$|\?)|v1\/chat\/completions)/;
 
 interface RouteHandler {
   method: string;
@@ -120,6 +132,10 @@ export async function createServer(options: ServerOptions = {}) {
   });
 
   await kernel.start();
+
+  // Failover: when a model fails, the next one in its chain answers (config `fallbacks`, KERNOVA_FALLBACKS)
+  const failover = applyFailover(kernel, config);
+  if (failover) console.log(`  ✓ Failover: ${failover}`);
 
   // Initialize pluggable memory provider (if configured)
   let memoryProvider: any = null;
@@ -508,11 +524,11 @@ export async function createServer(options: ServerOptions = {}) {
     // Fallback to in-memory
     const inMemoryThreads = new Map<string, any>();
     conversationStore = {
-      async createThread(id: string, title: string, agentName?: string) { const t = { id, title, agentName: agentName || 'assistant', messageCount: 0, messages: [], createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() }; inMemoryThreads.set(id, t); return t; },
+      async createThread(id: string, title: string, agentName?: string, ownerId?: string | null) { const t = { id, title, agentName: agentName || 'assistant', messageCount: 0, ownerId: ownerId ?? null, messages: [], createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() }; inMemoryThreads.set(id, t); return t; },
       async getThread(id: string) { return inMemoryThreads.get(id) || null; },
-      async listThreads(limit = 50) { return Array.from(inMemoryThreads.values()).sort((a: any, b: any) => b.updatedAt.localeCompare(a.updatedAt)).slice(0, limit); },
+      async listThreads(limit = 50, ownerId?: string | null) { return Array.from(inMemoryThreads.values()).filter((t: any) => ownerId === undefined || (t.ownerId ?? null) === ownerId).sort((a: any, b: any) => b.updatedAt.localeCompare(a.updatedAt)).slice(0, limit); },
       async deleteThread(id: string) { inMemoryThreads.delete(id); },
-      async addMessage(threadId: string, role: string, content: string) { if (!inMemoryThreads.has(threadId)) { await (this as any).createThread(threadId, content.slice(0, 60)); } const t = inMemoryThreads.get(threadId)!; const msg = { id: `msg_${Date.now()}`, threadId, role, content, createdAt: new Date().toISOString() }; t.messages.push(msg); t.messageCount++; t.updatedAt = msg.createdAt; if (t.messageCount === 1 && role === 'user') t.title = content.slice(0, 60); return msg; },
+      async addMessage(threadId: string, role: string, content: string, _metadata?: Record<string, unknown>, ownerId?: string | null) { if (!inMemoryThreads.has(threadId)) { await (this as any).createThread(threadId, content.slice(0, 60), undefined, ownerId); } const t = inMemoryThreads.get(threadId)!; const msg = { id: `msg_${Date.now()}`, threadId, role, content, createdAt: new Date().toISOString() }; t.messages.push(msg); t.messageCount++; t.updatedAt = msg.createdAt; if (t.messageCount === 1 && role === 'user') t.title = content.slice(0, 60); return msg; },
       async getMessages(threadId: string, limit = 50) { const t = inMemoryThreads.get(threadId); if (!t) return []; return t.messages.slice(-limit); },
       async getMessageCount(threadId: string) { return inMemoryThreads.get(threadId)?.messageCount || 0; },
       async close() { inMemoryThreads.clear(); },
@@ -547,7 +563,22 @@ export async function createServer(options: ServerOptions = {}) {
     }
 
     // Auth check
-    if (apiKey) {
+    if (config.auth) {
+      // Sign-in: every request is identified (see auth.ts); /health stays open
+      const url = req.url || '/';
+      if (url !== '/health') {
+        const identified = await identify(req, config.auth, apiKey);
+        if ('status' in identified) {
+          sendJson(res, identified.status, { error: identified.message });
+          return;
+        }
+        if (!USER_ROUTE.test(url) && !mayUseAdmin(identified.caller, apiKey)) {
+          sendJson(res, 403, { error: 'This endpoint is for the app\'s own servers (KERNOVA_API_KEY).' });
+          return;
+        }
+        callers.set(req, identified.caller);
+      }
+    } else if (apiKey) {
       const authHeader = req.headers.authorization;
       const providedKey = authHeader?.startsWith('Bearer ')
         ? authHeader.slice(7)
@@ -812,12 +843,19 @@ function buildRoutes(
           return;
         }
 
-        const resolvedThreadId = threadId || `thread_${Date.now()}`;
+        const resolvedThreadId = threadId || `thread_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+        // With sign-in, the user is the signed-in one, and only their own threads can be continued
+        const caller = callerOf(req);
+        const owner = threadOwner(caller, user);
+        if (threadId && owner !== undefined && !mayUseThread(await conversationStore.getThread(threadId), owner)) {
+          sendJson(res, 404, { error: 'Thread not found' });
+          return;
+        }
         const mwCtx: MiddlewareContext = {
           agentName: agent.route,
           input: requestInput,
           threadId: resolvedThreadId,
-          user,
+          user: actingUser(caller, user),
           metadata: requestMetadata(req.headers, req.socket.remoteAddress, context),
         };
         let reply: Record<string, unknown> = {};
@@ -931,7 +969,7 @@ function buildRoutes(
 
         // Save user message to conversation store
         console.log(`  [conversation] Saving user message to thread: ${resolvedThreadId}`);
-        await conversationStore.addMessage(resolvedThreadId, 'user', input);
+        await conversationStore.addMessage(resolvedThreadId, 'user', input, undefined, owner ?? null);
 
         // Build the full prompt with optional memory + history
         const fullInput = `${input}${memoryContext}${conversationContext}`;
@@ -941,7 +979,7 @@ function buildRoutes(
           goal: fullInput,
           intentType: 'action',
           priority: 'medium',
-          owner: user?.id || 'system',
+          owner: mwCtx.user?.id || 'system',
           metadata: {
             threadId: resolvedThreadId,
             agentRoute: agent.route,
@@ -950,7 +988,8 @@ function buildRoutes(
           },
         });
 
-        const responseContent = result.result?.summary || result.result?.data || '';
+        // Some models start with blank lines; they'd show up as empty space in the chat
+        const responseContent = String(result.result?.summary || result.result?.data || '').replace(/^\s+/, '');
 
         // ─── MEMORY AUTO-SAVE (opt-in via config.memory.autoSave) ─────────
         const autoSave = (config.memory as any)?.autoSave === true; // Default: OFF
@@ -1060,12 +1099,19 @@ function buildRoutes(
           return;
         }
 
-        const resolvedThreadId = threadId || `thread_${Date.now()}`;
+        const resolvedThreadId = threadId || `thread_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+        // With sign-in, the user is the signed-in one, and only their own threads can be continued
+        const caller = callerOf(req);
+        const owner = threadOwner(caller, user);
+        if (threadId && owner !== undefined && !mayUseThread(await conversationStore.getThread(threadId), owner)) {
+          sendJson(res, 404, { error: 'Thread not found' });
+          return;
+        }
         const mwCtx: MiddlewareContext = {
           agentName: agent.route,
           input: requestInput,
           threadId: resolvedThreadId,
-          user,
+          user: actingUser(caller, user),
           metadata: requestMetadata(req.headers, req.socket.remoteAddress, context),
         };
 
@@ -1163,7 +1209,7 @@ function buildRoutes(
         }
 
         // Save user message
-        await conversationStore.addMessage(resolvedThreadId, 'user', input);
+        await conversationStore.addMessage(resolvedThreadId, 'user', input, undefined, owner ?? null);
 
         // Build full input with memory + conversation
         const fullInput = `${input}${memoryContext}${conversationContext}`;
@@ -1202,57 +1248,62 @@ function buildRoutes(
             }
           }
 
-          // First call: might return text (streamable) or tool calls (need to execute)
           const messages: any[] = [
             { role: 'system', content: systemPrompt },
             { role: 'user', content: fullInput },
           ];
 
-          // Try streaming completion
-          const firstResponse = await modelRouter.complete({
+          // One streamed call with the agent's tools available: text reaches the client as it's
+          // written. Asking first without streaming and then again to stream made the model
+          // answer every message twice (doubling the wait, and the cost, for reasoning models).
+          let toolCalls: unknown[] | undefined;
+          let providerData: Record<string, unknown> | undefined;
+          for await (const chunk of modelRouter.stream({
             messages,
             ...streamModel,
             tools: toolSpecs,
-          });
+          })) {
+            // Leading blank lines (some models start with them) are dropped
+            const piece = fullContent ? chunk.content : chunk.content?.replace(/^\s+/, '');
+            if (piece) {
+              fullContent += piece;
+              stream.write(JSON.stringify({
+                choices: [{ delta: { content: piece } }],
+              }));
+            }
+            if (chunk.done) {
+              toolCalls = chunk.toolCalls;
+              providerData = chunk.providerData;
+              break;
+            }
+          }
 
-          // If the response has tool calls → handle them (non-streaming part)
-          if (firstResponse.toolCalls && firstResponse.toolCalls.length > 0) {
-            // Execute tools and get final response via kernel
+          // The model asked for tools → the kernel runs them (with permissions, the agent loop,
+          // and delegation) and writes the answer, which is sent as one chunk. It starts from the
+          // tool calls the model just made, so the model isn't asked the same question twice
+          if (toolCalls && toolCalls.length > 0) {
             const result = await submitInContext(kernel, {
               goal: fullInput,
               intentType: 'action',
               priority: 'medium',
-              owner: user?.id || 'system',
+              owner: mwCtx.user?.id || 'system',
               metadata: {
                 threadId: resolvedThreadId,
                 agentRoute: agent.route,
                 targetAgent: definitionId,
+                firstModelResponse: { content: fullContent, toolCalls, ...(providerData && { providerData }) },
               },
             });
 
-            fullContent = String(result.result?.summary || result.result?.data || '');
-
-            // Stream the complete response as a single chunk (tool results can't stream)
-            if (fullContent) {
+            const answer = String(result.result?.summary || result.result?.data || '').replace(/^\s+/, '');
+            if (answer) {
+              // Text the model wrote before asking for tools ("Let me check…") was already sent
+              const text = fullContent.trim() ? `\n\n${answer}` : answer;
+              fullContent += text;
               stream.write(JSON.stringify({
-                choices: [{ delta: { content: fullContent } }],
+                choices: [{ delta: { content: text } }],
                 done: true,
               }));
-            }
-          } else {
-            // No tool calls → we can stream the response token-by-token!
-            // Re-do the call with streaming enabled
-            for await (const chunk of modelRouter.stream({
-              messages,
-              ...streamModel,
-            })) {
-              if (chunk.content) {
-                fullContent += chunk.content;
-                stream.write(JSON.stringify({
-                  choices: [{ delta: { content: chunk.content } }],
-                }));
-              }
-              if (chunk.done) break;
             }
           }
 
@@ -1346,7 +1397,7 @@ function buildRoutes(
           agentName: agent.route,
           input: text(messages[last].content),
           threadId: `openai_${Date.now()}`,
-          ...(body.user && { user: { id: body.user } }),
+          user: actingUser(callerOf(req), body.user),
           metadata: requestMetadata(req.headers, req.socket.remoteAddress, undefined),
         };
 
@@ -1358,7 +1409,7 @@ function buildRoutes(
             goal,
             intentType: 'action',
             priority: 'medium',
-            owner: body.user || 'system',
+            owner: ctx.user?.id || 'system',
             metadata: { agentRoute: agent.route, targetAgent: agentRouteMap.get(agent.route), source: 'openai-compat' },
           });
           return String(result.result?.summary || result.result?.data || '');
@@ -1601,8 +1652,9 @@ function buildRoutes(
   routes.push({
     method: 'GET',
     pattern: /^\/threads$/,
-    handler: async (_req, res) => {
-      const threads = await conversationStore.listThreads(50);
+    handler: async (req, res) => {
+      // With sign-in: only the caller's own threads
+      const threads = await conversationStore.listThreads(50, threadOwner(callerOf(req), undefined));
       sendJson(res, 200, { threads });
     },
   });
@@ -1613,9 +1665,9 @@ function buildRoutes(
     pattern: /^\/threads$/,
     handler: async (req, res) => {
       const body = await parseBody(req);
-      const { title, agentName } = body as { title?: string; agentName?: string };
+      const { title, agentName, user } = body as { title?: string; agentName?: string; user?: unknown };
       const id = `thread_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
-      const thread = await conversationStore.createThread(id, title || 'New Conversation', agentName);
+      const thread = await conversationStore.createThread(id, title || 'New Conversation', agentName, threadOwner(callerOf(req), user) ?? null);
       sendJson(res, 201, { id: thread.id, title: thread.title });
     },
   });
@@ -1624,10 +1676,10 @@ function buildRoutes(
   routes.push({
     method: 'GET',
     pattern: /^\/threads\/([^/]+)$/,
-    handler: async (_req, res, match) => {
+    handler: async (req, res, match) => {
       const threadId = match[1];
       const thread = await conversationStore.getThread(threadId);
-      if (!thread) { sendJson(res, 404, { error: 'Thread not found' }); return; }
+      if (!thread || !mayUseThread(thread, threadOwner(callerOf(req), undefined))) { sendJson(res, 404, { error: 'Thread not found' }); return; }
       sendJson(res, 200, thread);
     },
   });
@@ -1639,9 +1691,11 @@ function buildRoutes(
     handler: async (req, res, match) => {
       const threadId = match[1];
       const body = await parseBody(req);
-      const { role, content } = body as { role?: string; content?: string };
+      const { role, content, user } = body as { role?: string; content?: string; user?: unknown };
       if (!content) { sendJson(res, 400, { error: 'Missing "content"' }); return; }
-      const message = await conversationStore.addMessage(threadId, role || 'user', content);
+      const owner = threadOwner(callerOf(req), user);
+      if (!mayUseThread(await conversationStore.getThread(threadId), owner)) { sendJson(res, 404, { error: 'Thread not found' }); return; }
+      const message = await conversationStore.addMessage(threadId, role || 'user', content, undefined, owner ?? null);
       sendJson(res, 201, { message });
     },
   });
@@ -1655,6 +1709,7 @@ function buildRoutes(
       const url = new URL(req.url || '/', `http://${req.headers.host}`);
       const limit = parseInt(url.searchParams.get('limit') || '50');
       const before = url.searchParams.get('before') || undefined;
+      if (!mayUseThread(await conversationStore.getThread(threadId), threadOwner(callerOf(req), undefined))) { sendJson(res, 404, { error: 'Thread not found' }); return; }
       const messages = await conversationStore.getMessages(threadId, limit, before);
       sendJson(res, 200, { messages });
     },
@@ -1664,8 +1719,9 @@ function buildRoutes(
   routes.push({
     method: 'DELETE',
     pattern: /^\/threads\/([^/]+)$/,
-    handler: async (_req, res, match) => {
+    handler: async (req, res, match) => {
       const threadId = match[1];
+      if (!mayUseThread(await conversationStore.getThread(threadId), threadOwner(callerOf(req), undefined))) { sendJson(res, 404, { error: 'Thread not found' }); return; }
       await conversationStore.deleteThread(threadId);
       sendJson(res, 200, { deleted: true, id: threadId });
     },

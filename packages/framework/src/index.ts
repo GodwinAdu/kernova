@@ -66,6 +66,9 @@ export type {
 export type {
   KernovaFrameworkConfig,
   ModelConfig,
+  AuthConfig,
+  AuthRequest,
+  AuthUser,
   DeployConfig,
 } from './types/config.js';
 

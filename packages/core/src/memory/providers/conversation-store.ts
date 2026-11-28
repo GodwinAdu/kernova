@@ -5,8 +5,12 @@
  * Handles pagination, context window management, and thread lifecycle.
  *
  * Schema:
- *   threads: id, title, agent_name, message_count, created_at, updated_at
+ *   threads: id, title, agent_name, message_count, owner_id, created_at, updated_at
  *   messages: id, thread_id, role, content, metadata, created_at
+ *
+ * owner_id is the user a thread belongs to (null: no owner, as in apps without sign-in). Listing
+ * with an owner returns only that owner's threads; the framework checks ownership before any
+ * other access.
  */
 
 export interface Thread {
@@ -15,6 +19,8 @@ export interface Thread {
   agentName: string;
   messageCount: number;
   lastMessage?: string;
+  /** The user the thread belongs to (null: no owner) */
+  ownerId?: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -36,11 +42,13 @@ export interface ConversationStoreConfig {
 
 export interface ConversationStore {
   initialize(): Promise<void>;
-  createThread(id: string, title: string, agentName?: string): Promise<Thread>;
+  createThread(id: string, title: string, agentName?: string, ownerId?: string | null): Promise<Thread>;
   getThread(id: string): Promise<Thread | null>;
-  listThreads(limit?: number): Promise<Thread[]>;
+  /** Most recent first. With `ownerId`, only that owner's threads (null: threads without an owner) */
+  listThreads(limit?: number, ownerId?: string | null): Promise<Thread[]>;
   deleteThread(id: string): Promise<void>;
-  addMessage(threadId: string, role: string, content: string, metadata?: Record<string, unknown>): Promise<ChatMessage>;
+  /** Adds a message, creating the thread (owned by `ownerId`) when it doesn't exist yet */
+  addMessage(threadId: string, role: string, content: string, metadata?: Record<string, unknown>, ownerId?: string | null): Promise<ChatMessage>;
   getMessages(threadId: string, limit?: number, before?: string): Promise<ChatMessage[]>;
   getMessageCount(threadId: string): Promise<number>;
   close(): Promise<void>;
@@ -112,10 +120,18 @@ export class PostgresConversationStore implements ConversationStore {
       }
     }
 
-    // Step 3: Create indexes (each separate)
+    // Step 3: Owners (added to tables created before threads had owners)
+    try {
+      await this.pool.query(`ALTER TABLE chat_threads ADD COLUMN IF NOT EXISTS owner_id TEXT`);
+    } catch (err: any) {
+      console.error('[ConversationStore] adding owner_id failed:', err.message);
+    }
+
+    // Step 4: Create indexes (each separate)
     const indexes = [
       `CREATE INDEX IF NOT EXISTS idx_chat_messages_thread ON chat_messages(thread_id, created_at DESC)`,
       `CREATE INDEX IF NOT EXISTS idx_chat_threads_updated ON chat_threads(updated_at DESC)`,
+      `CREATE INDEX IF NOT EXISTS idx_chat_threads_owner ON chat_threads(owner_id, updated_at DESC)`,
     ];
 
     for (const indexSql of indexes) {
@@ -129,12 +145,12 @@ export class PostgresConversationStore implements ConversationStore {
     console.log('[ConversationStore] ✓ PostgreSQL tables ready');
   }
 
-  async createThread(id: string, title: string, agentName?: string): Promise<Thread> {
+  async createThread(id: string, title: string, agentName?: string, ownerId?: string | null): Promise<Thread> {
     const { rows } = await this.pool.query(
-      `INSERT INTO chat_threads (id, title, agent_name) VALUES ($1, $2, $3)
+      `INSERT INTO chat_threads (id, title, agent_name, owner_id) VALUES ($1, $2, $3, $4)
        ON CONFLICT (id) DO UPDATE SET title = $2, updated_at = NOW()
        RETURNING *`,
-      [id, title, agentName || 'assistant']
+      [id, title, agentName || 'assistant', ownerId ?? null]
     );
     return this.rowToThread(rows[0]);
   }
@@ -144,11 +160,12 @@ export class PostgresConversationStore implements ConversationStore {
     return rows[0] ? this.rowToThread(rows[0]) : null;
   }
 
-  async listThreads(limit = 50): Promise<Thread[]> {
+  async listThreads(limit = 50, ownerId?: string | null): Promise<Thread[]> {
+    const where = ownerId === undefined ? '' : ownerId === null ? 'WHERE t.owner_id IS NULL' : 'WHERE t.owner_id = $2';
     const { rows } = await this.pool.query(
       `SELECT t.*, (SELECT content FROM chat_messages WHERE thread_id = t.id ORDER BY created_at DESC LIMIT 1) as last_msg
-       FROM chat_threads t ORDER BY t.updated_at DESC LIMIT $1`,
-      [limit]
+       FROM chat_threads t ${where} ORDER BY t.updated_at DESC LIMIT $1`,
+      ownerId ? [limit, ownerId] : [limit]
     );
     return rows.map((r: any) => ({ ...this.rowToThread(r), lastMessage: r.last_msg?.slice(0, 100) }));
   }
@@ -157,15 +174,15 @@ export class PostgresConversationStore implements ConversationStore {
     await this.pool.query('DELETE FROM chat_threads WHERE id = $1', [id]);
   }
 
-  async addMessage(threadId: string, role: string, content: string, metadata?: Record<string, unknown>): Promise<ChatMessage> {
+  async addMessage(threadId: string, role: string, content: string, metadata?: Record<string, unknown>, ownerId?: string | null): Promise<ChatMessage> {
     const id = `msg_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
 
     try {
       // Auto-create thread if not exists
       await this.pool.query(
-        `INSERT INTO chat_threads (id, title, agent_name) VALUES ($1, $2, 'assistant')
+        `INSERT INTO chat_threads (id, title, agent_name, owner_id) VALUES ($1, $2, 'assistant', $3)
          ON CONFLICT (id) DO NOTHING`,
-        [threadId, content.slice(0, 60)]
+        [threadId, content.slice(0, 60), ownerId ?? null]
       );
 
       // Insert message
@@ -222,6 +239,7 @@ export class PostgresConversationStore implements ConversationStore {
       title: row.title,
       agentName: row.agent_name,
       messageCount: row.message_count,
+      ownerId: row.owner_id ?? null,
       createdAt: row.created_at?.toISOString?.() || row.created_at,
       updatedAt: row.updated_at?.toISOString?.() || row.updated_at,
     };
@@ -278,24 +296,37 @@ export class SqliteConversationStore implements ConversationStore {
       CREATE INDEX IF NOT EXISTS idx_chat_messages_thread ON chat_messages(thread_id, created_at);
       CREATE INDEX IF NOT EXISTS idx_chat_threads_updated ON chat_threads(updated_at DESC);
     `);
+
+    // Owners (added to databases created before threads had owners)
+    const columns = this.db.prepare('PRAGMA table_info(chat_threads)').all() as Array<{ name: string }>;
+    if (!columns.some(c => c.name === 'owner_id')) this.db.exec('ALTER TABLE chat_threads ADD COLUMN owner_id TEXT');
+    this.db.exec('CREATE INDEX IF NOT EXISTS idx_chat_threads_owner ON chat_threads(owner_id, updated_at DESC)');
   }
 
-  async createThread(id: string, title: string, agentName?: string): Promise<Thread> {
+  private rowToThread(r: any): Thread {
+    return { id: r.id, title: r.title, agentName: r.agent_name, messageCount: r.message_count, ownerId: r.owner_id ?? null, createdAt: r.created_at, updatedAt: r.updated_at };
+  }
+
+  async createThread(id: string, title: string, agentName?: string, ownerId?: string | null): Promise<Thread> {
     const now = new Date().toISOString();
     this.db.prepare(
-      'INSERT OR REPLACE INTO chat_threads (id, title, agent_name, created_at, updated_at) VALUES (?, ?, ?, ?, ?)'
-    ).run(id, title, agentName || 'assistant', now, now);
-    return { id, title, agentName: agentName || 'assistant', messageCount: 0, createdAt: now, updatedAt: now };
+      'INSERT OR REPLACE INTO chat_threads (id, title, agent_name, owner_id, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)'
+    ).run(id, title, agentName || 'assistant', ownerId ?? null, now, now);
+    return { id, title, agentName: agentName || 'assistant', messageCount: 0, ownerId: ownerId ?? null, createdAt: now, updatedAt: now };
   }
 
   async getThread(id: string): Promise<Thread | null> {
     const row = this.db.prepare('SELECT * FROM chat_threads WHERE id = ?').get(id);
-    return row ? { id: row.id, title: row.title, agentName: row.agent_name, messageCount: row.message_count, createdAt: row.created_at, updatedAt: row.updated_at } : null;
+    return row ? this.rowToThread(row) : null;
   }
 
-  async listThreads(limit = 50): Promise<Thread[]> {
-    const rows = this.db.prepare('SELECT * FROM chat_threads ORDER BY updated_at DESC LIMIT ?').all(limit);
-    return rows.map((r: any) => ({ id: r.id, title: r.title, agentName: r.agent_name, messageCount: r.message_count, createdAt: r.created_at, updatedAt: r.updated_at }));
+  async listThreads(limit = 50, ownerId?: string | null): Promise<Thread[]> {
+    const rows = ownerId === undefined
+      ? this.db.prepare('SELECT * FROM chat_threads ORDER BY updated_at DESC LIMIT ?').all(limit)
+      : ownerId === null
+        ? this.db.prepare('SELECT * FROM chat_threads WHERE owner_id IS NULL ORDER BY updated_at DESC LIMIT ?').all(limit)
+        : this.db.prepare('SELECT * FROM chat_threads WHERE owner_id = ? ORDER BY updated_at DESC LIMIT ?').all(ownerId, limit);
+    return rows.map((r: any) => this.rowToThread(r));
   }
 
   async deleteThread(id: string): Promise<void> {
@@ -303,14 +334,14 @@ export class SqliteConversationStore implements ConversationStore {
     this.db.prepare('DELETE FROM chat_threads WHERE id = ?').run(id);
   }
 
-  async addMessage(threadId: string, role: string, content: string, metadata?: Record<string, unknown>): Promise<ChatMessage> {
+  async addMessage(threadId: string, role: string, content: string, metadata?: Record<string, unknown>, ownerId?: string | null): Promise<ChatMessage> {
     const id = `msg_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
     const now = new Date().toISOString();
 
     // Auto-create thread
     this.db.prepare(
-      'INSERT OR IGNORE INTO chat_threads (id, title, agent_name, created_at, updated_at) VALUES (?, ?, ?, ?, ?)'
-    ).run(threadId, content.slice(0, 60), 'assistant', now, now);
+      'INSERT OR IGNORE INTO chat_threads (id, title, agent_name, owner_id, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)'
+    ).run(threadId, content.slice(0, 60), 'assistant', ownerId ?? null, now, now);
 
     // Insert message
     this.db.prepare(

@@ -19,6 +19,7 @@
  */
 
 import { useState, useCallback, useRef } from 'react';
+import { readEventData } from '@kernova/client';
 import { useKernovaContext } from './provider.js';
 import type { AgentMessage } from './use-agent.js';
 
@@ -80,6 +81,9 @@ export function useAgentStream(agentName: string, options: UseAgentStreamOptions
     const controller = new AbortController();
     abortControllerRef.current = controller;
 
+    // Kept outside the try so a stopped reply keeps what arrived
+    let fullContent = '';
+
     try {
       const response = await fetch(`${baseUrl}/agents/${agentName}/stream`, {
         method: 'POST',
@@ -101,42 +105,28 @@ export function useAgentStream(agentName: string, options: UseAgentStreamOptions
         throw new Error(`Stream request failed (${response.status}): ${errorBody}`);
       }
 
-      const reader = response.body?.getReader();
-      if (!reader) {
+      if (!response.body) {
         throw new Error('No response body reader available');
       }
 
-      const decoder = new TextDecoder();
-      let fullContent = '';
+      // Shared with @kernova/client: buffers events split across network chunks
+      for await (const data of readEventData(response.body)) {
+        if (data === '[DONE]') break;
 
-      while (true) {
-        const { done, value } = await reader.read();
-        if (done) break;
-
-        const chunk = decoder.decode(value, { stream: true });
-
-        // Parse SSE data
-        const lines = chunk.split('\n');
-        for (const line of lines) {
-          if (line.startsWith('data: ')) {
-            const data = line.slice(6);
-            if (data === '[DONE]') continue;
-
-            try {
-              const parsed = JSON.parse(data);
-              const content = parsed.choices?.[0]?.delta?.content || parsed.content || '';
-              if (content) {
-                fullContent += content;
-                setStreamingContent(fullContent);
-                options.onChunk?.(content);
-              }
-            } catch {
-              // If not JSON, treat as plain text chunk
-              fullContent += data;
-              setStreamingContent(fullContent);
-              options.onChunk?.(data);
-            }
-          }
+        let content = '';
+        try {
+          const parsed = JSON.parse(data);
+          if (parsed?.error) throw new Error(String(parsed.error));
+          content = parsed.choices?.[0]?.delta?.content || parsed.content || '';
+        } catch (err) {
+          if (!(err instanceof SyntaxError)) throw err;
+          // Not JSON: a plain text chunk
+          content = data;
+        }
+        if (content) {
+          fullContent += content;
+          setStreamingContent(fullContent);
+          options.onChunk?.(content);
         }
       }
 
@@ -153,11 +143,11 @@ export function useAgentStream(agentName: string, options: UseAgentStreamOptions
     } catch (err) {
       if ((err as Error).name === 'AbortError') {
         // User aborted, save partial content
-        if (streamingContent) {
+        if (fullContent) {
           const partialMessage: AgentMessage = {
             id: generateId(),
             role: 'assistant',
-            content: streamingContent + ' [aborted]',
+            content: fullContent + ' [aborted]',
             timestamp: new Date(),
           };
           setMessages((prev: AgentMessage[]) => [...prev, partialMessage]);
@@ -171,7 +161,7 @@ export function useAgentStream(agentName: string, options: UseAgentStreamOptions
       setIsStreaming(false);
       abortControllerRef.current = null;
     }
-  }, [agentName, baseUrl, headers, options, streamingContent]);
+  }, [agentName, baseUrl, headers, options]);
 
   const clear = useCallback(() => {
     setMessages([]);

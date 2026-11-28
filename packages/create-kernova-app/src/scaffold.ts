@@ -3,6 +3,8 @@
  */
 
 import { mkdirSync, writeFileSync } from 'node:fs';
+import { randomBytes } from 'node:crypto';
+import { expoApp, expoAppJson, expoEnv, expoIndex, expoPackageJson, expoTsconfig } from './templates/expo.js';
 import { join } from 'node:path';
 import { globalsCss } from './templates/globals-css.js';
 import { landingPage } from './templates/landing-page.js';
@@ -12,7 +14,7 @@ export interface ScaffoldOptions {
   name: string;
   directory: string;
   template: 'default' | 'minimal' | 'multi-agent';
-  framework: 'next' | 'react' | 'none';
+  framework: 'next' | 'react' | 'expo' | 'none';
 }
 
 export function scaffoldProject(options: ScaffoldOptions): void {
@@ -32,7 +34,12 @@ export function scaffoldProject(options: ScaffoldOptions): void {
     dirs.push('app', 'app/chat');
   } else if (framework === 'react') {
     dirs.push('src');
+  } else if (framework === 'expo') {
+    dirs.push('mobile');
   }
+
+  // Expo: the app signs in to the agents with a token made for this project
+  const devToken = framework === 'expo' ? randomBytes(24).toString('hex') : undefined;
 
   if (template === 'multi-agent') {
     dirs.push('agents/teams');
@@ -46,7 +53,7 @@ export function scaffoldProject(options: ScaffoldOptions): void {
   writeFileSync(join(directory, 'kernova.config.ts'), configTemplate(name, framework));
   writeFileSync(join(directory, 'package.json'), packageJsonTemplate(name, framework));
   writeFileSync(join(directory, 'tsconfig.json'), tsconfigTemplate(framework));
-  writeFileSync(join(directory, '.env.local'), envTemplate());
+  writeFileSync(join(directory, '.env.local'), envTemplate(devToken));
   writeFileSync(join(directory, '.gitignore'), gitignoreTemplate());
 
   // Agents
@@ -73,6 +80,13 @@ export function scaffoldProject(options: ScaffoldOptions): void {
     writeFileSync(join(directory, 'app', 'globals.css'), globalsCssTemplate());
     writeFileSync(join(directory, 'next.config.ts'), nextConfigTemplate());
     writeFileSync(join(directory, 'postcss.config.mjs'), postcssTemplate());
+  } else if (framework === 'expo') {
+    writeFileSync(join(directory, 'mobile', 'package.json'), expoPackageJson(name));
+    writeFileSync(join(directory, 'mobile', 'app.json'), expoAppJson(name));
+    writeFileSync(join(directory, 'mobile', 'tsconfig.json'), expoTsconfig());
+    writeFileSync(join(directory, 'mobile', 'index.ts'), expoIndex());
+    writeFileSync(join(directory, 'mobile', 'App.tsx'), expoApp(name));
+    writeFileSync(join(directory, 'mobile', '.env.local'), expoEnv(devToken!));
   } else if (framework === 'react') {
     writeFileSync(join(directory, 'index.html'), reactIndexHtml(name));
     writeFileSync(join(directory, 'vite.config.ts'), viteConfigTemplate());
@@ -86,10 +100,17 @@ export function scaffoldProject(options: ScaffoldOptions): void {
 // ─── Templates ───────────────────────────────────────────────────────────────
 
 function configTemplate(name: string, framework: string): string {
+  const auth = framework === 'expo' ? `
+  // Sign-in: only your app gets in. In development the app sends KERNOVA_DEV_TOKEN; for a real
+  // app, check your users' sign-in tokens here (see the guide "Mobile Apps (Expo)")
+  auth: {
+    authenticate: ({ token }) =>
+      token && token === process.env.KERNOVA_DEV_TOKEN ? { id: 'dev-user' } : null,
+  },` : '';
   return `import { defineConfig } from '@kernova/framework/config';
 
 export default defineConfig({
-  name: '${name}',
+  name: '${name}',${auth}
   model: {
     provider: 'openai',
     model: 'gpt-4o',
@@ -124,7 +145,7 @@ export default defineConfig({
     rateLimit: { requests: 100, window: '1m' },
   },
   app: {
-    framework: '${framework}',
+    framework: '${framework === 'expo' ? 'none' : framework}',
     port: 3000,
   },
 });
@@ -133,9 +154,9 @@ export default defineConfig({
 
 function packageJsonTemplate(name: string, framework: string): string {
   const deps: Record<string, string> = {
-    '@kernova/framework': '^2.0.0',
-    '@kernova/core': '^2.0.0',
-    '@kernova/cli': '^1.2.0',
+    '@kernova/framework': '^2.1.0',
+    '@kernova/core': '^2.1.0',
+    '@kernova/cli': '^1.3.0',
     'pg': '^8.22.0',
   };
 
@@ -166,7 +187,10 @@ function packageJsonTemplate(name: string, framework: string): string {
 
   const scripts: Record<string, string> = framework === 'react'
     ? { dev: 'kernova dev', build: 'vite build', start: 'kernova start', deploy: 'kernova deploy' }
-    : { dev: 'kernova dev', build: 'kernova build', start: 'kernova start', deploy: 'kernova deploy' };
+    : framework === 'expo'
+      // The phone reaches the agents over Wi-Fi (--lan); the app is in mobile/
+      ? { dev: 'kernova dev --agents-only --lan', mobile: 'npm --prefix mobile start', build: 'kernova build', start: 'kernova start', deploy: 'kernova deploy' }
+      : { dev: 'kernova dev', build: 'kernova build', start: 'kernova start', deploy: 'kernova deploy' };
 
   return JSON.stringify({
     name,
@@ -202,13 +226,21 @@ function tsconfigTemplate(framework: string): string {
       paths: { '@/*': ['./*'] },
     },
     include: ['**/*.ts', '**/*.tsx'],
-    exclude: ['node_modules', 'dist', '.next'],
+    exclude: ['node_modules', 'dist', '.next', 'mobile'],
   }, null, 2) + '\n';
 }
 
-function envTemplate(): string {
+function envTemplate(devToken?: string): string {
+  const signIn = devToken ? `
+# The mobile app signs in with this during development (mobile/.env.local has the same value)
+KERNOVA_DEV_TOKEN=${devToken}
+` : '';
   return `# AI Model Configuration
 OPENAI_API_KEY=your-openai-key-here
+
+# No paid key? Use free models through FreeLLMAPI (https://github.com/tashfeenahmed/freellmapi):
+# start the app, then paste its unified key here and use provider 'freellmapi', model 'auto'
+# FREELLMAPI_API_KEY=freellmapi-...
 
 # Database (Memory v2 — supports PostgreSQL + pgvector or SQLite)
 # Uncomment for PostgreSQL (recommended for production):
@@ -216,7 +248,7 @@ OPENAI_API_KEY=your-openai-key-here
 
 # Web Search (Tavily — get free key at https://tavily.com)
 TAVILY_API_KEY=your-tavily-key-here
-`;
+${signIn}`;
 }
 
 function gitignoreTemplate(): string {
@@ -229,6 +261,9 @@ dist/
 *.db-shm
 *.db-wal
 kernova-data/
+mobile/node_modules/
+mobile/.expo/
+mobile/.env.local
 `;
 }
 

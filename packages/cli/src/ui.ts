@@ -40,7 +40,10 @@ export function printHelp(): void {
   Develop:
     create <name>       Scaffold a full-stack project (Next.js or React + agents)
     dev                 Start frontend + agents with hot reload
+                          --free: also run FreeLLMAPI in Docker as a free-model backup
+                          --lan:  let phones on this Wi-Fi reach the agents (mobile apps)
     doctor              Test every configured AI provider
+    connect freellmapi  Use free models from a running FreeLLMAPI (desktop app or server)
 
   Build & deploy:
     build               Build for production
@@ -66,6 +69,8 @@ export function printHelp(): void {
   Examples:
     kernova create my-app
     kernova dev
+    kernova dev --free
+    kernova connect freellmapi
     kernova doctor
     kernova deploy
     kernova serve --config ./agents/ --watch

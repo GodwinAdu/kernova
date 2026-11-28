@@ -127,6 +127,7 @@ Adapter types: `openai`, `anthropic`, `gemini`, `ollama`, `custom`
 | `PERPLEXITY_API_KEY` | Perplexity |
 | `CEREBRAS_API_KEY` | Cerebras |
 | `SAMBANOVA_API_KEY` | SambaNova |
+| `FREELLMAPI_API_KEY` | FreeLLMAPI (free models; `FREELLMAPI_BASE_URL` sets a non-local address; `kernova connect freellmapi` sets both) |
 
 ### Runtime Variables
 
@@ -136,6 +137,7 @@ Adapter types: `openai`, `anthropic`, `gemini`, `ollama`, `custom`
 | `Kernova_DATA_DIR` | Persistence directory | `./Kernova-data` |
 | `Kernova_AUTH` | Require auth in production | `true` |
 | `NODE_ENV` | Environment mode | `development` |
+| `KERNOVA_FALLBACKS` | Models that answer when a model fails, added to every failover chain, e.g. `freellmapi:auto` | none |
 
 ## Data Directory
 

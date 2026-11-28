@@ -310,17 +310,39 @@ export async function inBatches<T, R>(
 }
 
 /** Reads an API error response into an Error with its status and message */
-export async function apiError(label: string, response: Response): Promise<Error> {
+/** A provider's error response: the HTTP status and any wait it asked for, for failover to act on */
+export interface ProviderHttpError extends Error {
+  status: number;
+  /** From Retry-After / retry-after-ms, when the provider sent one */
+  retryAfterMs?: number;
+  /** The provider's error code or type, when it sent one (e.g. "insufficient_quota") */
+  code?: string;
+}
+
+export async function apiError(label: string, response: Response): Promise<ProviderHttpError> {
   const text = await response.text().catch(() => "");
   let message = text;
+  let code: string | undefined;
   try {
-    const body = JSON.parse(text) as { error?: { message?: string } | string; message?: string; Message?: string };
+    const body = JSON.parse(text) as {
+      error?: { message?: string; code?: unknown; type?: unknown } | string;
+      message?: string;
+      Message?: string;
+    };
     const detail = typeof body.error === "string" ? body.error : body.error?.message ?? body.message ?? body.Message;
     if (detail) message = detail;
+    if (body.error && typeof body.error === "object") {
+      const found = body.error.code ?? body.error.type;
+      if (typeof found === "string") code = found;
+    }
   } catch {
     // Not JSON: keep the text
   }
-  return new Error(`${label} (${response.status}): ${message || response.statusText}`);
+  return Object.assign(new Error(`${label} (${response.status}): ${message || response.statusText}`), {
+    status: response.status,
+    ...(retryAfterMs(response) !== undefined && { retryAfterMs: retryAfterMs(response) }),
+    ...(code && { code }),
+  });
 }
 
 /** A credential (token or key set) that's fetched once and reused until shortly before it expires */

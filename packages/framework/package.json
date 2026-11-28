@@ -1,6 +1,6 @@
 {
   "name": "@kernova/framework",
-  "version": "2.0.1",
+  "version": "2.1.0",
   "description": "Full-stack AI agent framework — frontend + agents in one project",
   "keywords": [
     "kernova",
@@ -64,8 +64,9 @@
     "prepublishOnly": "npm run build"
   },
   "dependencies": {
-    "@kernova/core": "^2.0.0",
-    "@kernova/types": "^1.1.0"
+    "@kernova/client": "^0.1.0",
+    "@kernova/core": "^2.1.0",
+    "@kernova/types": "^1.2.0"
   },
   "peerDependencies": {
     "next": ">=16.0.0",

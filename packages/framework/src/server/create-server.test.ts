@@ -11,6 +11,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { AddressInfo } from 'node:net';
 import { createServer } from './create-server.js';
+import { KernovaClient } from '../../../client/src/index.js';
 
 interface ChatRequest {
   model: string;
@@ -27,6 +28,12 @@ function startFakeOllama(): Promise<{ server: Server; url: string; requests: Cha
       const body = raw ? JSON.parse(raw) : {};
       if (req.url === '/api/chat') {
         requests.push(body);
+        // A model that's down, for failover tests
+        if (body.model === 'broken-model') {
+          res.writeHead(503, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ error: 'model is overloaded' }));
+          return;
+        }
         // Call the notebook tool with the arguments a test chose (once per conversation)
         const notebook = (body.tools ?? []).find((t: any) => String(t.function?.name).includes('notebook'));
         if (notebook && !body.messages.some((m: any) => m.role === 'tool')) {
@@ -40,14 +47,16 @@ function startFakeOllama(): Promise<{ server: Server; url: string; requests: Cha
         // Call the test tool when it's offered and hasn't been called yet in this conversation
         const whoami = (body.tools ?? []).find((t: any) => String(t.function?.name).includes('whoami'));
         if (whoami && !body.messages.some((m: any) => m.role === 'tool')) {
-          res.writeHead(200, { 'Content-Type': 'application/json' });
+          // Streamed replies are newline-delimited JSON, like Ollama's
+          res.writeHead(200, { 'Content-Type': body.stream ? 'application/x-ndjson' : 'application/json' });
           res.end(JSON.stringify({
             message: { role: 'assistant', content: '', tool_calls: [{ function: { name: whoami.function.name, arguments: {} } }] },
             done: true, prompt_eval_count: 10, eval_count: 5,
-          }));
+          }) + (body.stream ? '\n' : ''));
           return;
         }
-        const content = `reply from ${body.model}`;
+        // Some models start their reply with blank lines
+        const content = body.model === 'padded-model' ? '\n\n  padded reply' : `reply from ${body.model}`;
         if (body.stream) {
           res.writeHead(200, { 'Content-Type': 'application/x-ndjson' });
           res.write(`${JSON.stringify({ message: { role: 'assistant', content }, done: false })}\n`);
@@ -87,7 +96,11 @@ function writeProject(root: string, ollamaUrl: string): void {
   file('kernova.config.js', `export default ${JSON.stringify({
     name: 'test-app',
     model: { provider: 'ollama', model: 'default-model', baseUrl: ollamaUrl },
-    models: { fast: { provider: 'ollama', model: 'fast-model' } },
+    models: {
+      fast: { provider: 'ollama', model: 'fast-model' },
+      flaky: { provider: 'ollama', model: 'broken-model', fallbacks: ['fast'] },
+      padded: { provider: 'ollama', model: 'padded-model' },
+    },
     memory: { autoRecall: false },
     gateway: { openaiCompat: true },
   })};`);
@@ -100,6 +113,8 @@ function writeProject(root: string, ollamaUrl: string): void {
     budget: { maxRequestsPerMinute: 3 },
   };`);
   file('agents/open.agent.js', `export default { name: 'Open', instructions: 'You are open.', middleware: [] };`);
+  file('agents/padded.agent.js', `export default { name: 'Padded', instructions: 'Answer.', model: 'padded', middleware: [] };`);
+  file('agents/resilient.agent.js', `export default { name: 'Resilient', instructions: 'You keep answering.', model: 'flaky', middleware: [] };`);
   file('middleware/auth.js', `export default {
     name: 'auth',
     stage: 'before',
@@ -238,6 +253,59 @@ describe('framework server', () => {
     expect(res.status).toBe(200);
     expect(await res.text()).toContain('reply from default-model');
     expect(ollama.requests.at(-1)).toMatchObject({ model: 'default-model', stream: true });
+  });
+
+  it('asks the model once for a streamed reply that needs no tools', async () => {
+    const before = ollama.requests.length;
+    const res = await post('/agents/open/stream', { input: 'just talk', threadId: 'once1' });
+    expect(await res.text()).toContain('reply from default-model');
+    expect(ollama.requests.length - before).toBe(1);
+  });
+
+  it('works with @kernova/client: streaming, a whole reply, and the thread history', async () => {
+    const client = new KernovaClient({ baseUrl: base });
+    let streamed = '';
+    for await (const piece of client.stream('open', 'hello from the app', { threadId: 'client-e2e' })) streamed += piece;
+    expect(streamed).toBe('reply from default-model');
+
+    expect((await client.ask('open', 'and again', { threadId: 'client-e2e' })).content).toBe('reply from default-model');
+    const history = await client.threads.messages('client-e2e');
+    expect(history.map(m => [m.role, m.content])).toEqual([
+      ['user', 'hello from the app'], ['assistant', 'reply from default-model'],
+      ['user', 'and again'], ['assistant', 'reply from default-model'],
+    ]);
+    expect((await client.health()).status).toBe('healthy');
+  });
+
+  it("answers from a model's fallback when it is down, for normal and streamed replies", async () => {
+    const before = ollama.requests.length;
+    const res = await post('/agents/resilient', { input: 'are you there?', threadId: 'failover1' });
+    expect(res.status).toBe(200);
+    expect((await res.json()).content).toBe('reply from fast-model');
+    expect(ollama.requests.slice(before).map(r => r.model)).toEqual(['broken-model', 'fast-model']);
+
+    // The broken model is paused now: the stream goes straight to the fallback
+    const streamed = await post('/agents/resilient/stream', { input: 'still there?', threadId: 'failover2' });
+    expect(await streamed.text()).toContain('reply from fast-model');
+    expect(ollama.requests.at(-1)?.model).toBe('fast-model');
+  });
+
+  it('drops blank lines a model puts before its reply', async () => {
+    expect((await (await post('/agents/padded', { input: 'hi', threadId: 'pad1' })).json()).content).toBe('padded reply');
+    const streamed = await (await post('/agents/padded/stream', { input: 'hi', threadId: 'pad2' })).text();
+    expect(streamed).toContain('"content":"padded reply"');
+  });
+
+  it('runs the tools a streamed reply asks for and sends the answer', async () => {
+    const calls = toolCalls().length;
+    const requestsBefore = ollama.requests.length;
+    const res = await post('/agents/tooly/stream', { input: 'who is asking?', threadId: 'stream-tools' });
+    expect(res.status).toBe(200);
+    expect(await res.text()).toContain('reply from default-model');
+    expect(toolCalls().length).toBe(calls + 1);
+    expect(toolCalls().at(-1)).toMatchObject({ threadId: 'stream-tools' });
+    // One call that asked for the tool, one with its result: the question isn't asked twice
+    expect(ollama.requests.length - requestsBefore).toBe(2);
   });
 
   it("tells the model each parameter's enum, default, and array item type", async () => {

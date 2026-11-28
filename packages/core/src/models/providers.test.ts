@@ -223,6 +223,42 @@ describe('OpenAI-compatible and the catalog', () => {
   it('points Cohere at its OpenAI-compatible endpoint', () => {
     expect(PROVIDER_CATALOG.cohere.baseUrl).toBe('https://api.cohere.ai/compatibility/v1');
   });
+
+  it('sends FreeLLMAPI requests to the local app with the unified key and model "auto"', async () => {
+    vi.stubEnv('FREELLMAPI_API_KEY', 'freellmapi-test');
+    vi.stubEnv('FREELLMAPI_BASE_URL', '');
+    try {
+      const provider = createProviderFromConfig({ ...PROVIDER_CATALOG.freellmapi, id: 'freellmapi' });
+      expect(provider.isAvailable()).toBe(true);
+
+      const calls = mockFetch(() => Response.json({ id: 'x', model: 'groq/llama', choices: [{ message: { role: 'assistant', content: 'ok' }, finish_reason: 'stop' }] }));
+      await provider.complete({ model: '', messages: [{ role: 'user', content: 'hi' }] });
+      expect(calls[0].url).toBe('http://localhost:31415/v1/chat/completions');
+      expect(calls[0].body.model).toBe('auto');
+      expect((calls[0].init.headers as Record<string, string>).Authorization).toBe('Bearer freellmapi-test');
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it('reads a hosted FreeLLMAPI address from FREELLMAPI_BASE_URL, unless the config sets one', async () => {
+    vi.stubEnv('FREELLMAPI_API_KEY', 'freellmapi-test');
+    vi.stubEnv('FREELLMAPI_BASE_URL', 'https://llm.example.com/v1');
+    try {
+      const reply = () => Response.json({ id: 'x', model: 'm', choices: [{ message: { role: 'assistant', content: 'ok' }, finish_reason: 'stop' }] });
+      let calls = mockFetch(reply);
+      await createProviderFromConfig({ ...PROVIDER_CATALOG.freellmapi, id: 'freellmapi' })
+        .complete({ model: '', messages: [{ role: 'user', content: 'hi' }] });
+      expect(calls[0].url).toBe('https://llm.example.com/v1/chat/completions');
+
+      calls = mockFetch(reply);
+      await createProviderFromConfig({ ...PROVIDER_CATALOG.freellmapi, id: 'freellmapi', baseUrl: 'http://10.0.0.5:31415/v1' })
+        .complete({ model: '', messages: [{ role: 'user', content: 'hi' }] });
+      expect(calls[0].url).toBe('http://10.0.0.5:31415/v1/chat/completions');
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
 });
 
 describe('fetchWithRetry', () => {

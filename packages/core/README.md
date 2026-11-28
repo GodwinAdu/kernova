@@ -240,7 +240,7 @@ new KernovaKernel({
 
 Set at least one key. Providers are detected automatically, and the first one found is used with its own default model (for example `claude-sonnet-5-5` for Anthropic, `gemini-flash-latest` for Gemini):
 
-`OPENAI_API_KEY` · `ANTHROPIC_API_KEY` · `GEMINI_API_KEY` · `DEEPSEEK_API_KEY` · `GROQ_API_KEY` · `MISTRAL_API_KEY` · `COHERE_API_KEY` · `XAI_API_KEY` · `DASHSCOPE_API_KEY` (Qwen) · `MOONSHOT_API_KEY` · `ZAI_API_KEY` · `TOGETHER_API_KEY` · `OPENROUTER_API_KEY` · `HF_TOKEN` · `NVIDIA_API_KEY` · `FIREWORKS_API_KEY` · `PERPLEXITY_API_KEY` · `CEREBRAS_API_KEY` · `SAMBANOVA_API_KEY`
+`OPENAI_API_KEY` · `ANTHROPIC_API_KEY` · `GEMINI_API_KEY` · `DEEPSEEK_API_KEY` · `GROQ_API_KEY` · `MISTRAL_API_KEY` · `COHERE_API_KEY` · `XAI_API_KEY` · `DASHSCOPE_API_KEY` (Qwen) · `MOONSHOT_API_KEY` · `ZAI_API_KEY` · `TOGETHER_API_KEY` · `OPENROUTER_API_KEY` · `HF_TOKEN` · `NVIDIA_API_KEY` · `FIREWORKS_API_KEY` · `PERPLEXITY_API_KEY` · `CEREBRAS_API_KEY` · `SAMBANOVA_API_KEY` · `FREELLMAPI_API_KEY` (FreeLLMAPI, free models)
 
 Cloud platforms authenticate without extra packages:
 
