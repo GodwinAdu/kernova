@@ -64,7 +64,7 @@ The CLI will:
   ┌──────────────────────────────────────────────────┐
   │  ✅ Deployed successfully                        │
   │                                                  │
-  │  URL:     https://support-bot.kernova.app        │
+  │  URL:     https://support-bot.kernova.site        │
   │  Region:  us-east-1                              │
   │  Status:  live                                   │
   └──────────────────────────────────────────────────┘
@@ -76,7 +76,7 @@ Open your deployed URL:
 
 ```bash
 # Check the health endpoint
-curl https://support-bot.kernova.app/v1/health
+curl https://support-bot.kernova.site/v1/health
 ```
 
 ```json
@@ -88,14 +88,14 @@ curl https://support-bot.kernova.app/v1/health
 }
 ```
 
-Visit `https://support-bot.kernova.app/chat` — your chat UI is live.
+Visit `https://support-bot.kernova.site/chat` — your chat UI is live.
 
 ## Test via API
 
 You can also call the agent directly via API:
 
 ```bash
-curl -X POST https://support-bot.kernova.app/api/agents/support \
+curl -X POST https://support-bot.kernova.site/api/agents/support \
   -H "Content-Type: application/json" \
   -d '{"input": "How do I reset my password?"}'
 ```

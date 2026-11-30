@@ -292,7 +292,7 @@ Get a key from [kernova-cloud.vercel.app/dashboard/settings](https://kernova-clo
 **Fix:**
 1. Check build logs in Dashboard → Projects → [Your Project] → Logs
 2. Make sure your `.env` secrets are set in Dashboard → Secrets
-3. Verify the health check works: `curl https://your-app.kernova.app/health`
+3. Verify the health check works: `curl https://your-app.kernova.site/health`
 4. The app must listen on port `4555` (this is configured automatically)
 
 ---

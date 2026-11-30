@@ -161,7 +161,7 @@ function generateEnv(): string {
 OPENAI_API_KEY=your-openai-key-here
 
 # Kernova Cloud (after deploying)
-# KERNOVA_URL=https://your-app.kernova.app
+# KERNOVA_URL=https://your-app.kernova.site
 `;
 }
 

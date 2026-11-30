@@ -58,6 +58,14 @@ export class ApprovalManager {
       taskId: params.taskId,
     };
 
+    // A long-running server keeps memory bounded: the oldest decided requests go first
+    if (this.requests.size >= 500) {
+      for (const [key, existing] of this.requests) {
+        if (existing.status === 'pending') continue;
+        this.requests.delete(key);
+        if (this.requests.size < 500) break;
+      }
+    }
     this.requests.set(id, request);
     this.emit('approval.requested', { requestId: id, action: params.action, agent: params.agent });
 

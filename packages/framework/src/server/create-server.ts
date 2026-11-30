@@ -9,7 +9,7 @@
 
 import { createServer as createHttpServer } from 'node:http';
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { KernovaKernel, RateLimiter, setLongInterval, type LongTimer } from '@kernova/core';
+import { ApprovalManager, KernovaKernel, RateLimiter, setLongInterval, type LongTimer } from '@kernova/core';
 import { loadConfig } from './load-config.js';
 import { discoverAgents } from './discover-agents.js';
 import { discoverTools } from './discover-tools.js';
@@ -250,6 +250,12 @@ export async function createServer(options: ServerOptions = {}) {
     store: toolStore,
   });
 
+  // Tools marked `requiresConfirmation` wait for a person before they run: the request shows in
+  // GET /approvals (and Kernova Cloud's Workflows tab) until it's approved, denied, or times out
+  const approvals = new ApprovalManager(undefined, {
+    defaultTimeout: Math.max(1, Number(process.env.KERNOVA_APPROVAL_TIMEOUT_MINUTES) || 30) * 60_000,
+  });
+
   // Skills and MCP servers: a skill adds instructions, knowledge, tools, and MCP requirements to its agent
   const mcpManager = new MCPManager();
   await mcpManager.discoverFromDirectory(projectRoot);
@@ -374,6 +380,17 @@ export async function createServer(options: ServerOptions = {}) {
             // Arguments that don't fit the parameters go back to the model as an error
             const prepared = prepareArguments(tool.definition.parameters, params);
             if (!prepared.ok) return { error: prepared.error };
+            if (tool.definition.requiresConfirmation) {
+              const approved = await approvals.request({
+                action: tool.name,
+                description: tool.definition.description,
+                agent: toolRequestFields().agent ?? 'agent',
+                metadata: { params: prepared.params },
+              });
+              if (!approved) {
+                return { error: `A person didn't approve running "${tool.name}" (they declined, or nobody answered in time), so it didn't run. Tell the user.` };
+              }
+            }
             const result = await tool.definition.execute(prepared.params as any, toolContext(tool.name));
 
             // Auto-persist tool results to memory (only if config.memory.autoSave is enabled)
@@ -542,7 +559,7 @@ export async function createServer(options: ServerOptions = {}) {
     : () => {};
 
   // Build route table
-  const routes: RouteHandler[] = buildRoutes(kernel, agents, tools, memories, config, agentRouteMap, apiKey, projectRoot, memoryProvider, conversationStore, memoryEngine, recallCache, generateEmbeddingCached, rateLimiter, allMiddleware, agentBudgets);
+  const routes: RouteHandler[] = buildRoutes(kernel, agents, tools, memories, config, agentRouteMap, apiKey, projectRoot, memoryProvider, conversationStore, memoryEngine, recallCache, generateEmbeddingCached, rateLimiter, allMiddleware, agentBudgets, approvals);
 
   // Create HTTP server
   const server = createHttpServer(async (req, res) => {
@@ -738,6 +755,7 @@ function buildRoutes(
   rateLimiter: RateLimiter | null,
   allMiddleware: DiscoveredMiddleware[],
   agentBudgets: AgentBudgets,
+  approvals: ApprovalManager,
 ): RouteHandler[] {
   const routes: RouteHandler[] = [];
   const agentMiddleware = new Map(agents.map(a => [a.route, middlewareFor(a.definition, allMiddleware)]));
@@ -1868,28 +1886,30 @@ function buildRoutes(
 
   // ─── Approvals (Human-in-the-Loop) ───────────────────────────────
 
+  // Actions waiting on a person (tools with requiresConfirmation), and the latest decisions
   routes.push({
     method: 'GET',
     pattern: /^\/approvals$/,
     handler: async (_req, res) => {
-      sendJson(res, 200, { pending: [], all: [] });
+      sendJson(res, 200, { pending: approvals.getPending(), all: approvals.getAll().slice(-100) });
     },
   });
 
+  // Approve or deny one: { by?, reason? }. The waiting tool runs (or doesn't) right away
   routes.push({
     method: 'POST',
     pattern: /^\/approvals\/([^/]+)\/(approve|deny)$/,
     handler: async (req, res, match) => {
-      const requestId = match[1];
-      const action = match[2];
-      const body = await parseBody(req);
-
-      sendJson(res, 200, {
-        success: true,
-        requestId,
-        action,
-        message: `Approval ${action}d`,
-      });
+      const [, requestId, action] = match;
+      const body = (await parseBody(req)) as { by?: unknown; reason?: unknown };
+      const by = typeof body.by === 'string' && body.by ? body.by.slice(0, 200) : 'api';
+      const reason = typeof body.reason === 'string' ? body.reason.slice(0, 500) : undefined;
+      const done = action === 'approve' ? approvals.approve(requestId, by) : approvals.deny(requestId, by, reason);
+      if (!done) {
+        sendJson(res, 404, { error: 'No pending request with that id (already decided, or expired)' });
+        return;
+      }
+      sendJson(res, 200, { success: true, requestId, action, message: `Request ${action === 'approve' ? 'approved' : 'denied'}` });
     },
   });
 

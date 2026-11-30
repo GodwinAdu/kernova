@@ -52,7 +52,7 @@ export default defineConfig({
   // Deploy settings
   deploy: {
     region: 'us-east-1',        // Default deploy region
-    domain: 'my-app.kernova.app', // Custom domain (set after first deploy)
+    domain: 'my-app.kernova.site', // Custom domain (set after first deploy)
     env: {},                     // Extra env vars for production
     scale: {
       minInstances: 1,
@@ -81,7 +81,7 @@ name: 'my-app'
 ```
 
 The project identifier. Used as:
-- The deploy slug (`https://{name}.kernova.app`)
+- The deploy slug (`https://{name}.kernova.site`)
 - The Render service name (`kn-{name}`)
 - Display name in the Kernova Cloud dashboard
 

@@ -24,9 +24,19 @@ export function parseEnv(content: string): Record<string, string> {
   return values;
 }
 
-/** Loads .env.local, then .env, into process.env without replacing what's already set */
-export function loadEnvFiles(projectRoot: string, env: NodeJS.ProcessEnv = process.env): void {
-  for (const file of ['.env.local', '.env']) {
+/** The files `next start` reads, the first one winning: the same set for a production agent backend */
+export const PRODUCTION_ENV_FILES = ['.env.production.local', '.env.local', '.env.production', '.env'];
+
+/**
+ * Loads env files into `env` (process.env by default) without replacing what's already set.
+ * Earlier files win: .env.local, then .env, unless `files` says otherwise.
+ */
+export function loadEnvFiles(
+  projectRoot: string,
+  env: NodeJS.ProcessEnv = process.env,
+  files: string[] = ['.env.local', '.env'],
+): void {
+  for (const file of files) {
     const path = resolve(projectRoot, file);
     if (!existsSync(path)) continue;
     for (const [key, value] of Object.entries(parseEnv(readFileSync(path, 'utf-8')))) {

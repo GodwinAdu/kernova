@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **`kernova deploy` deploys any project to Kernova Cloud,** not only Kernova ones: Next.js, static sites (Vite, Astro, React…), Node.js servers, Bun, Deno, Python (FastAPI, Django, Flask, Streamlit, Gradio), Go, Rust, Ruby, PHP, plain HTML, or anything with a Dockerfile. Kernova Cloud detects the stack and writes the Dockerfile. Optional settings go in `kernova.json`: `type: "worker"` (background apps with no web address), `crons` (Vercel-style scheduled requests, with `CRON_SECRET`), `redis: true`, `volumes`, and `build`/`start`/`port` overrides. The project's name comes from `kernova.json`, `package.json`, or its folder
+- **Uploads leave out more:** Python virtualenvs and caches, framework build folders (`.nuxt`, `.svelte-kit`, `.output`, `.turbo`, `.vercel`), Rust's `target/`, and anything listed in `.kernovaignore`
+
+### Fixed
+
+- **`kernova start` in production** loads TypeScript agents whose imports have no file extension (it runs them with tsx), and starts without a `kernova build` manifest by looking at the project. `kernova build` no longer fails the whole build when the agents' TypeScript check fails
+- **`kernova start` gave the agents no API keys:** it didn't read the project's env files, so agents found no model providers (`Model provider "openai" not registered. Available: `) while the Next.js app, which reads them itself, worked. The agent backend now reads `.env.production.local`, `.env.local`, `.env.production` and `.env`, as `next start` does; variables already set in the environment still win
+
 ## [2.1.0] — 2026-11-28
 
 Releases: `@kernova/types` 1.2.0, `@kernova/core` 2.1.0, `@kernova/framework` 2.1.0, `@kernova/cli` 1.3.0, `create-kernova-app` 1.4.0, and the new `@kernova/client` 0.1.0 and `@kernova/expo` 0.1.0.

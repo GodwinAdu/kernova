@@ -44,6 +44,16 @@ function startFakeOllama(): Promise<{ server: Server; url: string; requests: Cha
           }));
           return;
         }
+        // Ask for a refund (a tool that needs a person's approval), once per conversation
+        const refund = (body.tools ?? []).find((t: any) => String(t.function?.name).includes('refund'));
+        if (refund && !body.messages.some((m: any) => m.role === 'tool')) {
+          res.writeHead(200, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({
+            message: { role: 'assistant', content: '', tool_calls: [{ function: { name: refund.function.name, arguments: { amount: 20 } } }] },
+            done: true, prompt_eval_count: 10, eval_count: 5,
+          }));
+          return;
+        }
         // Call the test tool when it's offered and hasn't been called yet in this conversation
         const whoami = (body.tools ?? []).find((t: any) => String(t.function?.name).includes('whoami'));
         if (whoami && !body.messages.some((m: any) => m.role === 'tool')) {
@@ -155,6 +165,18 @@ function writeProject(root: string, ollamaUrl: string): void {
     },
   };`);
   file('agents/notey.agent.js', `export default { name: 'Notey', instructions: 'Keep notes.', tools: ['notebook'], middleware: [] };`);
+  // A tool that waits for a person's approval before it runs
+  file('tools/refund.js', `export default {
+    name: 'refund',
+    description: 'Refund a customer',
+    requiresConfirmation: true,
+    parameters: { amount: { type: 'number', description: 'Dollars', required: true } },
+    execute: async (params) => {
+      globalThis.__refunds.push(params.amount);
+      return { refunded: params.amount };
+    },
+  };`);
+  file('agents/refundy.agent.js', `export default { name: 'Refundy', instructions: 'Refund when asked.', tools: ['refund'], middleware: [] };`);
   file('agents/triggers/ping.js', `export default {
     name: 'ping', event: 'test.ping', agent: 'tooly', goal: 'Ping goal', cooldown: 1,
     when: () => globalThis.__allowPing === true,
@@ -178,6 +200,7 @@ describe('framework server', () => {
   beforeAll(async () => {
     (globalThis as any).__toolCalls = [];
     (globalThis as any).__notebookCalls = [];
+    (globalThis as any).__refunds = [];
     (globalThis as any).__allowPing = false;
     vi.spyOn(console, 'log').mockImplementation(() => {});
     root = mkdtempSync(join(tmpdir(), 'kernova-fw-'));
@@ -336,6 +359,45 @@ describe('framework server', () => {
     expect((globalThis as any).__notebookCalls).toEqual([]);
     const toolMessage = ollama.requests.at(-1)!.messages.find(m => (m as any).role === 'tool');
     expect(JSON.parse(String(toolMessage?.content)).error).toContain('"action" must be one of: add, list');
+  });
+
+  it('holds a tool that requires confirmation until a person approves it', async () => {
+    const pendingNow = async () => (await (await fetch(`${base}/approvals`)).json()).pending as Array<{ id: string; action: string; metadata?: { params?: unknown } }>;
+    const waitForPending = async () => {
+      for (let i = 0; i < 100; i++) {
+        const pending = await pendingNow();
+        if (pending.length) return pending;
+        await new Promise(resolve => setTimeout(resolve, 30));
+      }
+      throw new Error('no approval request appeared');
+    };
+
+    // Approved: the tool runs and the agent answers
+    const approvedReply = post('/agents/refundy', { input: 'refund me', threadId: 'refund-1' });
+    const [request] = await waitForPending();
+    expect(request.action).toContain('refund');
+    expect(request.metadata?.params).toEqual({ amount: 20 });
+    expect((globalThis as any).__refunds).toEqual([]);
+    expect((await post(`/approvals/${request.id}/approve`, { by: 'ada@example.com' })).status).toBe(200);
+    expect((await approvedReply).status).toBe(200);
+    expect((globalThis as any).__refunds).toEqual([20]);
+
+    // Denied: the tool doesn't run, and the model is told why
+    const deniedReply = post('/agents/refundy', { input: 'refund me again', threadId: 'refund-2' });
+    const [second] = await waitForPending();
+    expect((await post(`/approvals/${second.id}/deny`, { by: 'ada@example.com', reason: 'already refunded' })).status).toBe(200);
+    expect((await deniedReply).status).toBe(200);
+    expect((globalThis as any).__refunds).toEqual([20]);
+    const toolMessage = ollama.requests.at(-1)!.messages.find(m => (m as any).role === 'tool');
+    expect(String(toolMessage?.content)).toContain("didn't approve");
+
+    // Decided requests can't be decided again; both show in the history
+    expect((await post(`/approvals/${second.id}/approve`, {})).status).toBe(404);
+    const all = (await (await fetch(`${base}/approvals`)).json()).all as Array<{ id: string; status: string; resolvedBy?: string }>;
+    expect(all.filter(a => [request.id, second.id].includes(a.id)).map(a => [a.status, a.resolvedBy])).toEqual([
+      ['approved', 'ada@example.com'],
+      ['denied', 'ada@example.com'],
+    ]);
   });
 
   it('tells tools which thread, user, and agent a request is for', async () => {
