@@ -7,50 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Added
+### Project
 
-- **`kernova deploy` deploys any project to Kernova Cloud,** not only Kernova ones: Next.js, static sites (Vite, Astro, React…), Node.js servers, Bun, Deno, Python (FastAPI, Django, Flask, Streamlit, Gradio), Go, Rust, Ruby, PHP, plain HTML, or anything with a Dockerfile. Kernova Cloud detects the stack and writes the Dockerfile. Optional settings go in `kernova.json`: `type: "worker"` (background apps with no web address), `crons` (Vercel-style scheduled requests, with `CRON_SECRET`), `redis: true`, `volumes`, and `build`/`start`/`port` overrides. The project's name comes from `kernova.json`, `package.json`, or its folder
-- **Uploads leave out more:** Python virtualenvs and caches, framework build folders (`.nuxt`, `.svelte-kit`, `.output`, `.turbo`, `.vercel`), Rust's `target/`, and anything listed in `.kernovaignore`
-
-### Fixed
-
-- **`kernova start` in production** loads TypeScript agents whose imports have no file extension (it runs them with tsx), and starts without a `kernova build` manifest by looking at the project. `kernova build` no longer fails the whole build when the agents' TypeScript check fails
-- **`kernova start` gave the agents no API keys:** it didn't read the project's env files, so agents found no model providers (`Model provider "openai" not registered. Available: `) while the Next.js app, which reads them itself, worked. The agent backend now reads `.env.production.local`, `.env.local`, `.env.production` and `.env`, as `next start` does; variables already set in the environment still win
-
-## [2.1.0] — 2026-11-28
-
-Releases: `@kernova/types` 1.2.0, `@kernova/core` 2.1.0, `@kernova/framework` 2.1.0, `@kernova/cli` 1.3.0, `create-kernova-app` 1.4.0, and the new `@kernova/client` 0.1.0 and `@kernova/expo` 0.1.0.
-
-### Added
-
-- **`ctx.store` for tools:** persistent key-value storage (`get`, `set`, `delete`, `list`) shared by an app's tools. It uses PostgreSQL when the app has a database (`memory.url` or `DATABASE_URL`, table `kernova_tool_store`) and `kernova-data/tool-store.json` otherwise, so a tool can remember things without database code
-- **Typed tool arguments:** `defineTool` infers the type of each `execute` argument from `parameters` (enums become unions; required parameters and ones with a `default` are always present). `defineTool<MyArgs>(...)` still works
-- **`runTool(tool, args, options)`** runs a tool as an agent would (argument checks, an in-memory store, captured logs) for tests; `memoryToolStore()` makes a store to pass in
-- **`@kernova/expo` (new package):** build iOS and Android apps on Kernova agents. `KernovaProvider` finds `kernova dev` on your computer by itself in development and streams replies with `expo/fetch`; `useChat`, `useThreads`, and `useConnectionStatus` hooks; `secureToken()` keeps the signed-in user's token in the Keychain or Keystore. Guide: Mobile Apps (Expo)
-- **`@kernova/client` (new package):** a client for Kernova agent servers that runs anywhere JavaScript does (web, React Native, Node): `ask`, `stream`, threads, and health, plus React hooks with no DOM dependencies (`@kernova/client/react`). It takes a per-user token (`getToken`) and any fetch implementation
-- **Sign-in and per-user conversations (`auth` in `kernova.config.ts`).** `authenticate({ token })` turns each request's bearer token into a user. With it, requests without a valid token get 401, each user sees and continues only their own conversations, and agents, middleware, and tools get the signed-in user (a `user` the request names for itself is ignored). `KERNOVA_API_KEY` is for your own servers: they may act for a named user and use the admin routes (memory, tasks, logs, metrics), which signed-in users can't
-- **OpenAI Responses API.** gpt-5.4 and later can't reason while using tools on Chat Completions, so those requests go to `/v1/responses` instead, statelessly, with the model's encrypted reasoning carried to the next turn of a tool loop. A model Chat Completions turns away the same way is retried there and remembered. `options: { api: 'responses' | 'chat' }` chooses yourself
-- **Expo template:** `npx create-kernova-app my-app --expo` (or `--template expo`) makes a Kernova project and a `mobile/` Expo app with a streaming chat screen, signed in with a development token generated for the project
-- **`kernova dev --lan`:** phones and other devices on the network can reach the agent server, for mobile apps
-- **Failover chains.** When a model fails (rate limit, outage, rejected key, used-up quota), the next model in its chain answers, for normal and streamed replies, tool calls, and scheduled jobs. Set them per model with `fallbacks: ['claude', 'freellmapi:auto']` in `kernova.config.ts`, for every model with `KERNOVA_FALLBACKS`, or on the router with `kernel.models.setFallbacks()`. Failing models and providers are paused according to why they failed (a rejected key pauses the provider for 10 minutes; a rate limit pauses the model for its `Retry-After`), and an exhausted chain reports what happened with each model. A stream switches models only before its first word
-- **`kernova connect freellmapi`:** finds a running FreeLLMAPI (desktop app or server), reads the desktop app's unified key itself (or asks for a server's), checks it, and saves the connection to `.env.local` with free models as the backup for every model
-- **`kernova dev --free`:** runs FreeLLMAPI in Docker for the project, shares the free-tier keys already in `.env.local`, reads its unified key, and stops it with `kernova dev`. `kernova dev` and `kernova doctor` also say when FreeLLMAPI is running but not connected, or connected but not running
-- **FreeLLMAPI provider (`freellmapi`):** free models through [FreeLLMAPI](https://github.com/tashfeenahmed/freellmapi), which pools the free tiers of many providers behind one endpoint. Set `FREELLMAPI_API_KEY` (and `FREELLMAPI_BASE_URL` if it doesn't run on this machine); model `auto` picks a free model
-
-### Changed
-
-- **Threads have owners.** The conversation store adds an `owner_id` column (existing databases are upgraded in place; their threads have no owner). `listThreads(limit, ownerId)` and `addMessage(…, ownerId)` take it
-- Replies no longer start with blank lines some models put before their answer
-- **Tool arguments are checked before `execute` runs.** Missing required arguments, and values that don't fit their type or `enum`, go back to the model as an error instead of reaching your code; numbers and booleans sent as text are converted, `enum` values match regardless of case, and defaults fill in missing arguments
-- `ToolContext` has a new required `store` field. Code that calls a tool's `execute` directly needs to pass one (`memoryToolStore()`), or use `runTool`
-
-### Fixed
-
-- **A streamed reply that used tools asked the model the same question twice.** The kernel's tool loop now starts from the tool calls the stream already received
-- **`ModelFallbackManager` sent every candidate to the default provider,** because it passed each candidate's model but not its provider
-- **Streamed agent replies asked the model twice.** The stream endpoint made a full model call, discarded the answer when no tool was needed, then asked again to stream it. It now makes one streamed call with the agent's tools available, which roughly halves the wait (and the cost) of every streamed reply, most of all with reasoning models
-- **`useAgentStream` (`@kernova/framework/react`) pasted raw JSON into replies** when a streamed event arrived split across network chunks, ignored errors the server sent in the stream, and lost a stopped reply's text. It now uses the stream reader from `@kernova/client`
-- **Tool schemas sent to the model left out each parameter's `enum`, `default`, and array `items`,** so models didn't see a parameter's allowed values, and an `array` parameter had no item type (which OpenAI rejects)
+- Releases are published from GitHub Actions ([`release.yml`](.github/workflows/release.yml)) with npm trusted publishing, so every package has a provenance attestation and no npm token is stored anywhere. `scripts/publish.mjs` publishes the packages whose version isn't on npm yet, in dependency order; `scripts/release-notes.mjs` turns a `CHANGELOG.md` section into the GitHub release notes
+- Added [`GOVERNANCE.md`](GOVERNANCE.md), [`ROADMAP.md`](ROADMAP.md), and [`.github/CODEOWNERS`](.github/CODEOWNERS). Contributions are licensed under MIT, like the project
+- `kernova-data/kernova.db` (test data) and the docs site's `.astro/` cache are no longer tracked; both were already in `.gitignore`
 
 ## [2.0.1] — 2026-11-04
 
