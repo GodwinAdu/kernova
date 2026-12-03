@@ -3,6 +3,7 @@
  * per request — middleware, skills, MCP servers, model selection, and budgets.
  */
 
+import { toJsonSchema } from './tool-schema.js';
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname, isAbsolute, resolve } from 'node:path';
 import { createProvider, resolveProviderAlias, type KernovaKernel, type ModelProvider } from '@kernova/core';
@@ -174,17 +175,8 @@ export async function loadAgentSkills(names: string[], projectRoot: string): Pro
   return result;
 }
 
-/** Accepts a JSON Schema object or a framework-style map of { name: { type, description, required } } */
-export function toJsonSchema(parameters: Record<string, unknown> | undefined): Record<string, unknown> {
-  if (!parameters) return { type: 'object', properties: {} };
-  if (parameters.type === 'object') return parameters;
-  const entries = Object.entries(parameters) as Array<[string, { type?: string; description?: string; required?: boolean }]>;
-  return {
-    type: 'object',
-    properties: Object.fromEntries(entries.map(([key, p]) => [key, { type: p.type ?? 'string', description: p.description }])),
-    required: entries.filter(([, p]) => p.required).map(([key]) => key),
-  };
-}
+/** Accepts a JSON Schema object or a framework-style map of { name: { type, description, required, enum, ... } } */
+export { toJsonSchema } from './tool-schema.js';
 
 function safeId(name: string): string {
   return name.replace(/[^a-zA-Z0-9_-]/g, '_');
@@ -240,7 +232,8 @@ export function providerId(provider: string): string {
  */
 export function createConfiguredProviders(config: KernovaFrameworkConfig): ModelProvider[] {
   const providers = new Map<string, ModelProvider>();
-  for (const m of [config.model, ...Object.values(config.models ?? {})]) {
+  // Fallback models need their providers too (a fallback with a baseUrl, a local server, …)
+  for (const m of [config.model, ...Object.values(config.models ?? {}), ...fallbackModels(config)]) {
     if (!m) continue;
     const id = providerId(m.provider);
     if (providers.has(id)) continue;
@@ -263,6 +256,90 @@ export function createConfiguredProviders(config: KernovaFrameworkConfig): Model
     }
   }
   return [...providers.values()];
+}
+
+type ModelConfigEntry = NonNullable<KernovaFrameworkConfig['model']>;
+
+/**
+ * A model named in `fallbacks` or KERNOVA_FALLBACKS: a name from `config.models`,
+ * "provider:model" ("freellmapi:auto"; "provider:" for its default model), or a model config
+ */
+export function resolveFallback(
+  config: KernovaFrameworkConfig,
+  ref: string | ModelConfigEntry,
+): ModelConfigEntry | undefined {
+  if (typeof ref !== 'string') return ref;
+  const name = ref.trim();
+  const named = config.models?.[name];
+  if (named) return named;
+  const match = name.match(/^([^:\s]+):(.*)$/);
+  if (match) return { provider: match[1], model: match[2].trim() };
+  return undefined;
+}
+
+/** KERNOVA_FALLBACKS: comma-separated "provider:model" entries added to the end of every chain */
+export function envFallbacks(config: KernovaFrameworkConfig, env: NodeJS.ProcessEnv = process.env): ModelConfigEntry[] {
+  return (env.KERNOVA_FALLBACKS ?? '')
+    .split(',')
+    .map(part => part.trim())
+    .filter(Boolean)
+    .map(ref => {
+      const model = resolveFallback(config, ref);
+      if (!model) console.warn(`  ⚠ KERNOVA_FALLBACKS: "${ref}" isn't a model name or "provider:model"; skipped.`);
+      return model;
+    })
+    .filter((m): m is ModelConfigEntry => m !== undefined);
+}
+
+/** Every model config used as a fallback, for creating their providers */
+function fallbackModels(config: KernovaFrameworkConfig): ModelConfigEntry[] {
+  const own = [config.model, ...Object.values(config.models ?? {})]
+    .flatMap(m => m?.fallbacks ?? [])
+    .map(ref => resolveFallback(config, ref))
+    .filter((m): m is ModelConfigEntry => m !== undefined);
+  return [...own, ...envFallbacks(config)];
+}
+
+export interface FailoverChains {
+  /** Chains for the default model and named models that list `fallbacks` */
+  chains: Array<{ primary: { provider: string; model: string }; chain: Array<{ provider: string; model: string }> }>;
+  /** KERNOVA_FALLBACKS: the chain of every other model */
+  any: Array<{ provider: string; model: string }>;
+}
+
+/**
+ * The failover chains to give the kernel's model router. A model's own `fallbacks` come first,
+ * then KERNOVA_FALLBACKS, which also backs up every model that has no chain of its own.
+ */
+export function failoverChains(config: KernovaFrameworkConfig, env: NodeJS.ProcessEnv = process.env): FailoverChains {
+  const target = (m: ModelConfigEntry) => ({ provider: providerId(m.provider), model: m.model ?? '' });
+  const extra = envFallbacks(config, env).map(target);
+  const chains: FailoverChains['chains'] = [];
+  for (const m of [config.model, ...Object.values(config.models ?? {})]) {
+    if (!m?.fallbacks?.length) continue;
+    const own = m.fallbacks
+      .map(ref => {
+        const resolved = resolveFallback(config, ref);
+        if (!resolved) console.warn(`  ⚠ Fallback "${String(ref)}" of ${m.provider}:${m.model} isn't a model name or "provider:model"; skipped.`);
+        return resolved;
+      })
+      .filter((f): f is ModelConfigEntry => f !== undefined)
+      .map(target);
+    chains.push({ primary: target(m), chain: [...own, ...extra] });
+  }
+  return { chains, any: extra };
+}
+
+/** Gives the kernel's model router the project's failover chains; returns a one-line summary */
+export function applyFailover(kernel: KernovaKernel, config: KernovaFrameworkConfig, env: NodeJS.ProcessEnv = process.env): string | undefined {
+  const { chains, any } = failoverChains(config, env);
+  for (const { primary, chain } of chains) kernel.models.setFallbacks(primary, chain);
+  if (any.length) kernel.models.setFallbacks('*', any);
+  if (!chains.length && !any.length) return undefined;
+  const show = (t: { provider: string; model: string }) => (t.model ? `${t.provider}:${t.model}` : t.provider);
+  const parts = chains.map(c => `${show(c.primary)} → ${c.chain.map(show).join(' → ')}`);
+  if (any.length) parts.push(`any other model → ${any.map(show).join(' → ')}`);
+  return parts.join('; ');
 }
 
 /**

@@ -12,7 +12,7 @@ By default, your agent endpoints are open (no auth required). In production, you
 The simplest approach — clients provide a Bearer token:
 
 ```bash
-curl -X POST https://my-app.kernova.app/api/agents/support \
+curl -X POST https://my-app.kernova.site/api/agents/support \
   -H "Authorization: Bearer kn_live_xxxxx" \
   -H "Content-Type: application/json" \
   -d '{"input": "Help me"}'

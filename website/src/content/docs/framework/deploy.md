@@ -1,6 +1,6 @@
 ---
 title: Deploy to Kernova Cloud
-description: Ship your agent app to production with one command.
+description: Ship your agent app, or any other app, to production with one command.
 ---
 
 # Deploy to Kernova Cloud
@@ -24,34 +24,91 @@ From your project directory:
 
 ```bash
 kernova deploy
+
+# Also send your environment variables (stored encrypted, kept for later deploys)
+kernova deploy --env-file .env.local
 ```
 
 That's it. The CLI will:
 
-1. Build your frontend (`next build`)
-2. Package your agents
-3. Upload to Kernova Cloud
-4. Provision a container on Render
-5. Inject your secrets as environment variables
-6. Start the health check
-7. Return your live URL
+1. Package the project, leaving out `node_modules`, `.env*`, `.git`, virtualenvs, caches, local data, and anything in `.kernovaignore`
+2. Upload it to Kernova Cloud
+3. Build it in a sandbox (with your Dockerfile, or one Kernova writes for the stack it detects)
+4. Start it with your secrets, its own Postgres database, and anything `kernova.json` asks for
+5. Stream the build log, and print your live URL
 
 ```
-  ✅ Deployed successfully
+  ✅ Deployed
 
-  URL:     https://my-app.kernova.app
-  Status:  live
-  Time:    12s
+  URL:     https://my-app.kernova.site
+```
+
+A version that fails to build or start never replaces the one that's live.
+
+## Deploy any app
+
+Kernova Cloud runs more than Kernova projects. With no setup, it builds and runs:
+
+| Stack | Detected from | Runs |
+|---|---|---|
+| Next.js | `next` in `package.json` | `next start` (a static export is served as files) |
+| Static sites: Vite, React, Astro, Vue, Angular, SvelteKit, Gatsby, Docusaurus… | the builder in `package.json` | built, then served (with `index.html` for client-side routes) |
+| Node.js: Express, Fastify, Hono, NestJS, Remix, Nuxt… | `package.json` | your `start` script (or `start:prod`) |
+| Bun, Deno | `bun.lock`, `deno.json` | `bun run start`, `deno task start` |
+| Python: FastAPI, Django, Flask, Streamlit, Gradio… | `requirements.txt`, `pyproject.toml` (uv, Poetry), `Pipfile` | uvicorn, gunicorn, or the framework's server |
+| Go, Rust | `go.mod`, `Cargo.toml` | the compiled binary |
+| Ruby: Rails, Sinatra, Rack | `Gemfile` | `rails server`, `puma`, `rackup` |
+| PHP, Laravel | `composer.json`, `index.php` | Apache |
+| Plain HTML | `index.html` | served as files |
+| Anything else | a `Dockerfile` | your image |
+
+Your app should listen on `0.0.0.0` and the port in `$PORT`. If it listens on another port, Kernova finds it.
+
+### `kernova.json`
+
+Optional settings, at the top of the project:
+
+```json
+{
+  "type": "web",
+  "build": "npm run build:prod",
+  "start": "node server.js",
+  "port": 8080,
+  "crons": [{ "path": "/api/digest", "schedule": "0 8 * * *" }],
+  "redis": true,
+  "volumes": ["/app/uploads"]
+}
+```
+
+| Setting | What it does |
+|---|---|
+| `type` | `"web"` (default) serves HTTP. `"worker"` runs in the background with no web address, for bots and queue consumers (paid plans) |
+| `build`, `start` | Commands instead of the detected ones |
+| `port` | Where the app listens |
+| `crons` | Kernova calls `GET <path>` on each schedule (UTC), waking the app if it sleeps, with `Authorization: Bearer $CRON_SECRET`. A `vercel.json` `crons` list works too |
+| `redis` | A private Redis-compatible store for the app, in `REDIS_URL` |
+| `volumes` | Folders that keep their files across deploys and restarts |
+
+Check the cron header in your handler:
+
+```typescript
+export async function GET(req: Request) {
+  if (req.headers.get('authorization') !== `Bearer ${process.env.CRON_SECRET}`) {
+    return new Response('Unauthorized', { status: 401 });
+  }
+  // … the job
+  return new Response('ok');
+}
 ```
 
 ## What Gets Deployed
 
-| Part | Where | What Happens |
-|------|-------|-------------|
-| `app/` (frontend) | CDN + Edge | Static assets served globally |
-| `agents/` (backend) | Render container | Long-running process with your agents |
-| `memory/` | Container volume | Schemas loaded at startup |
-| Secrets | Injected as env vars | From your Kernova Cloud vault |
+| Part | What Happens |
+|------|-------------|
+| Your app (`app/`, agents, or any server) | One container, sandboxed with gVisor, on its own network |
+| `kernova-data/` | Kept on a volume across deploys and restarts |
+| Database | Its own Postgres database (with pgvector) in `DATABASE_URL`, unless you set one |
+| Secrets | Injected as environment variables (and available to build steps, for `NEXT_PUBLIC_…`) |
 
 ## Deploy Options
 
@@ -59,28 +116,19 @@ That's it. The CLI will:
 # Deploy everything (default)
 kernova deploy
 
+# Send these environment variables too
+kernova deploy --env-file .env.local
+
 # Deploy only agents (skip frontend)
 kernova deploy --agents-only
 
 # Deploy only frontend
 kernova deploy --app-only
-
-# Specify region
-kernova deploy --region eu-west-1
 ```
-
-## Regions
-
-| Region | Location |
-|--------|----------|
-| `us-east-1` | Ohio, US (default) |
-| `us-west-2` | Oregon, US |
-| `eu-west-1` | Frankfurt, Germany |
-| `ap-southeast-1` | Singapore |
 
 ## Environment Variables
 
-Secrets you add in Dashboard → Secrets are automatically injected into your deployment as environment variables. Your agents can access them:
+Secrets you add in Dashboard → Secrets (or send with `--env-file`) are injected into your deployment as environment variables. Your agents can access them:
 
 ```typescript
 // In your tools
@@ -89,23 +137,26 @@ execute: async (params, ctx) => {
 }
 ```
 
+Kernova also sets `PORT`, `HOST=0.0.0.0`, `DATABASE_URL`, `KERNOVA_PUBLIC_URL` (the app's address), `REDIS_URL` (with `"redis": true`), and `CRON_SECRET` (with crons).
+
 ## Custom Domains
 
 After deploying, add a custom domain in Dashboard → Projects → [Your Project] → Domains:
 
 1. Add your domain (e.g., `agents.mycompany.com`)
-2. Create a CNAME record pointing to `cname.kernova.app`
-3. Wait for DNS propagation
-4. Domain is verified automatically
+2. Point it at Kernova Cloud: a CNAME to `cname.kernova.site` for a subdomain, or an A record to the address the dashboard shows for a root domain (on Cloudflare, "DNS only")
+3. Press **Verify**. Once DNS points here, the domain is live with HTTPS
 
 ## Plans & Limits
 
-| Plan | Deployments/mo | Instance Type |
-|------|---------------|---------------|
-| Hobby (free) | 10 | Shared (sleeps after 15min) |
-| Pro ($29/mo) | 100 | Always-on, 512MB RAM |
-| Team ($79/mo) | 500 | Always-on, 2GB RAM |
-| Enterprise | Unlimited | Dedicated, 4GB+ RAM |
+| Plan | Runs | Resources | Crons |
+|------|------|-----------|-------|
+| Hobby (free) | Sleeps after 10 minutes idle, wakes on the next request | 512 MB, ½ CPU | 2, at most hourly |
+| Pro | Always on; workers | 1 GB, 1 CPU | 40, every minute |
+| Team | Always on; workers | 2 GB, 2 CPUs | 100 |
+| Enterprise | Always on; workers | 4 GB+, 2 CPUs | 200 |
+
+Free apps that keep their whole CPU busy for half an hour (crypto mining and the like) are paused.
 
 ## Checking Deployment Status
 

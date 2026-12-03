@@ -67,7 +67,7 @@ Click any project to see:
 
 - **Overview** — Status, region, URL, deployment count, recent deploys
 - **Logs** — Build logs for each deployment
-- **Domains** — Default `.kernova.app` domain + custom domains
+- **Domains** — Default `.kernova.site` domain + custom domains
 - **Settings** — Edit description, delete project
 
 ### Project Status

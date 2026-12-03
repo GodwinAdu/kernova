@@ -175,3 +175,39 @@ describe('defineAgent', () => {
     expect(agent.reflection).toEqual({ enabled: true });
   });
 });
+
+describe('failover chains', () => {
+  it("reads each model's fallbacks (names, provider:model, configs) and adds KERNOVA_FALLBACKS to every chain", async () => {
+    const { failoverChains } = await import('./agent-runtime.js');
+    const config = {
+      model: { provider: 'openai', model: 'gpt-5.2', fallbacks: ['backup', 'google:gemini-flash-latest'] },
+      models: {
+        backup: { provider: 'anthropic', model: 'claude-sonnet-5-5' },
+        local: { provider: 'ollama', model: 'llama3.1', fallbacks: [{ provider: 'lmstudio', model: 'local-model' }] },
+      },
+    };
+
+    const { chains, any } = failoverChains(config, { KERNOVA_FALLBACKS: 'freellmapi:auto, nope' } as NodeJS.ProcessEnv);
+
+    expect(chains).toEqual([
+      {
+        primary: { provider: 'openai', model: 'gpt-5.2' },
+        chain: [
+          { provider: 'anthropic', model: 'claude-sonnet-5-5' },
+          { provider: 'gemini', model: 'gemini-flash-latest' },
+          { provider: 'freellmapi', model: 'auto' },
+        ],
+      },
+      {
+        primary: { provider: 'ollama', model: 'llama3.1' },
+        chain: [{ provider: 'lmstudio', model: 'local-model' }, { provider: 'freellmapi', model: 'auto' }],
+      },
+    ]);
+    expect(any).toEqual([{ provider: 'freellmapi', model: 'auto' }]);
+  });
+
+  it('has no chains without fallbacks or KERNOVA_FALLBACKS', async () => {
+    const { failoverChains } = await import('./agent-runtime.js');
+    expect(failoverChains({ model: { provider: 'openai', model: 'gpt-5.2' } }, {} as NodeJS.ProcessEnv)).toEqual({ chains: [], any: [] });
+  });
+});

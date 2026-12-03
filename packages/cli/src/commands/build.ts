@@ -123,8 +123,9 @@ export async function handleBuild(args: string[]): Promise<void> {
         success('Agents compiled → dist/');
         buildSteps.push('agents');
       } catch {
-        error('Agent compilation failed. Run with --verbose to see errors.');
-        process.exit(1);
+        // Agents run from their .ts files (kernova start loads them), so the compiled copy is
+        // optional: a type error here shouldn't stop the build
+        warn('Agents didn\'t compile to dist/ (type errors?); they still run from their .ts files. Run with --verbose to see why.');
       }
     }
   } else {

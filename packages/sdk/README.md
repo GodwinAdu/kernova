@@ -93,6 +93,7 @@ export OPENAI_API_KEY=sk-...
 | Perplexity | `PERPLEXITY_API_KEY` |
 | Cerebras | `CEREBRAS_API_KEY` |
 | SambaNova | `SAMBANOVA_API_KEY` |
+| FreeLLMAPI (free models) | `FREELLMAPI_API_KEY` (and `FREELLMAPI_BASE_URL` if not local) |
 | Azure OpenAI | `AZURE_OPENAI_ENDPOINT` plus `AZURE_OPENAI_API_KEY` (or Entra ID: `AZURE_TENANT_ID`, `AZURE_CLIENT_ID`, `AZURE_CLIENT_SECRET`) |
 | AWS Bedrock | `AWS_BEARER_TOKEN_BEDROCK` (with other AWS credentials, pass `new BedrockProvider()` in `providers`) |
 | Google Vertex AI | `GOOGLE_GENAI_USE_VERTEXAI=true`, `GOOGLE_CLOUD_PROJECT`, and Google Cloud credentials |

@@ -3,8 +3,10 @@
  *
  * Starts the production server.
  * Runs both the agent backend and Next.js frontend in production mode.
+ * Both read the project's env files (.env.production.local, .env.local, .env.production, .env);
+ * variables already set in the environment win.
  *
- * Must run "kernova build" first.
+ * Run "kernova build" first when the project has a web app.
  *
  * Usage:
  *   kernova start
@@ -18,6 +20,7 @@ import { resolve, join } from 'node:path';
 import { spawn } from 'node:child_process';
 import type { ChildProcess } from 'node:child_process';
 import { printBanner, success, info, error } from '../ui.js';
+import { loadEnvFiles, PRODUCTION_ENV_FILES } from '../env-file.js';
 
 interface StartOptions {
   port: number;
@@ -54,18 +57,23 @@ export async function handleStart(args: string[]): Promise<void> {
 
   printBanner();
 
-  // Check build exists
+  // The build manifest says what to start; without one, look at the project itself
+  // (agents run from their .ts files, so only a web app needs a build: .next)
   const manifestPath = join(projectRoot, '.kernova-build', 'manifest.json');
-  const hasManifest = existsSync(manifestPath);
-
-  if (!hasManifest) {
-    error('No build found. Run "kernova build" first.');
-    process.exit(1);
+  let manifest: { name?: string; hasApp?: boolean; hasAgents?: boolean };
+  if (existsSync(manifestPath)) {
+    manifest = JSON.parse(readFileSync(manifestPath, 'utf-8'));
+  } else {
+    const hasBuiltApp = existsSync(join(projectRoot, 'app')) && existsSync(join(projectRoot, '.next'));
+    const hasAgentsDir = existsSync(join(projectRoot, 'agents'));
+    if (!hasBuiltApp && !hasAgentsDir) {
+      error('Nothing to start: no build found (run "kernova build") and no agents/ folder.');
+      process.exit(1);
+    }
+    manifest = { hasApp: hasBuiltApp, hasAgents: hasAgentsDir };
   }
-
-  const manifest = JSON.parse(readFileSync(manifestPath, 'utf-8'));
-  const hasAgents = manifest.hasAgents && !options.appOnly;
-  const hasApp = manifest.hasApp && !options.agentsOnly;
+  const hasAgents = manifest.hasAgents === true && !options.appOnly;
+  const hasApp = manifest.hasApp === true && !options.agentsOnly;
 
   // Read project name
   let projectName = manifest.name || 'kernova-app';
@@ -113,19 +121,18 @@ export async function handleStart(args: string[]): Promise<void> {
     await sleep(2000); // Wait for Next.js to bind to port
   }
 
-  // Start agent backend (on internal port, not exposed by Render)
+  // Start agent backend (on internal port, not exposed publicly)
   if (hasAgents) {
+    // Agent files are TypeScript that imports without extensions ('../lib/settings'), which
+    // Node's built-in type stripping can't resolve: load them through tsx (a CLI dependency)
     const agentProcess = spawn('node', [
+      '--import', import.meta.resolve('tsx'),
       '--input-type=module',
     ], {
       cwd: projectRoot,
       stdio: 'pipe',
       shell: false,
-      env: {
-        ...process.env,
-        NODE_ENV: 'production',
-        KERNOVA_PORT: String(options.agentPort),
-      },
+      env: agentEnv(projectRoot, options.agentPort),
     });
 
     // Write the startup script via a generated entry point
@@ -189,6 +196,20 @@ export async function handleStart(args: string[]): Promise<void> {
   process.on('SIGTERM', shutdown);
 
   await new Promise(() => {});
+}
+
+/**
+ * The agent backend's environment: the project's env files, as `next start` reads them for the
+ * app, under what's already set (so a server's own settings win), plus production mode and port
+ */
+export function agentEnv(
+  projectRoot: string,
+  agentPort: number,
+  base: NodeJS.ProcessEnv = process.env,
+): NodeJS.ProcessEnv {
+  const env: NodeJS.ProcessEnv = { ...base };
+  loadEnvFiles(projectRoot, env, PRODUCTION_ENV_FILES);
+  return { ...env, NODE_ENV: 'production', KERNOVA_PORT: String(agentPort) };
 }
 
 function generateProductionEntry(projectRoot: string, port: number, internal: boolean): string {

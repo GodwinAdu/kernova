@@ -20,7 +20,7 @@ import { scaffoldProject } from './scaffold.js';
 interface CliOptions {
   name: string;
   template: 'default' | 'minimal' | 'multi-agent';
-  framework: 'next' | 'react' | 'none';
+  framework: 'next' | 'react' | 'expo' | 'none';
   install: boolean;
   git: boolean;
 }
@@ -61,11 +61,17 @@ function parseArgs(args: string[]): Partial<CliOptions> {
       const val = args[++i];
       if (val === 'minimal' || val === 'multi-agent' || val === 'default') {
         options.template = val;
+      } else if (val === 'expo') {
+        // `--template expo`: the default agent with an Expo mobile app
+        options.template = 'default';
+        options.framework = 'expo';
       }
     } else if (arg === '--no-frontend') {
       options.framework = 'none';
     } else if (arg === '--react') {
       options.framework = 'react';
+    } else if (arg === '--expo') {
+      options.framework = 'expo';
     } else if (arg === '--next') {
       options.framework = 'next';
     } else if (arg === '--no-install') {
@@ -93,6 +99,18 @@ function printSuccess(name: string, framework: string): void {
   console.log('');
   console.log('  ✅ Project created successfully!');
   console.log('');
+  if (framework === 'expo') {
+    console.log('  Next steps:');
+    console.log(`     cd ${name}`);
+    console.log('     npm run dev        # the agents, reachable from your phone on this Wi-Fi');
+    console.log('     npm run mobile     # in a second terminal: Expo; scan the QR code with Expo Go');
+    console.log('');
+    console.log('  Add an AI key to .env.local first (OPENAI_API_KEY, or free models: kernova connect freellmapi).');
+    console.log('  The app signs in with a development token; replace it with your own sign-in before');
+    console.log('  you ship (guide: "Mobile Apps (Expo)").');
+    console.log('');
+    return;
+  }
   console.log('  Next steps:');
   console.log(`     cd ${name}`);
   console.log('     kernova dev');
@@ -120,9 +138,10 @@ async function main(): Promise<void> {
     console.log('  Usage: npx create-kernova-app [project-name] [options]');
     console.log('');
     console.log('  Options:');
-    console.log('    --template, -t   Template: default, minimal, multi-agent');
+    console.log('    --template, -t   Template: default, minimal, multi-agent (or expo, same as --expo)');
     console.log('    --next           Use Next.js (default)');
     console.log('    --react          Use Vite + React');
+    console.log('    --expo           A mobile app (Expo, iOS + Android) with agents on a Kernova server');
     console.log('    --no-frontend    Agents only (no UI)');
     console.log('    --no-install     Skip npm install');
     console.log('    --no-git         Skip git init');
@@ -151,8 +170,9 @@ async function main(): Promise<void> {
     framework = await select('Frontend framework:', [
       { value: 'next', label: 'Next.js', hint: '(recommended — full-stack, SSR, API routes)' },
       { value: 'react', label: 'React (Vite)', hint: '(SPA — lightweight, fast builds)' },
+      { value: 'expo', label: 'Expo (mobile)', hint: '(iOS + Android app, agents on a Kernova server)' },
       { value: 'none', label: 'None', hint: '(agents only — no frontend, API server only)' },
-    ]) as 'next' | 'react' | 'none';
+    ]) as 'next' | 'react' | 'expo' | 'none';
   }
 
   // Interactive: Ask for template if not provided via flag
@@ -176,7 +196,7 @@ async function main(): Promise<void> {
 
   console.log('');
   console.log(`  Creating "${name}"...`);
-  console.log(`  • Framework: ${framework === 'none' ? 'None (agents only)' : framework === 'next' ? 'Next.js' : 'React (Vite)'}`);
+  console.log(`  • Framework: ${framework === 'none' ? 'None (agents only)' : framework === 'next' ? 'Next.js' : framework === 'expo' ? 'Expo (mobile app in mobile/)' : 'React (Vite)'}`);
   console.log(`  • Template: ${template}`);
 
   // Scaffold
@@ -206,9 +226,10 @@ async function main(): Promise<void> {
     console.log('  • Installing dependencies...');
     try {
       execSync('npm install', { cwd: projectDir, stdio: 'pipe' });
+      if (framework === 'expo') execSync('npm install', { cwd: resolve(projectDir, 'mobile'), stdio: 'pipe' });
       console.log('  • Dependencies installed ✓');
     } catch {
-      console.log('  ⚠️  npm install failed. Run it manually.');
+      console.log(`  ⚠️  npm install failed. Run it manually${framework === 'expo' ? ' (in the project and in mobile/)' : ''}.`);
     }
   }
 

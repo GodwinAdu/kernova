@@ -99,9 +99,13 @@ export class ModelFallbackManager {
       }
 
       try {
+        // Each candidate on its own provider, and only that candidate (the router's own chain is
+        // this manager's job here)
         const response = await this.modelRouter.complete({
           ...request,
+          provider: candidate.provider,
           model: candidate.model,
+          fallbacks: [],
         });
 
         // Success — reset cooldown

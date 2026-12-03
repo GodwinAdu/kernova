@@ -13,7 +13,7 @@ In this tutorial, you'll build a **customer support bot** from scratch — a rea
 - A custom tool for creating support tickets
 - Deployment to production
 
-By the end, you'll have a working app deployed at `https://your-app.kernova.app`.
+By the end, you'll have a working app deployed at `https://your-app.kernova.site`.
 
 **Prerequisites:**
 - Node.js 22+ installed

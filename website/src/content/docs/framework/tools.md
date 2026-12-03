@@ -79,11 +79,50 @@ Parameter types supported:
 ```typescript
 parameters: {
   query: { type: 'string', description: 'Search query', required: true },
+  sort: { type: 'string', description: 'Order', enum: ['newest', 'relevance'], default: 'relevance' },
   maxResults: { type: 'number', description: 'Max results', default: 10 },
   includeArchived: { type: 'boolean', description: 'Include archived items' },
   tags: { type: 'array', description: 'Filter by tags', items: { type: 'string' } },
 }
 ```
+
+| Field | Description |
+|-------|-------------|
+| `type` | One of the types above |
+| `description` | Shown to the model: say what the value means and what format you expect |
+| `required` | The model must provide it |
+| `default` | Used when the model leaves it out |
+| `enum` | The only values allowed (strings). The model sees the list |
+| `items` | For arrays, the type of each item (default `string`) |
+
+### Typed arguments
+
+`execute` gets its argument types from `parameters`, so there's nothing to cast:
+
+```typescript
+export default defineTool({
+  name: 'search-kb',
+  description: 'Search the knowledge base',
+  parameters: {
+    query: { type: 'string', description: 'Search query', required: true },
+    sort: { type: 'string', description: 'Order', enum: ['newest', 'relevance'], default: 'relevance' },
+    maxResults: { type: 'number', description: 'Max results' },
+  },
+  execute: async ({ query, sort, maxResults }) => {
+    // query: string, sort: 'newest' | 'relevance', maxResults: number | undefined
+  },
+});
+```
+
+Required parameters and parameters with a `default` are always present; the others may be `undefined`. To type the arguments yourself instead, pass a type: `defineTool<{ query: string }>({ ... })`.
+
+### Arguments are checked before your tool runs
+
+Models don't always send what the schema asks for. Before `execute` runs, Kernova checks the arguments against `parameters`:
+
+- Missing required parameters, and values that can't be converted, go back to the model as an error such as `Invalid arguments: "sort" must be one of: newest, relevance (got "date").`, and `execute` isn't called. The model then usually retries correctly.
+- Numbers and booleans sent as text (`"10"`, `"true"`) are converted; arrays can arrive as JSON or as comma-separated text; `enum` values match regardless of case.
+- Defaults fill in missing parameters.
 
 ## Tool Context
 
@@ -107,6 +146,9 @@ execute: async (params, ctx) => {
   if (ctx.autonomous) {
     ctx.log(`Running for trigger ${ctx.trigger}`);
   }
+
+  // Persistent storage, shared by the app's tools
+  const saved = await ctx.store.get<string[]>('search-kb:recent');
 }
 ```
 
@@ -130,6 +172,61 @@ execute: async ({ to, body }, ctx) => {
 | `autonomous` | `true` for trigger and schedule runs, `false` for requests |
 | `trigger` | Name of the trigger that started the run |
 | `agent` | Route of the agent that called the tool |
+| `store` | Persistent key-value storage (below) |
+
+## Saving data with `ctx.store`
+
+Tools that remember things (habits, notes, settings, what they've already processed) can keep them in `ctx.store`, with no database code:
+
+```typescript
+export default defineTool({
+  name: 'track-habit',
+  description: 'Log a habit for today, or list the last week',
+  parameters: {
+    action: { type: 'string', description: 'log or list', required: true, enum: ['log', 'list'] },
+    habit: { type: 'string', description: 'The habit, e.g. "exercise"' },
+  },
+  execute: async ({ action, habit }, ctx) => {
+    const log = (await ctx.store.get<Array<{ habit: string; date: string }>>('track-habit:log')) ?? [];
+    if (action === 'list') return { log: log.slice(-7) };
+    if (!habit) return { error: 'Which habit?' };
+    log.push({ habit, date: new Date().toISOString().slice(0, 10) });
+    await ctx.store.set('track-habit:log', log);
+    return { logged: true };
+  },
+});
+```
+
+| Method | Description |
+|--------|-------------|
+| `get<T>(key)` | The value, or `undefined` |
+| `set(key, value)` | Saves any JSON-serializable value |
+| `delete(key)` | Removes it; `true` if it existed |
+| `list(prefix?)` | Keys starting with `prefix`, sorted |
+
+Values are kept in PostgreSQL when your app has a database (`memory.url` in `kernova.config.ts`, or `DATABASE_URL`), in a table named `kernova_tool_store`. Without one, they're in `kernova-data/tool-store.json`, which suits local development; on a host whose disk is wiped on each deploy, set a database. The store is shared by all of the app's tools, so start keys with your tool's name.
+
+## Testing tools
+
+`runTool` runs a tool the way an agent would, with the same argument checks, an in-memory store, and the log captured:
+
+```typescript
+import { runTool } from '@kernova/framework';
+import trackHabit from '../agents/tools/track-habit';
+
+test('logs a habit', async () => {
+  const { result, store, logs } = await runTool(trackHabit, { action: 'log', habit: 'exercise' });
+  expect(result).toEqual({ logged: true });
+  expect(await store.get('track-habit:log')).toHaveLength(1);
+});
+
+test('refuses an unknown action without running', async () => {
+  const { result } = await runTool(trackHabit, { action: 'delete' });
+  expect(result).toEqual({ error: 'Invalid arguments: "action" must be one of: log, list (got "delete").' });
+});
+```
+
+Pass a store to share data between runs (`memoryToolStore({ ... })` starts one with values), and request details such as `{ threadId, user, autonomous: true }` as the third argument.
 
 ## Tool Options
 

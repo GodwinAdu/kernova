@@ -185,6 +185,12 @@ export interface CompletionRequest {
   /** Which provider to send the request to, by ID (default: the router's routing for the purpose) */
   provider?: string;
 
+  /**
+   * Models to try, in order, when this one fails (rate limit, outage, bad key, …). Default: the
+   * chain configured on the router for this model (ModelRouter.setFallbacks); [] turns failover off
+   */
+  fallbacks?: Array<{ provider: string; model: string }>;
+
   /** Temperature (0-2, lower = more deterministic) */
   temperature?: number;
 
@@ -290,6 +296,9 @@ export interface CompletionResponse {
 
     /** Finish reason */
     finishReason: 'stop' | 'length' | 'error' | 'tool_call';
+
+    /** Models that failed (or were skipped) before this one answered, when failover happened */
+    fallbacks?: Array<{ provider: string; model: string; reason: string }>;
   };
 }
 
@@ -375,11 +384,17 @@ export interface ModelRoutingConfig {
     model: string;
   };
 
-  /** Fallback if default fails */
+  /** Fallback if default fails (one model; prefer `fallbacks`) */
   fallback?: {
     provider: ModelProviderId;
     model: string;
   };
+
+  /** Models to try, in order, when the default model fails */
+  fallbacks?: Array<{
+    provider: ModelProviderId;
+    model: string;
+  }>;
 
   /** Purpose-specific overrides */
   overrides?: Partial<Record<ModelPurpose, {

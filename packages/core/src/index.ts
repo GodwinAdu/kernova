@@ -64,6 +64,8 @@ export { ContextEngine } from './context/context-engine.js';
 
 export { ModelRouter } from './models/model-router.js';
 export type { ModelRouterConfig } from './models/model-router.js';
+export { CooldownTracker, ModelFailoverError, classifyModelError, describeExhaustion } from './models/failover.js';
+export type { ModelTarget, FailureKind, ModelFailure, FailoverAttempt } from './models/failover.js';
 export type { ModelProvider } from './models/provider.js';
 export { OpenAIProvider } from './models/openai-provider.js';
 export type { OpenAIConfig } from './models/openai-provider.js';

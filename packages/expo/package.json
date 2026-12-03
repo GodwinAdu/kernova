@@ -1,0 +1,73 @@
+{
+  "name": "@kernova/expo",
+  "version": "0.1.0",
+  "description": "Kernova for Expo and React Native: chat with your Kernova agents from a mobile app, with streaming replies, auto-detected dev server, and secure token storage",
+  "keywords": [
+    "kernova",
+    "expo",
+    "react-native",
+    "ai",
+    "agents",
+    "chat",
+    "streaming"
+  ],
+  "homepage": "https://kernova2026.vercel.app",
+  "bugs": {
+    "url": "https://github.com/GodwinAdu/kernova/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/GodwinAdu/kernova.git",
+    "directory": "packages/expo"
+  },
+  "license": "MIT",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    },
+    "./secure-token": {
+      "types": "./dist/secure-token.d.ts",
+      "import": "./dist/secure-token.js",
+      "default": "./dist/secure-token.js"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "sideEffects": false,
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "build": "node ../../scripts/clean.mjs dist && tsc",
+    "dev": "tsc --watch",
+    "clean": "node ../../scripts/clean.mjs dist",
+    "prepublishOnly": "npm run build"
+  },
+  "dependencies": {
+    "@kernova/client": "^0.1.0"
+  },
+  "peerDependencies": {
+    "expo": ">=52.0.0",
+    "expo-constants": "*",
+    "expo-secure-store": "*",
+    "react": ">=18.0.0",
+    "react-native": "*"
+  },
+  "peerDependenciesMeta": {
+    "expo-secure-store": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@types/react": "^19.0.0",
+    "react": "^19.0.0",
+    "typescript": "^6.0.3"
+  }
+}

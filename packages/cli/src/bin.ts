@@ -21,6 +21,7 @@ import { handleQueue } from './commands/queue.js';
 import { handleTriggers } from './commands/triggers.js';
 import { handleStudio } from './commands/studio.js';
 import { handleDoctor } from './commands/doctor.js';
+import { handleConnect } from './commands/connect.js';
 import { printHelp, printVersion, printBanner } from './ui.js';
 
 const commands: Record<string, (args: string[]) => Promise<void>> = {
@@ -40,6 +41,7 @@ const commands: Record<string, (args: string[]) => Promise<void>> = {
   triggers: handleTriggers,
   studio: handleStudio,
   doctor: handleDoctor,
+  connect: handleConnect,
 };
 
 async function main() {

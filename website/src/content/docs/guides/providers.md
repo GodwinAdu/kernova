@@ -40,10 +40,49 @@ Kernova is **model-agnostic**. Your application code doesn't change when you swi
 | Perplexity | `perplexity` | `PERPLEXITY_API_KEY` | sonar | Search-augmented responses |
 | Cerebras | `cerebras` | `CEREBRAS_API_KEY` | gpt-oss-120b | Ultra-fast inference |
 | SambaNova | `sambanova` | `SAMBANOVA_API_KEY` | Meta-Llama-3.3-70B-Instruct | Fast inference |
+| FreeLLMAPI | `freellmapi` | `FREELLMAPI_API_KEY` | auto | Free models: pools free tiers of many providers |
 
-Aliases work too: `google` → `gemini`, `azure_openai` → `azure`, `vertex-ai` → `vertex`, `aws-bedrock` → `bedrock`, `dashscope` → `qwen`, `kimi` → `moonshot`, `glm` → `zai`.
+Aliases work too: `google` → `gemini`, `azure_openai` → `azure`, `vertex-ai` → `vertex`, `aws-bedrock` → `bedrock`, `dashscope` → `qwen`, `kimi` → `moonshot`, `glm` → `zai`, `freellm` → `freellmapi`.
 
 Providers retire models regularly. When a default stops working, set the model explicitly with `models: { default: { provider, model } }`, or call [`listModels()`](#listing-models) to see what's available.
+
+### Free Models with FreeLLMAPI
+
+[FreeLLMAPI](https://github.com/tashfeenahmed/freellmapi) gives you one OpenAI-compatible endpoint over the free tiers of many providers, and moves to another when one hits its limit. Kernova connects to it for you, like an editor connecting to a local tool.
+
+**With the FreeLLMAPI desktop app** (or a server you run yourself), start it, add the free provider keys you have in its dashboard, then:
+
+```bash
+kernova connect freellmapi
+```
+
+Kernova finds it on this computer, reads its unified key from the desktop app (or asks for it, for a server), checks the key, and saves three lines to `.env.local`:
+
+```bash
+FREELLMAPI_API_KEY=freellmapi-...
+FREELLMAPI_BASE_URL=http://127.0.0.1:31415/v1
+KERNOVA_FALLBACKS=freellmapi:auto        # free models back up every model
+```
+
+**With Docker**, Kernova can run FreeLLMAPI for you instead:
+
+```bash
+kernova dev --free
+```
+
+It starts FreeLLMAPI in a container for this project (bound to this computer only), hands it the free-tier keys already in your `.env.local` (Gemini, Groq, Cerebras, OpenRouter, Mistral, NVIDIA, Cohere, Hugging Face, Z.ai), reads its unified key, and stops it when you stop `kernova dev`. Its data, including keys you add in its dashboard, is kept between runs.
+
+By default free models are the **backup**: your main model answers, and when it fails or runs out of quota, FreeLLMAPI does (see [Failover](#failover)). To make free models the main model instead:
+
+```typescript
+export default defineConfig({
+  model: { provider: 'freellmapi', model: 'auto' },
+});
+```
+
+Model `auto` lets FreeLLMAPI pick a free model; you can also name one it lists. `kernova dev` reminds you when FreeLLMAPI is running but not connected, or connected but not running, and `kernova doctor` checks it like any other provider.
+
+Free tiers are rate-limited, and the model behind `auto` can change between requests, so pin a model for anything that needs consistent output. FreeLLMAPI sends prompts to whichever free providers you enable in it; for private data, keep its chain to providers you trust.
 
 ### Cloud AI Platforms
 
@@ -240,6 +279,8 @@ await kernel.models.complete({
 
 Some providers need the model's reasoning back during tool use (Claude's signed thinking blocks; DeepSeek's, Kimi's, and GLM's `reasoning_content`). The response's `providerData` carries it: copy it onto the assistant message you send back. Agents do this for you.
 
+**OpenAI's newer reasoning models with tools.** On Chat Completions, gpt-5.4 and later can't reason while using tools. For those requests Kernova uses OpenAI's Responses API instead, with the same request and response shapes on your side. It's stateless (`store: false`), and the model's encrypted reasoning travels in `providerData` to the next turn of a tool loop, so the model keeps its train of thought. A model that Chat Completions turns away the same way is retried on the Responses API and remembered. To choose yourself, set `options: { api: 'responses' }` (or `'chat'`) on the OpenAI model in `kernova.config.ts`, or pass `api` to `new OpenAIProvider()`.
+
 ### Prompt Caching
 
 ```typescript
@@ -308,21 +349,59 @@ defineAgent({
 
 The framework's `defineAgent()` and the SDK's `app.agent()` take the same `reasoning`, `responseFormat`, and `promptCache` fields.
 
-## Configuring Model Routing
+## Failover
 
-### Default + fallback
+When a model fails, the next model in its chain answers. List the chain in `fallbacks`:
+
+```typescript
+export default defineConfig({
+  model: {
+    provider: 'openai',
+    model: 'gpt-5.2',
+    fallbacks: ['claude', 'freellmapi:auto'],   // a name from `models`, or "provider:model"
+  },
+  models: {
+    claude: { provider: 'anthropic', model: 'claude-sonnet-5-5' },
+  },
+});
+```
+
+`KERNOVA_FALLBACKS` (for example `freellmapi:auto`) adds models to the end of every chain, and backs up every model that has no chain of its own. `kernova connect freellmapi` sets it for you.
+
+Failover covers normal and streamed replies, tool calls, and scheduled jobs. A streamed reply switches models only before its first word: once text has been sent, a failure is reported instead of mixing two answers.
+
+Kernova pauses a failing model, or its whole provider, according to why it failed, so the next requests don't wait on it:
+
+| Failure | Paused | For |
+|---------|--------|-----|
+| Key rejected (401) | the provider | 10 min |
+| Quota or billing limit (402, or 429 about quota) | the provider | 1 hour (or as long as the provider says) |
+| Rate limit (429) | the model | the provider's `Retry-After`, or 30 s doubling up to 10 min |
+| Model not found or not allowed (404, 403) | the model | 30 min |
+| Server error (5xx) | the provider | 20 s |
+| Timeout | the model | 30 s |
+| Couldn't connect | the provider | 15 s |
+| Request rejected (400: too long, unsupported option) | nothing | the next model is tried at once |
+
+A model that answers is un-paused. When every model in the chain fails, the error lists what happened with each and when to try again. Each switch is published as a `model.fallback` event, and a reply that came from a fallback lists the models that failed in `metadata.fallbacks`.
+
+With the kernel directly:
 
 ```typescript
 const kernel = new KernovaKernel({
   environment: 'development',
   models: {
-    default: { provider: 'openai', model: 'gpt-4o' },
-    fallback: { provider: 'anthropic', model: 'claude-sonnet-5-5' },
+    default: { provider: 'openai', model: 'gpt-5.2' },
+    fallbacks: [{ provider: 'anthropic', model: 'claude-sonnet-5-5' }],
   },
 });
+
+// Or for any model, at any time
+kernel.models.setFallbacks({ provider: 'groq', model: 'openai/gpt-oss-120b' }, [{ provider: 'cerebras', model: 'gpt-oss-120b' }]);
+kernel.models.setFallbacks('*', [{ provider: 'freellmapi', model: 'auto' }]); // every model without its own chain
 ```
 
-If OpenAI fails (rate limit, outage), Kernova automatically tries Anthropic.
+A request can bring its own chain (`fallbacks: [...]`), or turn failover off with `fallbacks: []`.
 
 ### Explicit provider creation
 

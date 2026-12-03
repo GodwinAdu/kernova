@@ -52,7 +52,7 @@ export default defineConfig({
   // Deploy settings
   deploy: {
     region: 'us-east-1',        // Default deploy region
-    domain: 'my-app.kernova.app', // Custom domain (set after first deploy)
+    domain: 'my-app.kernova.site', // Custom domain (set after first deploy)
     env: {},                     // Extra env vars for production
     scale: {
       minInstances: 1,
@@ -81,7 +81,7 @@ name: 'my-app'
 ```
 
 The project identifier. Used as:
-- The deploy slug (`https://{name}.kernova.app`)
+- The deploy slug (`https://{name}.kernova.site`)
 - The Render service name (`kn-{name}`)
 - Display name in the Kernova Cloud dashboard
 
@@ -98,12 +98,15 @@ model: {
   apiKeyEnv: 'OPENAI_API_KEY',  // Which env var holds the API key (default: the provider's usual one)
   baseUrl: undefined,      // Override API base URL (for proxies/local models)
   options: undefined,      // Provider-specific settings (cloud platforms; see below)
+  fallbacks: undefined,    // Models to try when this one fails: ['claude', 'freellmapi:auto']
 }
 ```
 
+`fallbacks` lists the models that answer, in order, when this one fails (rate limit, outage, bad key, used-up quota): a name from `models`, `"provider:model"`, or a model config. `KERNOVA_FALLBACKS` adds models to the end of every chain. See [Failover](/guides/providers/#failover).
+
 This is the default model used by agents that don't specify their own. Without `model`, the first provider with an API key in the environment is used, with its own default model.
 
-**Supported providers:** openai, anthropic, gemini (`google` works as an alias), deepseek, groq, mistral, cohere, xai, qwen, moonshot, zai, together, openrouter, huggingface, nvidia, fireworks, perplexity, cerebras, sambanova; the cloud platforms azure, bedrock, and vertex; and the local servers ollama, lmstudio, vllm, llamacpp. Local servers need no key; set `baseUrl` if they don't run on their default port. Any other name with a `baseUrl` is treated as an OpenAI-compatible API. See [Model Providers](/guides/providers/) for each provider's environment variable.
+**Supported providers:** openai, anthropic, gemini (`google` works as an alias), deepseek, groq, mistral, cohere, xai, qwen, moonshot, zai, together, openrouter, huggingface, nvidia, fireworks, perplexity, cerebras, sambanova, freellmapi (free models through [FreeLLMAPI](/guides/providers/#free-models-with-freellmapi)); the cloud platforms azure, bedrock, and vertex; and the local servers ollama, lmstudio, vllm, llamacpp. Local servers need no key; set `baseUrl` if they don't run on their default port. Any other name with a `baseUrl` is treated as an OpenAI-compatible API. See [Model Providers](/guides/providers/) for each provider's environment variable.
 
 ```typescript
 // Local model with Ollama
@@ -139,6 +142,25 @@ defineAgent({
 ```
 
 An agent's `model` can also be a plain model ID (`model: 'gpt-4o-mini'`), which is sent to the default provider. Agents without `model` use the default.
+
+---
+
+### `auth`
+
+Sign-in, for apps with several users (mobile apps, public sites):
+
+```typescript
+auth: {
+  // The user a request's bearer token belongs to, or null to turn it away
+  authenticate: async ({ token, headers, clientIp }) => {
+    const session = await verifySession(token);
+    return session ? { id: session.userId } : null;
+  },
+  required: true, // false: requests without a token run as anonymous
+}
+```
+
+With `auth`, every request except `/health` must come from a user `authenticate` accepts, or carry `KERNOVA_API_KEY` (your own servers, which may act for a user by naming them in `user`). Each user sees and continues only their own conversations, and agents, middleware, and tools get the signed-in user as `ctx.user`. Admin routes (memory, tasks, logs, metrics) need `KERNOVA_API_KEY`. Without `auth`, the server is single-tenant, as before. See [Signed-in users](/guides/expo/#signed-in-users).
 
 ---
 

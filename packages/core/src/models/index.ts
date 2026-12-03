@@ -63,6 +63,8 @@ export type { AwsCredentials } from './aws-sigv4.js';
 // Router
 export { ModelRouter } from './model-router.js';
 export type { ModelRouterConfig } from './model-router.js';
+export { CooldownTracker, ModelFailoverError, classifyModelError, describeExhaustion } from './failover.js';
+export type { ModelTarget, FailureKind, ModelFailure, FailoverAttempt } from './failover.js';
 
 // Convenience functions
 export {

@@ -18,6 +18,45 @@ export interface ModelConfig {
    * `{ project, location, keyFile }` for vertex, `{ embeddingModel }` for most
    */
   options?: Record<string, unknown>;
+  /**
+   * Models to try, in order, when this one fails (rate limit, outage, bad key, used-up quota):
+   * a name from `models`, "provider:model" (e.g. "freellmapi:auto"), or a model config.
+   * Works for normal and streamed replies; a stream switches only before its first word.
+   * KERNOVA_FALLBACKS (e.g. "freellmapi:auto") adds models to the end of every chain.
+   */
+  fallbacks?: Array<string | ModelConfig>;
+}
+
+/** What `auth.authenticate` gets to decide who is calling */
+export interface AuthRequest {
+  /** The bearer token, without "Bearer " (undefined when there's none) */
+  token?: string;
+  headers: Record<string, string | string[] | undefined>;
+  clientIp?: string;
+}
+
+/** A signed-in user: `id` is what their threads are stored under */
+export interface AuthUser {
+  id: string;
+  [key: string]: unknown;
+}
+
+/**
+ * Sign-in for apps with several users (mobile apps, public sites). With `auth` set:
+ * - every request must come from a user `authenticate` accepts (or with KERNOVA_API_KEY, for
+ *   your own servers, which may then act for a user they name in `user`)
+ * - each user sees and continues only their own conversations
+ * - the user an agent's middleware and tools get is that signed-in user, never one the request
+ *   names for itself
+ */
+export interface AuthConfig {
+  /** The user a request's token belongs to, or null to reject it. Throwing counts as null */
+  authenticate: (request: AuthRequest) => AuthUser | null | undefined | Promise<AuthUser | null | undefined>;
+  /**
+   * Turn away requests without a user (default true). With false, they run as anonymous and
+   * share the conversations that have no owner
+   */
+  required?: boolean;
 }
 
 export interface DeployConfig {
@@ -40,6 +79,8 @@ export interface KernovaFrameworkConfig {
   name: string;
   /** Project version */
   version?: string;
+  /** Sign-in: who each request comes from, so users see only their own conversations */
+  auth?: AuthConfig;
   /** Default model configuration */
   model?: ModelConfig;
   /** Additional model configurations by name */

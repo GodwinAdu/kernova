@@ -165,7 +165,7 @@ const provider = createProvider('groq', { defaultModel: 'llama-3.1-8b-instant' }
 const provider = createProvider('ollama', { defaultModel: 'mistral' });
 ```
 
-Available presets: openai, anthropic, gemini, deepseek, groq, cerebras, sambanova, mistral, cohere, xai, together, openrouter, fireworks, perplexity, azure_openai, bedrock, ollama, lmstudio, vllm, llamacpp
+Available presets: openai, anthropic, gemini, deepseek, groq, cerebras, sambanova, mistral, cohere, xai, together, openrouter, fireworks, perplexity, freellmapi, azure_openai, bedrock, ollama, lmstudio, vllm, llamacpp
 
 ---
 

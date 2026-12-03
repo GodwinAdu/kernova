@@ -15,12 +15,20 @@ import type {
   ToolSpec,
   ModelMessage,
   CompletionRequest,
+  ToolCall,
 } from '@kernova/types';
 import { EventBus } from '../events/event-bus.js';
 import { ModelRouter } from '../models/model-router.js';
 import type { PluginRegistry, ToolDefinition } from '../plugins/plugin-registry.js';
 import { AgentCoordinator, type DelegationResult } from './coordinator.js';
 import { generateId, now } from '../utils.js';
+
+/** A model reply that asked for tools, handed to an intent in `metadata.firstModelResponse` */
+interface FirstModelResponse {
+  content?: string;
+  toolCalls: ToolCall[];
+  providerData?: Record<string, unknown>;
+}
 
 /** Agent executor function — the actual logic of an agent */
 export type AgentExecutor = (
@@ -254,6 +262,15 @@ export class AgentRegistry {
       role: turn.role,
       content: turn.content,
     }));
+    // Tool calls the model already made for this request (a streamed reply that asked for tools):
+    // the first tool loop starts from them instead of asking the model the same question again
+    let firstResponse = intent.metadata?.firstModelResponse as FirstModelResponse | undefined;
+    const takeFirstResponse = () => {
+      const taken = firstResponse;
+      firstResponse = undefined;
+      return taken;
+    };
+
     const messagesFor = (prompt: string): ModelMessage[] => [
       { role: 'system', content: registered.definition.instructions },
       ...history,
@@ -349,7 +366,7 @@ export class AgentRegistry {
         return result;
       },
       completeWithTools: async (prompt: string, toolNames?: string[]) => {
-        return self.completeWithToolLoop(registered, instance, intent, messagesFor(prompt), visibleTools(), toolNames);
+        return self.completeWithToolLoop(registered, instance, intent, messagesFor(prompt), visibleTools(), toolNames, 10, takeFirstResponse());
       },
       useTool: async (toolId: string, params: Record<string, unknown>) => {
         if (!self.pluginRegistry) {
@@ -523,6 +540,7 @@ export class AgentRegistry {
     tools: ToolDefinition[],
     toolNames?: string[],
     maxIterations = 10,
+    firstResponse?: FirstModelResponse,
   ): Promise<string> {
     if (!this.pluginRegistry) {
       // No plugin registry — fall back to plain completion
@@ -552,9 +570,19 @@ export class AgentRegistry {
 
     const messages: ModelMessage[] = [...initialMessages];
 
+    // Usable only if it calls tools this loop offers (otherwise the model is asked as usual)
+    const seeded = firstResponse?.toolCalls?.length && firstResponse.toolCalls.every(tc => offered.has(tc.name))
+      ? {
+        content: firstResponse.content ?? '',
+        toolCalls: firstResponse.toolCalls,
+        providerData: firstResponse.providerData,
+        usage: { promptTokens: 0, completionTokens: 0, totalTokens: 0 },
+      }
+      : undefined;
+
     // Tool-calling loop
     for (let iteration = 0; iteration < maxIterations; iteration++) {
-      const response = await this.modelRouter.complete({
+      const response = iteration === 0 && seeded ? seeded : await this.modelRouter.complete({
         messages,
         ...this.modelSettings(registered.definition),
         tools: toolSpecs.length > 0 ? toolSpecs : undefined,

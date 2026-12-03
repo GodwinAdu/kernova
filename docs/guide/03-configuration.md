@@ -54,6 +54,8 @@ Every Kernova project has a `kernova.config.json` at its root:
 | `PERPLEXITY_API_KEY` | Perplexity |
 | `CEREBRAS_API_KEY` | Cerebras |
 | `SAMBANOVA_API_KEY` | SambaNova |
+| `FREELLMAPI_API_KEY` | FreeLLMAPI (free models; `FREELLMAPI_BASE_URL` sets a non-local address; `kernova connect freellmapi` sets both) |
+| `KERNOVA_FALLBACKS` | Models that answer when a model fails, added to every failover chain (e.g. `freellmapi:auto`) |
 
 Local providers (Ollama, LM Studio, vLLM) don't require API keys.
 

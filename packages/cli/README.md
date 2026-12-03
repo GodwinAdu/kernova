@@ -46,6 +46,7 @@ Requirements: Node.js **22+** and an API key for at least one model provider (fo
 | [`kernova deploy [target]`](#kernova-deploy) | Deploy to Kernova Cloud, or generate Docker/Node artifacts |
 | [`kernova login` / `logout`](#kernova-login) | Manage Kernova Cloud credentials |
 | [`kernova doctor`](#kernova-doctor) | Test every configured AI provider |
+| [`kernova connect freellmapi`](#kernova-connect-freellmapi) | Use free models from a running FreeLLMAPI |
 | [`kernova serve`](#kernova-serve) | Run agents as a long-lived daemon |
 | [`kernova studio`](#kernova-studio) | Open the admin dashboard |
 | [`kernova agent <action>`](#kernova-agent) | Create, list, and inspect agents |
@@ -97,6 +98,8 @@ Starts the Next.js frontend (port `3000`) and the agent server (port `4555`) beh
 | `--agent-port <n>` | Agent server port (default `4555`, or `KERNOVA_PORT`) |
 | `--agents-only` | Start only the agent server |
 | `--app-only` | Start only the frontend |
+| `--lan` | Let phones and other devices on this network reach the agent server (for mobile apps; pair it with `auth` in `kernova.config.ts`) |
+| `--free` | Also run [FreeLLMAPI](https://github.com/tashfeenahmed/freellmapi) in Docker for this project, sharing the free-tier keys in `.env.local`, as a free-model backup for every model. Needs Docker |
 
 ### `kernova doctor`
 
@@ -107,6 +110,16 @@ kernova doctor --provider bedrock,vertex   # check only these providers
 ```
 
 Finds every configured AI provider (from environment variables, `.env.local`, or `.env`) and a local Ollama server, then tests chat completion, tool calling, streaming, and embeddings against each one with the same provider classes the kernel uses, so Azure, Bedrock, and Vertex AI sign-in is checked too. `--provider` checks only the providers you name, for example Bedrock with your AWS credentials (which isn't auto-detected). Exits with code 1 when no provider works. Run this first when something isn't working.
+
+### `kernova connect freellmapi`
+
+```bash
+kernova connect freellmapi                         # find it on this computer
+kernova connect freellmapi --url http://host:3001  # a server elsewhere
+kernova connect freellmapi --as default            # free models as the main model
+```
+
+Finds a running FreeLLMAPI (the desktop app, or a Docker or self-hosted server), gets its unified key (read from the desktop app itself; for a server, `--key`, `FREELLMAPI_API_KEY`, or a hidden prompt), checks it, and saves `FREELLMAPI_API_KEY`, `FREELLMAPI_BASE_URL`, and `KERNOVA_FALLBACKS=freellmapi:auto` to `.env.local`. With `--as fallback` (the default) free models answer whenever the main model fails or runs out of quota; `--as none` saves only the connection.
 
 ## Build and run
 

@@ -4,13 +4,14 @@
  */
 
 import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync, readFileSync } from 'node:fs';
 import { createServer as createHttpServer, type Server } from 'node:http';
 import { once } from 'node:events';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { AddressInfo } from 'node:net';
 import { createServer } from './create-server.js';
+import { KernovaClient } from '../../../client/src/index.js';
 
 interface ChatRequest {
   model: string;
@@ -27,17 +28,45 @@ function startFakeOllama(): Promise<{ server: Server; url: string; requests: Cha
       const body = raw ? JSON.parse(raw) : {};
       if (req.url === '/api/chat') {
         requests.push(body);
-        // Call the test tool when it's offered and hasn't been called yet in this conversation
-        const whoami = (body.tools ?? []).find((t: any) => String(t.function?.name).includes('whoami'));
-        if (whoami && !body.messages.some((m: any) => m.role === 'tool')) {
+        // A model that's down, for failover tests
+        if (body.model === 'broken-model') {
+          res.writeHead(503, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ error: 'model is overloaded' }));
+          return;
+        }
+        // Call the notebook tool with the arguments a test chose (once per conversation)
+        const notebook = (body.tools ?? []).find((t: any) => String(t.function?.name).includes('notebook'));
+        if (notebook && !body.messages.some((m: any) => m.role === 'tool')) {
           res.writeHead(200, { 'Content-Type': 'application/json' });
           res.end(JSON.stringify({
-            message: { role: 'assistant', content: '', tool_calls: [{ function: { name: whoami.function.name, arguments: {} } }] },
+            message: { role: 'assistant', content: '', tool_calls: [{ function: { name: notebook.function.name, arguments: (globalThis as any).__notebookArgs } }] },
             done: true, prompt_eval_count: 10, eval_count: 5,
           }));
           return;
         }
-        const content = `reply from ${body.model}`;
+        // Ask for a refund (a tool that needs a person's approval), once per conversation
+        const refund = (body.tools ?? []).find((t: any) => String(t.function?.name).includes('refund'));
+        if (refund && !body.messages.some((m: any) => m.role === 'tool')) {
+          res.writeHead(200, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({
+            message: { role: 'assistant', content: '', tool_calls: [{ function: { name: refund.function.name, arguments: { amount: 20 } } }] },
+            done: true, prompt_eval_count: 10, eval_count: 5,
+          }));
+          return;
+        }
+        // Call the test tool when it's offered and hasn't been called yet in this conversation
+        const whoami = (body.tools ?? []).find((t: any) => String(t.function?.name).includes('whoami'));
+        if (whoami && !body.messages.some((m: any) => m.role === 'tool')) {
+          // Streamed replies are newline-delimited JSON, like Ollama's
+          res.writeHead(200, { 'Content-Type': body.stream ? 'application/x-ndjson' : 'application/json' });
+          res.end(JSON.stringify({
+            message: { role: 'assistant', content: '', tool_calls: [{ function: { name: whoami.function.name, arguments: {} } }] },
+            done: true, prompt_eval_count: 10, eval_count: 5,
+          }) + (body.stream ? '\n' : ''));
+          return;
+        }
+        // Some models start their reply with blank lines
+        const content = body.model === 'padded-model' ? '\n\n  padded reply' : `reply from ${body.model}`;
         if (body.stream) {
           res.writeHead(200, { 'Content-Type': 'application/x-ndjson' });
           res.write(`${JSON.stringify({ message: { role: 'assistant', content }, done: false })}\n`);
@@ -77,7 +106,11 @@ function writeProject(root: string, ollamaUrl: string): void {
   file('kernova.config.js', `export default ${JSON.stringify({
     name: 'test-app',
     model: { provider: 'ollama', model: 'default-model', baseUrl: ollamaUrl },
-    models: { fast: { provider: 'ollama', model: 'fast-model' } },
+    models: {
+      fast: { provider: 'ollama', model: 'fast-model' },
+      flaky: { provider: 'ollama', model: 'broken-model', fallbacks: ['fast'] },
+      padded: { provider: 'ollama', model: 'padded-model' },
+    },
     memory: { autoRecall: false },
     gateway: { openaiCompat: true },
   })};`);
@@ -90,6 +123,8 @@ function writeProject(root: string, ollamaUrl: string): void {
     budget: { maxRequestsPerMinute: 3 },
   };`);
   file('agents/open.agent.js', `export default { name: 'Open', instructions: 'You are open.', middleware: [] };`);
+  file('agents/padded.agent.js', `export default { name: 'Padded', instructions: 'Answer.', model: 'padded', middleware: [] };`);
+  file('agents/resilient.agent.js', `export default { name: 'Resilient', instructions: 'You keep answering.', model: 'flaky', middleware: [] };`);
   file('middleware/auth.js', `export default {
     name: 'auth',
     stage: 'before',
@@ -110,6 +145,38 @@ function writeProject(root: string, ollamaUrl: string): void {
     },
   };`);
   file('agents/tooly.agent.js', `export default { name: 'Tooly', instructions: 'Use whoami.', tools: ['whoami'], middleware: [] };`);
+  // A tool with typed parameters that keeps its notes in ctx.store
+  file('tools/notebook.js', `export default {
+    name: 'notebook',
+    description: 'Keep notes',
+    parameters: {
+      action: { type: 'string', description: 'add or list', required: true, enum: ['add', 'list'] },
+      entry: { type: 'string', description: 'The note' },
+      priority: { type: 'number', description: 'Priority', default: 1 },
+      tags: { type: 'array', description: 'Tags' },
+    },
+    execute: async (params, ctx) => {
+      globalThis.__notebookCalls.push(params);
+      const notes = (await ctx.store.get('notebook:notes')) ?? [];
+      if (params.action === 'list') return { notes };
+      notes.push({ entry: params.entry, priority: params.priority });
+      await ctx.store.set('notebook:notes', notes);
+      return { saved: notes.length };
+    },
+  };`);
+  file('agents/notey.agent.js', `export default { name: 'Notey', instructions: 'Keep notes.', tools: ['notebook'], middleware: [] };`);
+  // A tool that waits for a person's approval before it runs
+  file('tools/refund.js', `export default {
+    name: 'refund',
+    description: 'Refund a customer',
+    requiresConfirmation: true,
+    parameters: { amount: { type: 'number', description: 'Dollars', required: true } },
+    execute: async (params) => {
+      globalThis.__refunds.push(params.amount);
+      return { refunded: params.amount };
+    },
+  };`);
+  file('agents/refundy.agent.js', `export default { name: 'Refundy', instructions: 'Refund when asked.', tools: ['refund'], middleware: [] };`);
   file('agents/triggers/ping.js', `export default {
     name: 'ping', event: 'test.ping', agent: 'tooly', goal: 'Ping goal', cooldown: 1,
     when: () => globalThis.__allowPing === true,
@@ -132,6 +199,8 @@ describe('framework server', () => {
 
   beforeAll(async () => {
     (globalThis as any).__toolCalls = [];
+    (globalThis as any).__notebookCalls = [];
+    (globalThis as any).__refunds = [];
     (globalThis as any).__allowPing = false;
     vi.spyOn(console, 'log').mockImplementation(() => {});
     root = mkdtempSync(join(tmpdir(), 'kernova-fw-'));
@@ -207,6 +276,128 @@ describe('framework server', () => {
     expect(res.status).toBe(200);
     expect(await res.text()).toContain('reply from default-model');
     expect(ollama.requests.at(-1)).toMatchObject({ model: 'default-model', stream: true });
+  });
+
+  it('asks the model once for a streamed reply that needs no tools', async () => {
+    const before = ollama.requests.length;
+    const res = await post('/agents/open/stream', { input: 'just talk', threadId: 'once1' });
+    expect(await res.text()).toContain('reply from default-model');
+    expect(ollama.requests.length - before).toBe(1);
+  });
+
+  it('works with @kernova/client: streaming, a whole reply, and the thread history', async () => {
+    const client = new KernovaClient({ baseUrl: base });
+    let streamed = '';
+    for await (const piece of client.stream('open', 'hello from the app', { threadId: 'client-e2e' })) streamed += piece;
+    expect(streamed).toBe('reply from default-model');
+
+    expect((await client.ask('open', 'and again', { threadId: 'client-e2e' })).content).toBe('reply from default-model');
+    const history = await client.threads.messages('client-e2e');
+    expect(history.map(m => [m.role, m.content])).toEqual([
+      ['user', 'hello from the app'], ['assistant', 'reply from default-model'],
+      ['user', 'and again'], ['assistant', 'reply from default-model'],
+    ]);
+    expect((await client.health()).status).toBe('healthy');
+  });
+
+  it("answers from a model's fallback when it is down, for normal and streamed replies", async () => {
+    const before = ollama.requests.length;
+    const res = await post('/agents/resilient', { input: 'are you there?', threadId: 'failover1' });
+    expect(res.status).toBe(200);
+    expect((await res.json()).content).toBe('reply from fast-model');
+    expect(ollama.requests.slice(before).map(r => r.model)).toEqual(['broken-model', 'fast-model']);
+
+    // The broken model is paused now: the stream goes straight to the fallback
+    const streamed = await post('/agents/resilient/stream', { input: 'still there?', threadId: 'failover2' });
+    expect(await streamed.text()).toContain('reply from fast-model');
+    expect(ollama.requests.at(-1)?.model).toBe('fast-model');
+  });
+
+  it('drops blank lines a model puts before its reply', async () => {
+    expect((await (await post('/agents/padded', { input: 'hi', threadId: 'pad1' })).json()).content).toBe('padded reply');
+    const streamed = await (await post('/agents/padded/stream', { input: 'hi', threadId: 'pad2' })).text();
+    expect(streamed).toContain('"content":"padded reply"');
+  });
+
+  it('runs the tools a streamed reply asks for and sends the answer', async () => {
+    const calls = toolCalls().length;
+    const requestsBefore = ollama.requests.length;
+    const res = await post('/agents/tooly/stream', { input: 'who is asking?', threadId: 'stream-tools' });
+    expect(res.status).toBe(200);
+    expect(await res.text()).toContain('reply from default-model');
+    expect(toolCalls().length).toBe(calls + 1);
+    expect(toolCalls().at(-1)).toMatchObject({ threadId: 'stream-tools' });
+    // One call that asked for the tool, one with its result: the question isn't asked twice
+    expect(ollama.requests.length - requestsBefore).toBe(2);
+  });
+
+  it("tells the model each parameter's enum, default, and array item type", async () => {
+    (globalThis as any).__notebookArgs = { action: 'list' };
+    expect((await post('/agents/notey', { input: 'show notes', threadId: 'nb0' })).status).toBe(200);
+    const offered = ollama.requests.find(r => (r as any).tools?.some((t: any) => t.function.name.includes('notebook'))) as any;
+    const schema = offered.tools.find((t: any) => t.function.name.includes('notebook')).function.parameters;
+    expect(schema.properties.action).toEqual({ type: 'string', description: 'add or list', enum: ['add', 'list'] });
+    expect(schema.properties.priority).toMatchObject({ type: 'number', default: 1 });
+    expect(schema.properties.tags).toMatchObject({ type: 'array', items: { type: 'string' } });
+    expect(schema.required).toEqual(['action']);
+  });
+
+  it('converts the arguments the model sends and gives tools a persistent store', async () => {
+    (globalThis as any).__notebookCalls = [];
+    (globalThis as any).__notebookArgs = { action: 'ADD', entry: 'buy milk', priority: '2', tags: 'home, errands' };
+    expect((await post('/agents/notey', { input: 'note: buy milk', threadId: 'nb1' })).status).toBe(200);
+    expect((globalThis as any).__notebookCalls).toEqual([{ action: 'add', entry: 'buy milk', priority: 2, tags: ['home', 'errands'] }]);
+
+    const stored = JSON.parse(readFileSync(join(root, 'kernova-data', 'tool-store.json'), 'utf8'));
+    expect(stored['notebook:notes']).toEqual([{ entry: 'buy milk', priority: 2 }]);
+  });
+
+  it("doesn't run a tool whose arguments don't fit, and tells the model why", async () => {
+    (globalThis as any).__notebookCalls = [];
+    (globalThis as any).__notebookArgs = { action: 'delete' };
+    expect((await post('/agents/notey', { input: 'delete my notes', threadId: 'nb2' })).status).toBe(200);
+    expect((globalThis as any).__notebookCalls).toEqual([]);
+    const toolMessage = ollama.requests.at(-1)!.messages.find(m => (m as any).role === 'tool');
+    expect(JSON.parse(String(toolMessage?.content)).error).toContain('"action" must be one of: add, list');
+  });
+
+  it('holds a tool that requires confirmation until a person approves it', async () => {
+    const pendingNow = async () => (await (await fetch(`${base}/approvals`)).json()).pending as Array<{ id: string; action: string; metadata?: { params?: unknown } }>;
+    const waitForPending = async () => {
+      for (let i = 0; i < 100; i++) {
+        const pending = await pendingNow();
+        if (pending.length) return pending;
+        await new Promise(resolve => setTimeout(resolve, 30));
+      }
+      throw new Error('no approval request appeared');
+    };
+
+    // Approved: the tool runs and the agent answers
+    const approvedReply = post('/agents/refundy', { input: 'refund me', threadId: 'refund-1' });
+    const [request] = await waitForPending();
+    expect(request.action).toContain('refund');
+    expect(request.metadata?.params).toEqual({ amount: 20 });
+    expect((globalThis as any).__refunds).toEqual([]);
+    expect((await post(`/approvals/${request.id}/approve`, { by: 'ada@example.com' })).status).toBe(200);
+    expect((await approvedReply).status).toBe(200);
+    expect((globalThis as any).__refunds).toEqual([20]);
+
+    // Denied: the tool doesn't run, and the model is told why
+    const deniedReply = post('/agents/refundy', { input: 'refund me again', threadId: 'refund-2' });
+    const [second] = await waitForPending();
+    expect((await post(`/approvals/${second.id}/deny`, { by: 'ada@example.com', reason: 'already refunded' })).status).toBe(200);
+    expect((await deniedReply).status).toBe(200);
+    expect((globalThis as any).__refunds).toEqual([20]);
+    const toolMessage = ollama.requests.at(-1)!.messages.find(m => (m as any).role === 'tool');
+    expect(String(toolMessage?.content)).toContain("didn't approve");
+
+    // Decided requests can't be decided again; both show in the history
+    expect((await post(`/approvals/${second.id}/approve`, {})).status).toBe(404);
+    const all = (await (await fetch(`${base}/approvals`)).json()).all as Array<{ id: string; status: string; resolvedBy?: string }>;
+    expect(all.filter(a => [request.id, second.id].includes(a.id)).map(a => [a.status, a.resolvedBy])).toEqual([
+      ['approved', 'ada@example.com'],
+      ['denied', 'ada@example.com'],
+    ]);
   });
 
   it('tells tools which thread, user, and agent a request is for', async () => {

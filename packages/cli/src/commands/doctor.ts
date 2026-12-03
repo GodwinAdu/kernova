@@ -13,7 +13,6 @@
  */
 
 import { resolve } from 'node:path';
-import { existsSync, readFileSync } from 'node:fs';
 import {
   BedrockProvider,
   OllamaProvider,
@@ -23,6 +22,8 @@ import {
 } from '@kernova/core';
 import type { StreamChunk } from '@kernova/types';
 import { success, info, warn, error, printBanner } from '../ui.js';
+import { loadEnvFiles } from '../env-file.js';
+import { findFreeLLMAPI } from '../freellmapi.js';
 
 export type CheckStatus = 'pass' | 'fail' | 'skip';
 
@@ -57,7 +58,7 @@ export async function handleDoctor(args: string[]): Promise<void> {
   const requested = optionValues(args, '--provider');
 
   // Load .env.local / .env
-  loadEnv(resolve(process.cwd()));
+  loadEnvFiles(resolve(process.cwd()));
 
   info('Checking configured AI providers...\n');
 
@@ -71,6 +72,7 @@ export async function handleDoctor(args: string[]): Promise<void> {
     console.log('    ANTHROPIC_API_KEY=sk-ant-...');
     console.log('    GEMINI_API_KEY=AI...');
     console.log('  or start a local model server: ollama serve');
+    console.log('  or use free models through FreeLLMAPI: FREELLMAPI_API_KEY=freellmapi-...');
     console.log('  Every supported provider: https://kernova2026.vercel.app/guides/providers/');
     process.exitCode = 1;
     return;
@@ -140,6 +142,15 @@ export async function findProviders(requested: string[] = []): Promise<{ provide
   const ollama = await runningOllama();
   if (ollama) providers.push(ollama);
   else notes.push('Ollama is not running (optional; start it with: ollama serve)');
+
+  // FreeLLMAPI: running but not connected, or connected (it's then checked like any provider)
+  if (!process.env.FREELLMAPI_API_KEY) {
+    const found = await findFreeLLMAPI();
+    if (found) notes.push(`FreeLLMAPI is running at ${found.root}. To use its free models: kernova connect freellmapi`);
+  }
+  if (process.env.KERNOVA_FALLBACKS) {
+    notes.push(`Failover: when a model fails, these answer: ${process.env.KERNOVA_FALLBACKS}`);
+  }
 
   return { providers, notes };
 }
@@ -309,27 +320,3 @@ function printResult(result: ProviderCheck, verbose: boolean): void {
   }
 }
 
-function loadEnv(projectRoot: string): void {
-  const envFiles = ['.env.local', '.env'];
-  for (const envFile of envFiles) {
-    const envPath = resolve(projectRoot, envFile);
-    if (existsSync(envPath)) {
-      const content = readFileSync(envPath, 'utf-8');
-      for (const line of content.split('\n')) {
-        const trimmed = line.trim();
-        if (!trimmed || trimmed.startsWith('#')) continue;
-        const eqIndex = trimmed.indexOf('=');
-        if (eqIndex === -1) continue;
-        const key = trimmed.slice(0, eqIndex).trim();
-        let value = trimmed.slice(eqIndex + 1).trim();
-        // Accept quoted values: KEY="value" or KEY='value'
-        if (value.length >= 2 && (value[0] === '"' || value[0] === "'") && value.endsWith(value[0])) {
-          value = value.slice(1, -1);
-        }
-        if (!process.env[key]) {
-          process.env[key] = value;
-        }
-      }
-    }
-  }
-}

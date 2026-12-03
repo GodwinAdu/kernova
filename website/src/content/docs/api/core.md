@@ -2187,6 +2187,7 @@ Model providers are auto-detected from these environment variables:
 | `XAI_API_KEY` | xAI (Grok) |
 | `CEREBRAS_API_KEY` | Cerebras |
 | `SAMBANOVA_API_KEY` | SambaNova |
+| `FREELLMAPI_API_KEY` | FreeLLMAPI (free models; `FREELLMAPI_BASE_URL` sets a non-local address) |
 
 
 No configuration needed — if the key exists, the provider is available. Local servers (Ollama, LM Studio, vLLM, llama.cpp) need no key but aren't detected: add them with `providers: [createProvider('ollama', { baseUrl })]`.
