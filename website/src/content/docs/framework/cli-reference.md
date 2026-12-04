@@ -142,7 +142,7 @@ kernova login                        # Opens browser for key creation
 kernova login --key kn_live_xxxxx    # Use existing key
 ```
 
-Credentials are saved to `~/.kernova/credentials.json`.
+The key is checked with Kernova Cloud before it's saved, to `~/.kernova/credentials.json` (readable only by you). A key that's wrong, deleted or expired is refused. In CI, set `KERNOVA_CLOUD_TOKEN` to a key instead; every command uses it.
 
 ---
 
@@ -153,6 +153,33 @@ Remove saved Kernova Cloud credentials.
 ```bash
 kernova logout
 ```
+
+---
+
+### Kernova Cloud: `whoami`, `projects`, `logs`, `deployments`, `rollback`, `restart`, `env`
+
+Work with a project deployed on Kernova Cloud, with the key from `kernova login`.
+
+```bash
+kernova whoami                          # who the key is, its scope and workspace
+kernova projects                        # the workspace's projects
+kernova logs                            # the app's newest 200 lines
+kernova logs -f                         # keep printing new lines (Ctrl+C stops)
+kernova logs --since 1h --search error  # a time range (30m, 2h, 7d, or a date) and a search
+kernova deployments                     # recent deployments, ● on the live one
+kernova rollback                        # back to the deployment before the live one
+kernova rollback <deployment-id>        # or to that one
+kernova restart                         # restart the app in place
+kernova env ls                          # variable names; values are never shown
+kernova env set API_URL=https://api.example.com --production
+kernova env set --file .env.production
+kernova env set STRIPE_SECRET_KEY < key.txt   # the value from stdin, out of shell history
+kernova env rm OLD_FLAG
+```
+
+They act on the folder's project (the name `kernova deploy` uses), or `--project <name or id>` (`-p`). `env set` and `env rm` send all their changes in one request, so the running app restarts once.
+
+What a key may do depends on its scope, chosen when it's made: **Read only** for `whoami`, `projects`, `logs`, `deployments` and `env ls`; **Deploy** also for `deploy`, `rollback` and `restart`; **Full access** also for `env set` and `env rm`. Your role in the workspace applies too, and Kernova Cloud's refusal says which is missing.
 
 ---
 

@@ -44,7 +44,9 @@ After installation, the `kernova` command is available globally.
 | `kernova triggers <action>` | Manage proactive trigger rules (list, enable, disable) |
 | `kernova status` | Show project + runtime status |
 | `kernova doctor` | Test every configured AI provider |
-| `kernova deploy [target]` | Generate production deployment artifacts |
+| `kernova deploy [target]` | Deploy to Kernova Cloud, or generate production deployment artifacts |
+| `kernova login` / `logout` | Sign in to Kernova Cloud with an API key, or sign out |
+| `kernova whoami`, `projects`, `logs`, `deployments`, `rollback`, `restart`, `env` | Work with a project on Kernova Cloud |
 | `kernova --version` | Show CLI version |
 | `kernova --help` | Show help |
 
@@ -637,7 +639,7 @@ Quick sanity check before/after running `kernova serve`. See at a glance whether
 
 ## `kernova deploy`
 
-Generate production deployment artifacts.
+Without a target, `kernova deploy` packages the folder and deploys it to Kernova Cloud: any stack, not only Kernova projects. It needs `kernova login` first (or `KERNOVA_CLOUD_TOKEN`), and `--env-file .env.production` also sends environment variables, stored encrypted. With a target, it generates production deployment artifacts instead.
 
 ### `kernova deploy docker`
 
@@ -681,6 +683,39 @@ Use `kernova deploy` when you're ready to move from development to production. C
 
 ---
 
+## Kernova Cloud
+
+Sign in once with an API key from Kernova Cloud's **Settings**:
+
+```bash
+kernova login --key kn_live_xxxxx
+```
+
+The key is checked before it's saved to `~/.kernova/credentials.json`, readable only by you. Then:
+
+```bash
+kernova whoami                          # who the key is, its scope and workspace
+kernova projects                        # the workspace's projects
+kernova logs                            # the app's newest 200 lines
+kernova logs -f                         # keep printing new lines (Ctrl+C stops)
+kernova logs --since 1h --search error  # a time range (30m, 2h, 7d, or a date) and a search
+kernova deployments                     # recent deployments, ● on the live one
+kernova rollback                        # back to the deployment before the live one
+kernova rollback <deployment-id>        # or to that one
+kernova restart                         # restart the app in place
+kernova env ls                          # variable names; values are never shown
+kernova env set API_URL=https://api.example.com --production
+kernova env set --file .env.production
+kernova env set STRIPE_SECRET_KEY < key.txt   # the value from stdin, out of shell history
+kernova env rm OLD_FLAG
+```
+
+They act on the folder's project (the name `kernova deploy` uses), or `--project <name or id>` (`-p`). `env set` and `env rm` send all their changes in one request, so the running app restarts once.
+
+What a key may do depends on its scope, chosen when it's made: **Read only** for `whoami`, `projects`, `logs`, `deployments` and `env ls`; **Deploy** also for `deploy`, `rollback` and `restart`; **Full access** also for `env set` and `env rm`. Your role in the workspace applies too, and Kernova Cloud's refusal says which is missing.
+
+---
+
 ## Global Flags
 
 These flags work with any command:
@@ -705,6 +740,8 @@ The CLI respects these environment variables:
 | `GROQ_API_KEY` | Groq provider authentication |
 | `KERNOVA_DATA_DIR` | Default data directory for `serve`, `status`, `schedule`, `queue`, and `triggers` (instead of `./kernova-data`) |
 | `KERNOVA_API_KEY` | Gateway token: required by `serve --port`, and sent by `studio` |
+| `KERNOVA_CLOUD_TOKEN` | A Kernova Cloud API key for `deploy` and the Kernova Cloud commands, instead of `kernova login` (for CI) |
+| `KERNOVA_CLOUD_URL` | Another Kernova Cloud than the default |
 
 Set at least one model provider key for AI functionality.
 
