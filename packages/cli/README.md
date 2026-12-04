@@ -45,6 +45,7 @@ Requirements: Node.js **22+** and an API key for at least one model provider (fo
 | [`kernova start`](#kernova-start) | Run the production build |
 | [`kernova deploy [target]`](#kernova-deploy) | Deploy to Kernova Cloud, or generate Docker/Node artifacts |
 | [`kernova login` / `logout`](#kernova-login) | Manage Kernova Cloud credentials |
+| [`kernova logs`, `deployments`, `rollback`, `restart`, `env`](#work-with-a-deployed-project) | Work with a project on Kernova Cloud |
 | [`kernova doctor`](#kernova-doctor) | Test every configured AI provider |
 | [`kernova connect freellmapi`](#kernova-connect-freellmapi) | Use free models from a running FreeLLMAPI |
 | [`kernova serve`](#kernova-serve) | Run agents as a long-lived daemon |
@@ -152,7 +153,7 @@ kernova login --key kn_live_xxxxx   # use an existing key (CI-friendly)
 kernova logout
 ```
 
-Credentials are saved to `~/.kernova/credentials.json`.
+The key is checked with Kernova Cloud before it's saved to `~/.kernova/credentials.json` (readable only by you). In CI, set `KERNOVA_CLOUD_TOKEN` to a key instead; every command uses it.
 
 ### `kernova deploy`
 
@@ -167,6 +168,28 @@ kernova deploy node             # generate a Node.js production entry
 ```
 
 `KERNOVA_CLOUD_URL` overrides the Kernova Cloud endpoint.
+
+### Work with a deployed project
+
+These act on the folder's project (the name `kernova deploy` uses), or `--project <name or id>`:
+
+```bash
+kernova whoami                      # who the key is, its scope and workspace
+kernova projects                    # the workspace's projects
+kernova logs -f                     # follow the app's output (Ctrl+C stops)
+kernova logs --since 1h --search error
+kernova deployments                 # recent deployments, ● on the live one
+kernova rollback                    # back to the deployment before the live one
+kernova rollback <deployment-id>
+kernova restart
+kernova env ls                      # names only; values are never shown
+kernova env set API_URL=https://api.example.com --production
+kernova env set --file .env.production
+kernova env set STRIPE_SECRET_KEY < key.txt   # keeps the value out of shell history
+kernova env rm OLD_FLAG
+```
+
+`env set` and `env rm` send all their changes in one request, so the app restarts once. What a key may do depends on its scope (read, deploy or full) and your role; Cloud's refusal says which is missing.
 
 ## Operate
 

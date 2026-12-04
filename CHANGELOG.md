@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### CLI
+
+- **Kernova Cloud from the terminal**: `kernova whoami`, `projects`, `logs` (`-f` follows, `--since`, `--until`, `--search`, `--tail`), `deployments`, `rollback [id]` (without an id, the deployment before the live one), `restart`, and `env ls | set | rm`. They act on the folder's project, or `--project`. They use Kernova Cloud's versioned API (`/api/v1`)
+- `kernova env set` and `env rm` send all their changes in one request, so the running app restarts once; `env set KEY < file` reads the value from stdin so it stays out of shell history. Values are never shown
+- `KERNOVA_CLOUD_TOKEN` gives every command an API key in CI, where nothing is saved; `kernova deploy` uses it too
+- `kernova login` checks a key with Kernova Cloud before saving it, and refuses one that's wrong, deleted or expired
+- `~/.kernova/credentials.json` is now readable only by you; before, it was created with the default permissions
+
 ### Project
 
 - Releases are published from GitHub Actions ([`release.yml`](.github/workflows/release.yml)) with npm trusted publishing, so every package has a provenance attestation and no npm token is stored anywhere. `scripts/publish.mjs` publishes the packages whose version isn't on npm yet, in dependency order; `scripts/release-notes.mjs` turns a `CHANGELOG.md` section into the GitHub release notes

@@ -108,10 +108,11 @@ async function deployToCloud(
   console.log(`  Deploying: ${deployParts.length ? deployParts.join(' + ') : 'the project (Kernova Cloud detects how to build and run it)'}`);
   console.log('');
 
-  const { getCredentials } = await import('./login.js');
-  const credentials = getCredentials();
+  // The saved login, or $KERNOVA_CLOUD_TOKEN in CI
+  const { cloudSession } = await import('../cloud.js');
+  const credentials = cloudSession();
   if (!credentials) {
-    error('Not logged in. Run "kernova login" first.');
+    error('Not logged in. Run "kernova login" first, or set KERNOVA_CLOUD_TOKEN to an API key.');
     process.exit(1);
   }
 
