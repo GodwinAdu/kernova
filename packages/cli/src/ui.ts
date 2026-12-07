@@ -52,6 +52,15 @@ export function printHelp(): void {
     login               Authenticate with Kernova Cloud
     logout              Remove saved credentials
 
+  Kernova Cloud (the folder's project, or --project <name>):
+    whoami              Who your key is, its scope and workspace
+    projects            The workspace's projects
+    logs                The app's output (-f to follow, --since 1h, --search text)
+    deployments         Recent deployments, the live one marked
+    rollback [id]       Make an earlier deployment live (default: the one before)
+    restart             Restart the app in place
+    env ls|set|rm       Environment variables (set K=V…, --file .env; values never shown)
+
   Operate:
     serve               Run agents as a long-lived daemon
     studio              Open the Kernova Studio dashboard
@@ -73,6 +82,8 @@ export function printHelp(): void {
     kernova connect freellmapi
     kernova doctor
     kernova deploy
+    kernova logs -f
+    kernova env set API_URL=https://api.example.com
     kernova serve --config ./agents/ --watch
     kernova studio --gateway http://localhost:3000
 

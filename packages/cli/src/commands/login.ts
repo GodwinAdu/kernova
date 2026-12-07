@@ -8,21 +8,41 @@
  *   kernova login                  # Opens browser to create key
  *   kernova login --key kn_live_xxxxx   # Use existing key
  *   kernova logout                 # Remove saved credentials
+ *
+ * The key is checked with Cloud before it's saved. In CI, set KERNOVA_CLOUD_TOKEN instead.
  */
 
-import { existsSync, mkdirSync, writeFileSync, readFileSync, unlinkSync } from 'node:fs';
-import { join } from 'node:path';
-import { homedir } from 'node:os';
-import { printBanner, success, info, error } from '../ui.js';
+import { existsSync, unlinkSync } from 'node:fs';
+import { printBanner, success, info, error, warn } from '../ui.js';
+import { cloudRequest, CloudError, credentialsFile, DEFAULT_CLOUD_URL, saveCredentials } from '../cloud.js';
 
-const CREDENTIALS_DIR = join(homedir(), '.kernova');
-const CREDENTIALS_FILE = join(CREDENTIALS_DIR, 'credentials.json');
-const CLOUD_URL = process.env.KERNOVA_CLOUD_URL || 'https://kernova-cloud.vercel.app';
+export { getCredentials } from '../cloud.js';
 
-interface Credentials {
-  apiKey: string;
-  cloudUrl: string;
-  createdAt: string;
+const CLOUD_URL = (process.env.KERNOVA_CLOUD_URL || DEFAULT_CLOUD_URL).replace(/\/+$/, '');
+
+/**
+ * Saves the key once Cloud knows it, saying who it is. A refused key isn't saved; when Cloud can't
+ * be asked (offline, or a Cloud without the API), it's saved with a warning.
+ */
+async function checkAndSave(key: string): Promise<boolean> {
+  try {
+    const me = await cloudRequest<{ user: { email: string }; key: { scope: string } | null; workspaces: Array<{ name: string }> }>(
+      { apiKey: key, cloudUrl: CLOUD_URL }, '/me',
+    );
+    saveCredentials({ apiKey: key, cloudUrl: CLOUD_URL, createdAt: new Date().toISOString() });
+    success(`Logged in to Kernova Cloud as ${me.user.email}`);
+    if (me.key) console.log(`    Scope: ${me.key.scope}, in ${me.workspaces.length === 1 ? me.workspaces[0].name : 'all your workspaces'}`);
+    return true;
+  } catch (err) {
+    if (err instanceof CloudError && err.status === 401) {
+      error("Kernova Cloud refused that key: it's wrong, deleted or expired. Create one in Settings and try again.");
+      return false;
+    }
+    saveCredentials({ apiKey: key, cloudUrl: CLOUD_URL, createdAt: new Date().toISOString() });
+    success('Saved the key');
+    warn(`Couldn't check it with Kernova Cloud: ${(err as Error).message}`);
+    return true;
+  }
 }
 
 export async function handleLogin(args: string[]): Promise<void> {
@@ -38,8 +58,7 @@ export async function handleLogin(args: string[]): Promise<void> {
       process.exit(1);
     }
 
-    saveCredentials({ apiKey: key, cloudUrl: CLOUD_URL, createdAt: new Date().toISOString() });
-    success('Logged in to Kernova Cloud');
+    if (!(await checkAndSave(key))) process.exit(1);
     console.log(`    Key: ${key.slice(0, 16)}...`);
     console.log(`    Cloud: ${CLOUD_URL}`);
     console.log('');
@@ -82,9 +101,8 @@ export async function handleLogin(args: string[]): Promise<void> {
     process.exit(1);
   }
 
-  saveCredentials({ apiKey: key.trim(), cloudUrl: CLOUD_URL, createdAt: new Date().toISOString() });
   console.log('');
-  success('Logged in to Kernova Cloud');
+  if (!(await checkAndSave(key.trim()))) process.exit(1);
   console.log('');
   info('You can now run "kernova deploy" to deploy your project.');
   console.log('');
@@ -93,33 +111,12 @@ export async function handleLogin(args: string[]): Promise<void> {
 export async function handleLogout(_args: string[]): Promise<void> {
   printBanner();
 
-  if (existsSync(CREDENTIALS_FILE)) {
-    unlinkSync(CREDENTIALS_FILE);
+  if (existsSync(credentialsFile())) {
+    unlinkSync(credentialsFile());
     success('Logged out. Credentials removed.');
   } else {
     info('Not logged in.');
   }
-}
-
-/**
- * Get saved credentials (used by deploy command).
- */
-export function getCredentials(): Credentials | null {
-  if (!existsSync(CREDENTIALS_FILE)) return null;
-
-  try {
-    const raw = readFileSync(CREDENTIALS_FILE, 'utf-8');
-    return JSON.parse(raw) as Credentials;
-  } catch {
-    return null;
-  }
-}
-
-function saveCredentials(credentials: Credentials): void {
-  if (!existsSync(CREDENTIALS_DIR)) {
-    mkdirSync(CREDENTIALS_DIR, { recursive: true });
-  }
-  writeFileSync(CREDENTIALS_FILE, JSON.stringify(credentials, null, 2));
 }
 
 function readLine(): Promise<string> {
