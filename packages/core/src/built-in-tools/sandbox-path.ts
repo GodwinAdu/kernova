@@ -22,8 +22,11 @@ export function isInsideDir(target: string, root: string): boolean {
 export function validateSandboxPath(filePath: string, sandboxDir: string): string {
   const resolvedSandbox = resolve(sandboxDir);
   const resolvedPath = resolve(resolvedSandbox, filePath);
+  // Backslashes count as separators too, whatever the platform: "..\\..\\etc" is refused on Linux
+  // as on Windows (an agent's path is untrusted, and may be handed to Windows tools later)
+  const asSlashes = resolve(resolvedSandbox, filePath.replace(/\\/g, '/'));
 
-  if (!isInsideDir(resolvedPath, resolvedSandbox)) {
+  if (!isInsideDir(resolvedPath, resolvedSandbox) || !isInsideDir(asSlashes, resolvedSandbox)) {
     throw new SandboxViolationError(
       `Access denied: path "${filePath}" resolves outside the sandbox directory.`,
     );
