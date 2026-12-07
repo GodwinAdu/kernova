@@ -15,6 +15,7 @@ Releases: `@kernova/core` 2.2.0, `@kernova/framework` 2.2.0, `@kernova/cli` 1.4.
 
 - **Agents didn't load on Kernova Cloud, or in any production `kernova start`,** when their files import without an extension (`'../lib/settings'`). The published `kernova start` ran them with Node's own type stripping, which can't resolve those imports, so every such agent, tool and trigger failed with `Cannot find module` and the server came up with 0 agents. It now loads them through tsx. (The fix was on `main` since 30 November but wasn't released.)
 - **`kernova start` gave the agents no API keys:** it didn't read the project's env files, so agents found no model providers (`Model provider "openai" not registered. Available: `) while the Next.js app, which reads them itself, worked. The agent backend now reads `.env.production.local`, `.env.local`, `.env.production` and `.env`, as `next start` does; variables already set in the environment still win
+- The file tools refuse a path that leaves the sandbox through backslashes (`..\..\etc\passwd`) on every platform, not only on Windows: an agent's path is untrusted
 - `kernova start` starts without a `kernova build` manifest by looking at the project, and `kernova build` no longer fails the whole build when the agents' TypeScript check fails
 
 ### Added
