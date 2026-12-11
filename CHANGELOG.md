@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **`kernova start` runs Next.js's standalone server** when the build made one: a `standalone: true` in `.kernova-build/manifest.json` and a `server.js` in the project's folder. It starts `node server.js` on the port, listening on every address (`KERNOVA_APP_HOSTNAME` to change it), with the agents as before. Kernova Cloud uses it for projects whose `next.config` sets `output: 'standalone'`, so their image needs only the trimmed copy of `next` the build traced, without the SWC compilers (an estimated 400 MB less for an app like the Next.js + agents template). Without the manifest flag, or without `server.js`, it runs `next start` as before
+
 ## [2.2.0] — 2026-12-07
 
 Releases: `@kernova/core` 2.2.0, `@kernova/framework` 2.2.0, `@kernova/cli` 1.4.0.
