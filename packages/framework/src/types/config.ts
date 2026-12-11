@@ -2,7 +2,7 @@
  * Framework configuration types.
  */
 
-import type { KernelConfig } from '@kernova/core';
+import type { KernelConfig, SkillScriptOptions } from '@kernova/core';
 
 export interface ModelConfig {
   /** Model provider (openai, anthropic, etc.) */
@@ -178,6 +178,14 @@ export interface KernovaFrameworkConfig {
    * (default: off). Agents can turn it on for themselves with `reflection`.
    */
   reflection?: KernelConfig['reflection'];
+  /**
+   * Agent Skills (SKILL.md folders under skills/). Scripts in skill folders can only be read
+   * unless `scripts.enabled` is true; they then run with this app's permissions, so enable it
+   * only for skills you wrote or have read. Scripts start in kernova-data/workspace by default.
+   */
+  skills?: {
+    scripts?: SkillScriptOptions;
+  };
   /** Frontend framework config */
   app?: {
     /** Framework: 'next' | 'react' | 'none' */

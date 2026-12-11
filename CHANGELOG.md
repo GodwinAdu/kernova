@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.3.0] — 2026-12-11
+
+Releases: `@kernova/core` 2.3.0, `@kernova/framework` 2.3.0, `@kernova/sdk` 2.1.0.
+
+### Added
+
+- **Agent Skills (the open [agentskills.io](https://agentskills.io) standard).** A skill is a folder with a `SKILL.md` (a `name` and `description` in YAML frontmatter, then instructions), plus any reference files and scripts. Skills load in stages, so an agent can have many while its prompt stays small: only each skill's name and description go into the agent's instructions; the model loads a skill's instructions with `skills_load_skill` when a request matches, and reads its other files with `skills_read_file` only when the instructions point to them. Skills written for Claude Code and other agents that support the standard work unchanged
+  - Framework: `skills: ['brand-voice']` on an agent loads `skills/brand-voice/SKILL.md` (or an npm package with a `SKILL.md` at its root). `defineSkill` modules keep working as before, with their instructions added up front
+  - SDK: `app.skills('./skills')`, then `app.agent(name, { instructions, skills: true })` for every skill or `skills: ['brand-voice']` for some
+  - Core: `SkillLibrary`, `skillsPlugin()`, `parseSkillFile()`, and `defineAgent({ skills })`
+- **Skill scripts** (`.js`, `.mjs`, `.cjs`, `.py`, `.sh`) can be run with `skills_run_script` when enabled (framework: `skills.scripts.enabled` in `kernova.config.ts`; SDK: `app.skills(dir, { scripts: { enabled: true } })`). Off by default. Scripts run without a shell, with a timeout, and without the host's environment (so API keys stay hidden), starting in `kernova-data/workspace` in the framework
+- Skill files can't be read outside their folder, through `..`, backslashes or links
+
 ## [2.2.0] — 2026-12-07
 
 Releases: `@kernova/core` 2.2.0, `@kernova/framework` 2.2.0, `@kernova/cli` 1.4.0.

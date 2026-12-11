@@ -2,7 +2,7 @@
  * Skill Loader — Discovers and loads skills from the project.
  *
  * Skills can come from:
- * 1. Local directory: skills/coding/index.ts
+ * 1. Local directory: skills/pdf-forms/SKILL.md (Agent Skills standard) or skills/coding/index.ts
  * 2. npm packages: @kernova/skill-nextjs
  * 3. Agent definition: skills: ['coding', '@kernova/skill-nextjs']
  */
@@ -10,6 +10,7 @@
 import { resolve, join } from 'node:path';
 import { existsSync, readdirSync, statSync, readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
+import { SkillLibrary, SKILL_FILE } from '@kernova/core';
 import type { SkillDefinition, LoadedSkill, SkillManifest } from './types.js';
 
 /**
@@ -67,7 +68,32 @@ export async function discoverSkills(projectRoot: string): Promise<LoadedSkill[]
   return skills;
 }
 
+/**
+ * A SKILL.md folder (Agent Skills standard). Only its frontmatter is read here; the model loads
+ * the instructions and files later, through the skill tools.
+ */
+function loadStandardSkill(dir: string): LoadedSkill | null {
+  const library = new SkillLibrary();
+  const skill = library.addSkillFolder(dir);
+  for (const problem of library.problems) {
+    console.warn(`[Skills] Skipped ${problem.path}: ${problem.message}`);
+  }
+  if (!skill) return null;
+  for (const warning of skill.warnings) {
+    console.warn(`[Skills] ${skill.name}: ${warning}`);
+  }
+  return {
+    name: skill.name,
+    definition: { name: skill.name, description: skill.description, instructions: '' },
+    filePath: join(dir, SKILL_FILE),
+    standard: skill,
+  };
+}
+
 async function loadFromDirectory(dir: string, name: string): Promise<LoadedSkill | null> {
+  // A SKILL.md folder comes first: it is the open standard, and its scripts aren't modules to import
+  if (existsSync(join(dir, SKILL_FILE))) return loadStandardSkill(dir);
+
   // Look for index.ts, index.js, or skill.ts
   const entryFiles = ['index.ts', 'index.js', 'skill.ts', 'skill.js'];
 
@@ -116,6 +142,8 @@ async function loadFromFile(filePath: string, name: string): Promise<LoadedSkill
 }
 
 async function loadFromPackage(pkgPath: string, name: string): Promise<LoadedSkill | null> {
+  if (existsSync(join(pkgPath, SKILL_FILE))) return loadStandardSkill(pkgPath);
+
   try {
     const pkgJsonPath = join(pkgPath, 'package.json');
     if (!existsSync(pkgJsonPath)) return null;

@@ -259,6 +259,23 @@ Allow/deny lists of tool IDs (`*` globs work) applied to every agent, including 
 
 ---
 
+### `skills`
+
+```typescript
+skills: {
+  scripts: {
+    enabled: true,          // default: false (scripts can be read, not run)
+    workDir: './workspace', // default: the builtInTools sandbox (kernova-data/workspace)
+    timeoutMs: 30000,       // default and maximum per run
+    env: { API_URL: '...' } // extra variables; the host environment is not passed through
+  },
+}
+```
+
+Settings for [Agent Skills](/framework/skills) (`SKILL.md` folders). Scripts in skill folders run with your app's permissions, so they're off unless you enable them: do that only for skills you wrote or have read.
+
+---
+
 ### Gateway notes
 
 - `gateway.rateLimit` limits requests per caller: the request body's `user.id`, or the client IP when there's none

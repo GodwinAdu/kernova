@@ -1,6 +1,6 @@
 {
     "name": "@kernova/sdk",
-    "version": "2.0.0",
+    "version": "2.1.0",
     "description": "Kernova SDK - High-level API for building intelligent applications",
     "keywords": [
         "kernova",
@@ -40,7 +40,7 @@
         "prepublishOnly": "npm run build"
     },
     "dependencies": {
-        "@kernova/core": "^2.0.0",
+        "@kernova/core": "^2.3.0",
         "@kernova/types": "^1.1.0"
     },
     "devDependencies": {

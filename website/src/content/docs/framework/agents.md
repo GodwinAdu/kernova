@@ -105,7 +105,7 @@ export default defineAgent({
 | `capabilities` | string[] | `[]` | Capability tags for routing |
 | `handler` | function | — | Custom execution handler |
 | `middleware` | string[] | all middleware | Names of the [middleware](/framework/middleware) to run (`[]` = none) |
-| `skills` | string[] | — | [Skills](/framework/skills) to load: instructions, knowledge, tools, MCP servers |
+| `skills` | string[] | — | [Skills](/framework/skills) the agent can use: `SKILL.md` folders (loaded when a request needs them) or `defineSkill` modules (instructions, knowledge, tools, MCP servers added up front) |
 | `mcp` | string[] | — | [MCP servers](/framework/mcp-integration) whose tools this agent can use |
 | `schedule` | string/array | — | Cron schedules: `[{ cron, goal }]` (a string runs with a generic goal) |
 | `triggers` | array | — | `[{ event, goal, priority?, cooldown? }]`: run when a kernel event matches `event` (a glob like `deploy.*`), a cron expression, or an interval (`schedule.5m`) |
