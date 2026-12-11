@@ -6,7 +6,7 @@
 import { toJsonSchema } from './tool-schema.js';
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname, isAbsolute, resolve } from 'node:path';
-import { createProvider, resolveProviderAlias, type KernovaKernel, type ModelProvider } from '@kernova/core';
+import { createProvider, resolveProviderAlias, SkillLibrary, type KernovaKernel, type ModelProvider, type Skill } from '@kernova/core';
 import type { KernovaFrameworkConfig } from '../types/config.js';
 import type { AgentDefinition } from '../types/agent.js';
 import type { MiddlewareContext, MiddlewareDefinition } from '../types/middleware.js';
@@ -127,23 +127,33 @@ export interface SkillTool {
 }
 
 export interface AgentSkills {
-  /** Text to append to the agent's instructions (skill instructions and knowledge) */
+  /**
+   * Text to append to the agent's instructions: defineSkill() instructions and knowledge, then
+   * the catalog (names and descriptions) of its SKILL.md skills
+   */
   instructions: string;
   tools: SkillTool[];
   /** MCP servers the skills need */
   mcpServers: string[];
+  /** The agent's SKILL.md skills, loaded on demand through the skill tools */
+  standard: Skill[];
 }
 
 /**
- * Load an agent's skills: their instructions and knowledge files (appended in order),
- * their tools, and the MCP servers they need.
+ * Load an agent's skills. A defineSkill() module adds its instructions and knowledge files
+ * (appended in order), its tools, and the MCP servers it needs. A SKILL.md folder adds only
+ * its name and description, in the catalog at the end.
  */
 export async function loadAgentSkills(names: string[], projectRoot: string): Promise<AgentSkills> {
-  const result: AgentSkills = { instructions: '', tools: [], mcpServers: [] };
+  const result: AgentSkills = { instructions: '', tools: [], mcpServers: [], standard: [] };
 
   for (const name of names) {
     const skill = await loadSkill(name, projectRoot);
     if (!skill) continue;
+    if (skill.standard) {
+      result.standard.push(skill.standard);
+      continue;
+    }
     const def = skill.definition;
     const skillId = safeId(def.name || skill.name);
 
@@ -170,6 +180,12 @@ export async function loadAgentSkills(names: string[], projectRoot: string): Pro
     }
 
     result.mcpServers.push(...(def.mcpServers ?? []), ...(def.manifest?.requiredMcps ?? []));
+  }
+
+  if (result.standard.length) {
+    const catalog = new SkillLibrary();
+    catalog.addSkills(result.standard);
+    result.instructions += `\n\n${catalog.catalog()}`;
   }
 
   return result;

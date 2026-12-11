@@ -2,6 +2,8 @@
  * Skill types.
  */
 
+import type { Skill } from '@kernova/core';
+
 export interface SkillManifest {
   /** Skill name */
   name: string;
@@ -56,4 +58,10 @@ export interface LoadedSkill {
   name: string;
   definition: SkillDefinition;
   filePath?: string;
+  /**
+   * Set for a SKILL.md folder (the Agent Skills standard): loaded on demand through the skill
+   * tools, so `definition.instructions` is empty and nothing is added to the prompt up front
+   * except its name and description.
+   */
+  standard?: Skill;
 }

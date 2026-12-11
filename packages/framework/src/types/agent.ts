@@ -114,7 +114,12 @@ export interface AgentDefinition {
   promptCache?: boolean;
   /** Capabilities this agent has */
   capabilities?: string[];
-  /** Skills to load (skill names or paths) */
+  /**
+   * Skills this agent can use: folder names under skills/, or npm package names.
+   * A skill folder with a SKILL.md (the Agent Skills standard) adds only its name and description
+   * to the instructions; the model loads the rest when a request needs it. A defineSkill()
+   * module adds all of its instructions and knowledge up front.
+   */
   skills?: string[];
   /** MCP servers this agent needs */
   mcp?: string[];

@@ -105,7 +105,7 @@ export {
   resolveProviderAlias,
 } from './models/adapter-registry.js';
 
-export { defineAgent } from './define-agent.js';
+export { defineAgent, withSkillCatalog } from './define-agent.js';
 export type { AgentSpec, DefinedAgent } from './define-agent.js';
 
 export { DaemonRunner } from './daemon/index.js';
@@ -286,6 +286,29 @@ export type { BuiltInToolConfig, HttpFetchOptions } from './built-in-tools/index
 export { SandboxViolationError } from './built-in-tools/sandbox-error.js';
 export { createWebSearchTool, StubSearchProvider } from './built-in-tools/web-search.js';
 export type { WebSearchProvider, SearchResult } from './built-in-tools/web-search.js';
+
+// Agent Skills (agentskills.io): SKILL.md folders, loaded on demand
+export {
+  SkillLibrary,
+  parseSkillFile,
+  skillNameProblem,
+  SkillFileError,
+  createSkillTools,
+  skillsPlugin,
+  SKILL_FILE,
+  SKILL_TOOL_NAMES,
+  SKILLS_PLUGIN_ID,
+} from './skills/index.js';
+export type {
+  Skill,
+  SkillProblem,
+  OpenedSkill,
+  SkillFileContent,
+  SkillFrontmatter,
+  ParsedSkillFile,
+  SkillToolOptions,
+  SkillScriptOptions,
+} from './skills/index.js';
 
 export { TaskQueue } from './task-queue/index.js';
 export type { TaskQueueConfig, TaskHandler } from './task-queue/index.js';

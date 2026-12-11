@@ -34,6 +34,16 @@ function startFakeOllama(): Promise<{ server: Server; url: string; requests: Cha
           res.end(JSON.stringify({ error: 'model is overloaded' }));
           return;
         }
+        // Load the brand-voice skill when the skill tools are offered (once per conversation)
+        const loadSkill = (body.tools ?? []).find((t: any) => String(t.function?.name).includes('load_skill'));
+        if (loadSkill && !body.messages.some((m: any) => m.role === 'tool')) {
+          res.writeHead(200, { 'Content-Type': body.stream ? 'application/x-ndjson' : 'application/json' });
+          res.end(JSON.stringify({
+            message: { role: 'assistant', content: '', tool_calls: [{ function: { name: loadSkill.function.name, arguments: { name: 'brand-voice' } } }] },
+            done: true, prompt_eval_count: 10, eval_count: 5,
+          }) + (body.stream ? '\n' : ''));
+          return;
+        }
         // Call the notebook tool with the arguments a test chose (once per conversation)
         const notebook = (body.tools ?? []).find((t: any) => String(t.function?.name).includes('notebook'));
         if (notebook && !body.messages.some((m: any) => m.role === 'tool')) {
@@ -134,6 +144,10 @@ function writeProject(root: string, ollamaUrl: string): void {
     },
   };`);
   file('skills/coding/index.js', `export default { name: 'coding', description: 'Coding', instructions: 'SKILL: always write tests.' };`);
+  // An Agent Skills folder: only its name and description go in the prompt until the model loads it
+  file('skills/brand-voice/SKILL.md', '---\nname: brand-voice\ndescription: Write in the Acme brand voice.\n---\nVOICE BODY: short, warm sentences.\n');
+  file('skills/brand-voice/reference/words.md', 'Words we never use.');
+  file('agents/skilled.agent.js', `export default { name: 'Skilled', instructions: 'You write copy.', skills: ['brand-voice'], middleware: [] };`);
   // A tool that records the context it was called in, an agent that uses it, and triggers
   file('tools/whoami.js', `export default {
     name: 'whoami',
@@ -235,6 +249,20 @@ describe('framework server', () => {
     expect(request.model).toBe('fast-model');
     expect(text(request)).toContain('You are the test assistant.');
     expect(text(request)).toContain('SKILL: always write tests.');
+  });
+
+  it('lists SKILL.md skills by name and loads one only when the model asks', async () => {
+    const start = ollama.requests.length;
+    const res = await post('/agents/skilled', { input: 'Write a tagline' });
+    expect(res.status).toBe(200);
+
+    const [first, second] = ollama.requests.slice(start);
+    expect(text(first)).toContain('You write copy.');
+    expect(text(first)).toContain('- brand-voice: Write in the Acme brand voice.');
+    expect(text(first)).not.toContain('VOICE BODY');
+    const loaded = second.messages.find(m => m.role === 'tool')?.content ?? '';
+    expect(loaded).toContain('VOICE BODY: short, warm sentences.');
+    expect(loaded).toContain('reference/words.md');
   });
 
   it('sends each earlier turn of a thread to the model once', async () => {

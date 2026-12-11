@@ -32,7 +32,14 @@ import type {
   ToolReference,
 } from '@kernova/types';
 import type { AgentExecutor, AgentTools } from './agents/agent-registry.js';
+import type { SkillLibrary } from './skills/skill-library.js';
 import { generateId, now } from './utils.js';
+
+/** Instructions followed by the skills catalog (names and descriptions), when there are skills */
+export function withSkillCatalog(instructions: string, skills?: SkillLibrary): string {
+  const catalog = skills?.catalog();
+  return catalog ? `${instructions.trimEnd()}\n\n${catalog}` : instructions;
+}
 
 export interface AgentSpec {
   /** Agent name */
@@ -49,6 +56,14 @@ export interface AgentSpec {
 
   /** System instructions */
   instructions: string;
+
+  /**
+   * Agent Skills this agent can use. Only their names and descriptions are added to the
+   * instructions; the model loads a skill's full text when a request needs it, through the
+   * skill tools (register them once with `kernel.plugins.register(skillsPlugin(library))`).
+   * Give a library, or `library.only([...names])` for some of its skills.
+   */
+  skills?: SkillLibrary;
 
   /**
    * The execution function.
@@ -127,7 +142,7 @@ export function defineAgent(spec: AgentSpec): DefinedAgent {
     models: spec.model
       ? [{ provider: spec.model.provider ?? '', model: spec.model.model ?? '', purpose: 'reasoning' }]
       : [],
-    instructions: spec.instructions,
+    instructions: withSkillCatalog(spec.instructions, spec.skills),
     memoryConfig: {
       workingMemory: true,
       sessionMemory: true,

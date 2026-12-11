@@ -7,9 +7,13 @@
  * This is the REAL implementation — agents execute through the kernel with LLM calls.
  */
 
+import { mkdirSync } from 'node:fs';
 import { createServer as createHttpServer } from 'node:http';
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { ApprovalManager, KernovaKernel, RateLimiter, setLongInterval, type LongTimer } from '@kernova/core';
+import {
+  ApprovalManager, KernovaKernel, RateLimiter, setLongInterval, SkillLibrary, skillsPlugin, SKILL_TOOL_NAMES,
+  type LongTimer,
+} from '@kernova/core';
 import { loadConfig } from './load-config.js';
 import { discoverAgents } from './discover-agents.js';
 import { discoverTools } from './discover-tools.js';
@@ -262,6 +266,14 @@ export async function createServer(options: ServerOptions = {}) {
   await mcpManager.discoverFromConfig(projectRoot);
   const mcpServers = new Set<string>();
 
+  // SKILL.md skills of every agent: one library behind the skill tools, registered once below.
+  // Each agent's instructions list only its own skills.
+  const skillLibrary = new SkillLibrary();
+  const skillScripts = config.skills?.scripts?.enabled
+    ? { ...config.skills.scripts, workDir: config.skills.scripts.workDir ?? (config.builtInTools?.sandboxDir || `${projectRoot}/kernova-data/workspace`) }
+    : undefined;
+  const skillToolNames = [SKILL_TOOL_NAMES.load, SKILL_TOOL_NAMES.readFile, ...(skillScripts ? [SKILL_TOOL_NAMES.runScript] : [])];
+
   for (const agent of agents) {
     const def = agent.definition;
     const agentMcp = [...(def.mcp ?? [])];
@@ -269,6 +281,10 @@ export async function createServer(options: ServerOptions = {}) {
 
     if (def.skills?.length) {
       const skills = await loadAgentSkills(def.skills, projectRoot);
+      if (skills.standard.length) {
+        skillLibrary.addSkills(skills.standard);
+        extraTools.push(...skillToolNames);
+      }
       for (const tool of skills.tools) {
         await kernel.plugins.register({
           id: `skill_${tool.id}`,
@@ -289,7 +305,7 @@ export async function createServer(options: ServerOptions = {}) {
           }],
         }).catch(() => { /* already registered by another agent using the same skill */ });
       }
-      extraTools = skills.tools.map(t => t.id);
+      extraTools.push(...skills.tools.map(t => t.id));
       agentMcp.push(...skills.mcpServers);
       agent.definition = {
         ...def,
@@ -301,6 +317,13 @@ export async function createServer(options: ServerOptions = {}) {
     agentMcp.forEach(name => mcpServers.add(name));
     const tools = [...(def.tools ?? []), ...extraTools, ...agentMcp.map(mcpToolPrefix)];
     if (tools.length > 0) agent.definition = { ...agent.definition, tools: [...new Set(tools)] };
+  }
+
+  if (skillLibrary.size > 0) {
+    if (skillScripts) mkdirSync(skillScripts.workDir, { recursive: true });
+    await kernel.plugins.register(skillsPlugin(skillLibrary, { scripts: skillScripts }));
+    const names = skillLibrary.list().map(s => s.name).join(', ');
+    console.log(`  ✓ Skills: ${names}${skillScripts ? ' (scripts can run)' : ''}`);
   }
 
   // Start MCP servers in the background; their tools become available once connected
