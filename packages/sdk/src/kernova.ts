@@ -18,6 +18,9 @@ import {
   KernovaKernel,
   defineAgent,
   DaemonRunner,
+  SkillLibrary,
+  skillsPlugin,
+  type SkillScriptOptions,
   type KernovaPlugin,
   type AgentSpec,
   type DaemonConfig,
@@ -90,6 +93,13 @@ export interface KernovaConfig {
 /** @deprecated Use KernovaConfig instead. Will be removed in the next major version. */
 export type NexusConfig = KernovaConfig;
 
+/** What app.agent() takes */
+export type SdkAgentSpec = Omit<Partial<AgentSpec>, 'skills'> & {
+  instructions: string;
+  /** Skills from app.skills(): `true` for all of them, or their names */
+  skills?: boolean | string[];
+};
+
 export interface EnqueueOptions {
   /** Task priority (default: 'medium') */
   priority?: 'critical' | 'high' | 'medium' | 'low';
@@ -136,6 +146,7 @@ export class Kernova {
   private channelConnections: Promise<void>[] = [];
   private globalMessageHandlers: Array<(msg: InboundMessage) => Promise<void>> = [];
   private scheduleHandlers: Map<string, () => Promise<void>> = new Map();
+  private skillLibrary?: SkillLibrary;
 
   private constructor(kernel: KernovaKernel) {
     this.kernel = kernel;
@@ -184,7 +195,7 @@ export class Kernova {
    *     execute: async (intent, ctx, tools) => { ... }
    *   });
    */
-  agent(name: string, spec: Partial<AgentSpec> & { instructions: string }): this {
+  agent(name: string, spec: SdkAgentSpec): this {
     const defined = defineAgent({
       name,
       description: spec.description || name,
@@ -193,6 +204,7 @@ export class Kernova {
       ],
       tools: spec.tools || [],
       instructions: spec.instructions,
+      skills: this.agentSkills(name, spec.skills),
       execute: spec.execute,
       reflection: spec.reflection,
       toolPolicy: spec.toolPolicy,
@@ -239,6 +251,47 @@ export class Kernova {
 
     this.kernel.plugins.register(plugin);
     return this;
+  }
+
+  /**
+   * Load Agent Skills (agentskills.io): each sub-folder of `dir` holding a SKILL.md is a skill.
+   * Agents given `skills` see only each skill's name and description; the model loads a skill's
+   * instructions and files when a request needs them. Call it before the agents that use skills.
+   *
+   * Usage:
+   *   app.skills('./skills');
+   *   app.agent('assistant', { instructions: 'You are helpful.', skills: true });
+   *   app.agent('writer', { instructions: 'You write.', skills: ['brand-voice'] });
+   *
+   * Scripts in skill folders can be read but not run, unless `scripts.enabled` is true. They then
+   * run with this process's permissions: enable it only for skills you wrote or have read.
+   * Calling skills() again adds more folders; the first call's script settings stay.
+   */
+  skills(dir = './skills', options: { scripts?: SkillScriptOptions } = {}): this {
+    if (!this.skillLibrary) {
+      this.skillLibrary = new SkillLibrary();
+      this.kernel.plugins.register(skillsPlugin(this.skillLibrary, { scripts: options.scripts }));
+    }
+    const before = this.skillLibrary.problems.length;
+    this.skillLibrary.addDirectory(dir);
+    for (const problem of this.skillLibrary.problems.slice(before)) {
+      console.warn(`[Kernova] Skipped skill ${problem.path}: ${problem.message}`);
+    }
+    return this;
+  }
+
+  /** The skills an agent's `skills` option selects */
+  private agentSkills(agent: string, wanted: SdkAgentSpec['skills']): SkillLibrary | undefined {
+    if (!wanted || (Array.isArray(wanted) && wanted.length === 0)) return undefined;
+    if (!this.skillLibrary) {
+      throw new Error(`Agent "${agent}" uses skills: call app.skills('./skills') before defining it.`);
+    }
+    if (wanted === true) return this.skillLibrary;
+    const picked = this.skillLibrary.only(wanted);
+    for (const problem of picked.problems) {
+      console.warn(`[Kernova] Agent "${agent}": ${problem.message}`);
+    }
+    return picked;
   }
 
   /**
