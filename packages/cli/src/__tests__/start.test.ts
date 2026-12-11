@@ -7,7 +7,7 @@ import { describe, it, expect, afterAll } from 'vitest';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { agentEnv } from '../commands/start.js';
+import { agentEnv, appCommand } from '../commands/start.js';
 
 const root = mkdtempSync(join(tmpdir(), 'kernova-start-'));
 afterAll(() => rmSync(root, { recursive: true, force: true }));
@@ -57,5 +57,32 @@ describe('kernova start: the agent backend environment', () => {
     const env = agentEnv(project('none', {}), 4555, base);
     expect(env.PATH).toBe('/usr/bin');
     expect(base).toEqual({ PATH: '/usr/bin' });
+  });
+});
+
+describe('kernova start: the web app', () => {
+  it('runs next start for an ordinary build, on the port, with the agents\' address', () => {
+    const app = appCommand(project('ordinary', {}), { hasApp: true }, 3000, 4555, { PATH: '/usr/bin' });
+    expect([app.command, ...app.args]).toEqual(['npx', 'next', 'start', '--port', '3000']);
+    expect(app.env).toMatchObject({ PATH: '/usr/bin', NODE_ENV: 'production', PORT: '3000', KERNOVA_URL: 'http://localhost:4555' });
+  });
+
+  it("runs Next.js's server.js for a standalone build, listening on every address", () => {
+    const dir = project('standalone', { 'server.js': '' });
+    const app = appCommand(dir, { hasApp: true, standalone: true }, 8080, 4600, { HOSTNAME: 'a1b2c3d4e5f6' });
+    expect(app.command).toBe(process.execPath);
+    expect(app.args).toEqual(['server.js']);
+    expect(app.shell).toBe(false);
+    expect(app.env).toMatchObject({ PORT: '8080', HOSTNAME: '0.0.0.0', KERNOVA_URL: 'http://localhost:4600', NODE_ENV: 'production' });
+  });
+
+  it('falls back to next start when the manifest says standalone but server.js is missing', () => {
+    const app = appCommand(project('no-server', {}), { hasApp: true, standalone: true }, 3000, 4555, {});
+    expect(app.args).toEqual(['next', 'start', '--port', '3000']);
+  });
+
+  it('lets KERNOVA_APP_HOSTNAME choose the address server.js listens on', () => {
+    const app = appCommand(project('hostname', { 'server.js': '' }), { standalone: true }, 3000, 4555, { KERNOVA_APP_HOSTNAME: '127.0.0.1' });
+    expect(app.env.HOSTNAME).toBe('127.0.0.1');
   });
 });

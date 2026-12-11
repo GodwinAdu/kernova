@@ -8,6 +8,10 @@
  *
  * Run "kernova build" first when the project has a web app.
  *
+ * A standalone build (the manifest says "standalone": Kernova Cloud makes one when the project's
+ * next.config sets output: 'standalone') runs Next.js's own server.js from the project's folder,
+ * which needs only the trimmed copy of next the build traced, not the whole package.
+ *
  * Usage:
  *   kernova start
  *   kernova start --port 3000
@@ -60,7 +64,7 @@ export async function handleStart(args: string[]): Promise<void> {
   // The build manifest says what to start; without one, look at the project itself
   // (agents run from their .ts files, so only a web app needs a build: .next)
   const manifestPath = join(projectRoot, '.kernova-build', 'manifest.json');
-  let manifest: { name?: string; hasApp?: boolean; hasAgents?: boolean };
+  let manifest: Manifest;
   if (existsSync(manifestPath)) {
     manifest = JSON.parse(readFileSync(manifestPath, 'utf-8'));
   } else {
@@ -85,16 +89,12 @@ export async function handleStart(args: string[]): Promise<void> {
 
   // Start Next.js frontend FIRST (so Render detects its port as primary)
   if (hasApp) {
-    const nextProcess = spawn('npx', ['next', 'start', '--port', String(options.port)], {
+    const app = appCommand(projectRoot, manifest, options.port, options.agentPort);
+    const nextProcess = spawn(app.command, app.args, {
       cwd: projectRoot,
       stdio: 'pipe',
-      shell: true,
-      env: {
-        ...process.env,
-        NODE_ENV: 'production',
-        PORT: String(options.port),
-        KERNOVA_URL: `http://localhost:${options.agentPort}`,
-      },
+      shell: app.shell,
+      env: app.env,
     });
 
     nextProcess.stdout?.on('data', (data: Buffer) => {
@@ -196,6 +196,34 @@ export async function handleStart(args: string[]): Promise<void> {
   process.on('SIGTERM', shutdown);
 
   await new Promise(() => {});
+}
+
+/** What a build left in .kernova-build/manifest.json */
+export interface Manifest {
+  name?: string;
+  hasApp?: boolean;
+  hasAgents?: boolean;
+  /** The app is Next.js's standalone server: server.js in the project's folder */
+  standalone?: boolean;
+}
+
+/**
+ * How the web app starts: Next.js's standalone server.js when the build made one (and it is there),
+ * otherwise `next start`. Either way on the given port, with the agents' address in KERNOVA_URL.
+ */
+export function appCommand(
+  projectRoot: string,
+  manifest: Manifest,
+  port: number,
+  agentPort: number,
+  base: NodeJS.ProcessEnv = process.env,
+): { command: string; args: string[]; shell: boolean; env: NodeJS.ProcessEnv } {
+  const env: NodeJS.ProcessEnv = { ...base, NODE_ENV: 'production', PORT: String(port), KERNOVA_URL: `http://localhost:${agentPort}` };
+  if (manifest.standalone === true && existsSync(join(projectRoot, 'server.js'))) {
+    // server.js listens on HOSTNAME, which Docker sets to the container's id: every address instead
+    return { command: process.execPath, args: ['server.js'], shell: false, env: { ...env, HOSTNAME: base.KERNOVA_APP_HOSTNAME || '0.0.0.0' } };
+  }
+  return { command: 'npx', args: ['next', 'start', '--port', String(port)], shell: true, env };
 }
 
 /**
