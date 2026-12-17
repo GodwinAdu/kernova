@@ -24,7 +24,7 @@ kernova login
 kernova deploy
 ```
 
-Or import from the [Kernova Cloud dashboard](https://kernova-cloud.vercel.app).
+Or import from the [Kernova Cloud dashboard](https://www.kernovacloud.com).
 
 ### Add Environment Variables
 

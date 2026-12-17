@@ -118,7 +118,6 @@ Deploy to Kernova Cloud or generate deploy artifacts.
 kernova deploy                    # Deploy to Kernova Cloud
 kernova deploy --agents-only      # Deploy only agents
 kernova deploy --app-only         # Deploy only frontend
-kernova deploy --region eu-west-1 # Deploy to specific region
 kernova deploy docker             # Generate Dockerfile
 kernova deploy node               # Generate Node.js entry
 ```
@@ -127,7 +126,6 @@ kernova deploy node               # Generate Node.js entry
 |------|-------------|
 | `--agents-only` | Deploy only the agent backend |
 | `--app-only` | Deploy only the frontend |
-| `--region` | Deploy region (`us-east-1`, `eu-west-1`, etc.) |
 | `docker` | Generate Dockerfile for self-hosting |
 | `node` | Generate Node.js production entry |
 

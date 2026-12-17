@@ -5,6 +5,10 @@ description: "Give your agents intelligent memory — store, recall, and forget 
 
 # Memory System
 
+:::caution[Experimental]
+Memory v2 (`memory: { version: 2 }`, the engine and the storage adapters on this page) is experimental. The core kernel does not use it, no test covers the engine or the adapters yet, and the adapters' database drivers are not installed for you. Without `version: 2`, agents use the default SQLite memory.
+:::
+
 Kernova's memory system gives your agents the ability to remember information across conversations, sessions, and time. It's designed as a **three-layer architecture** that developers can configure from zero-config to fully custom.
 
 ## Architecture
@@ -152,7 +156,7 @@ memory: {
 
 ## Storage Adapters
 
-Kernova ships **12 built-in adapters**. You can also implement your own.
+Kernova includes **12 adapters**, all experimental and untested (see the note at the top). Each one needs its database driver installed in your app. You can also implement your own.
 
 ### PostgreSQL + pgvector (Recommended for Production)
 

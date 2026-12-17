@@ -173,7 +173,7 @@ export default function HomePage() {
             <div className="flex items-center gap-6 text-sm text-[var(--muted-foreground)]">
               <a href="https://kernova2026.vercel.app" className="hover:text-[var(--foreground)] transition-colors">Docs</a>
               <a href="https://github.com/GodwinAdu/kernova" className="hover:text-[var(--foreground)] transition-colors">GitHub</a>
-              <a href="https://kernova-cloud.vercel.app" className="hover:text-[var(--foreground)] transition-colors">Cloud</a>
+              <a href="https://www.kernovacloud.com" className="hover:text-[var(--foreground)] transition-colors">Cloud</a>
             </div>
           </div>
         </div>

@@ -9,7 +9,7 @@ Your support bot works locally. Let's put it on the internet.
 
 ## Sign Up for Kernova Cloud
 
-1. Go to [kernova-cloud.vercel.app](https://kernova-cloud.vercel.app)
+1. Go to [www.kernovacloud.com](https://www.kernovacloud.com)
 2. Create an account
 3. Go to **Dashboard → Settings**
 4. Click **"Create Key"** to generate an API key
@@ -26,7 +26,7 @@ You'll see:
 ```
   ✓ Logged in to Kernova Cloud
     Key: kn_live_xxxxxxxx...
-    Cloud: https://kernova-cloud.vercel.app
+    Cloud: https://www.kernovacloud.com
 ```
 
 ## Add Your Secrets
@@ -54,7 +54,6 @@ The CLI will:
   └──────────────────────────────────────────┘
 
   Deploying: frontend + agents
-  Region:    us-east-1
 
   [1/4] Validating configuration...  ✓
   [2/4] Compiling agents...          ✓
@@ -65,7 +64,6 @@ The CLI will:
   │  ✅ Deployed successfully                        │
   │                                                  │
   │  URL:     https://support-bot.kernova.site        │
-  │  Region:  us-east-1                              │
   │  Status:  live                                   │
   └──────────────────────────────────────────────────┘
 ```

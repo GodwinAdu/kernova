@@ -102,7 +102,7 @@ interface KernelConfig {
 |--------|-----------|-------------|
 | `start()` | `() => Promise<void>` | Initialize all modules, open DB connections, begin event processing |
 | `stop()` | `() => Promise<void>` | Graceful shutdown — refuses new intents, waits up to `shutdownTimeoutMs` for active ones, closes connections |
-| `submit()` | `(intent) => Promise<Intent>` | Submit an intent for agent execution (primary entry point) |
+| `submit()` | `(intent, options?) => Promise<Intent>` | Submit an intent for agent execution (primary entry point) |
 | `getStatus()` | `() => KernelStatus` | Returns running state, active intents, providers, usage |
 
 
@@ -127,6 +127,8 @@ if (result.result?.success) {
 - **`owner`** can be any string, such as your app's user ID. It scopes memory recall, budgets and rate limits. Owners registered with `kernel.identity` must also have the `intent:submit` permission. Without an owner, the intent runs as `system`.
 - **`metadata.threadId`** groups intents into a conversation: the agent sees earlier successful turns of the same thread (older turns are summarized). Without it, each intent is independent.
 - Retrieved documents from `kernel.rag` are added to the agent's context automatically.
+- **`options.onToken`** (`SubmitOptions`) receives the answer's tokens as the model streams them. Each model turn streams, tool-calling turns included. Self-reflection is skipped for a streamed answer, since it has already been sent. `app.stream()` in the SDK is built on this.
+- Each agent has a time limit (`timeoutMs`, default 120 s) and retries a model call once after a 429, 5xx, timeout or network error (`retries`, default 1). A timed-out intent fails with "Agent ... timed out after N ms". Each retry publishes an `agent.model_retry` event.
 
 ### Accessor Properties
 
@@ -1947,7 +1949,7 @@ kernel.health.startPolling(30000);
 - Load balancer health endpoints
 - Monitoring system dependencies
 - Alerting on degraded state
-- Kubernetes liveness/readiness probes
+- Kubernetes liveness/readiness probes, if you host the app yourself (Kernova Cloud doesn't use Kubernetes)
 
 ---
 

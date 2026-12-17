@@ -365,8 +365,9 @@ export async function createServer(options: ServerOptions = {}) {
         },
       },
       permissions: [],
-      concurrency: 5,
       config: {
+        ...(def.timeoutMs !== undefined && { timeoutMs: def.timeoutMs }),
+        ...(Number.isInteger(def.retries) && def.retries! >= 0 && { retries: { maxAttempts: def.retries! + 1, backoffMs: 1000 } }),
         ...(def.maxTokens !== undefined && { maxTokens: def.maxTokens }),
         ...(def.temperature !== undefined && { temperature: def.temperature }),
         ...(def.reasoning && { reasoning: def.reasoning }),
@@ -2382,7 +2383,7 @@ async function executeRemoteAgentCall(
   // Otherwise, route through Kernova Cloud proxy
   // Auth: use the project's KERNOVA_API_KEY (from `kernova login` or dashboard env)
   // Kernova Cloud identifies the calling project and checks its connections
-  const cloudUrl = process.env.KERNOVA_CLOUD_URL || 'https://kernova-cloud.vercel.app';
+  const cloudUrl = process.env.KERNOVA_CLOUD_URL || 'https://www.kernovacloud.com';
   const projectApiKey = process.env.KERNOVA_API_KEY || process.env.KERNOVA_PROJECT_KEY;
 
   if (projectApiKey) {

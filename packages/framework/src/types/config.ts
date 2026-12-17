@@ -59,14 +59,19 @@ export interface AuthConfig {
   required?: boolean;
 }
 
+/**
+ * @deprecated Nothing reads these settings, and `defineConfig` warns about each one. Kernova Cloud
+ * chooses the server; domains, variables and scaling are set in the dashboard, with `kernova env`,
+ * or in kernova.json. Will be removed in the next major version.
+ */
 export interface DeployConfig {
-  /** Project region */
+  /** @deprecated Not used: Kernova Cloud chooses the server */
   region?: string;
-  /** Custom domain */
+  /** @deprecated Not used: add domains in the dashboard */
   domain?: string;
-  /** Environment variables to include */
+  /** @deprecated Not used: set variables in the dashboard or with `kernova env` */
   env?: Record<string, string>;
-  /** Scale config */
+  /** @deprecated Not used: set the most copies in the dashboard or kernova.json `"scale": { "max": N }` */
   scale?: {
     minInstances?: number;
     maxInstances?: number;
@@ -89,7 +94,7 @@ export interface KernovaFrameworkConfig {
   memory?: {
     /** Memory system version: 1 (default/legacy) or 2 (new three-layer architecture) */
     version?: 1 | 2;
-    /** Provider type: 'sqlite' (default), 'postgres', 'memory', 'redis', 'pinecone', 'custom' */
+    /** Provider type: 'local' (default, SQLite), 'sqlite', 'postgres', 'memory', 'redis', 'pinecone', 'supabase', 'custom'. 'cloud' does not exist (accepted for older configs, with a warning) */
     provider?: 'sqlite' | 'postgres' | 'memory' | 'redis' | 'pinecone' | 'supabase' | 'custom' | 'local' | 'cloud';
     /** Connection URL (for postgres, redis, supabase) */
     url?: string;
@@ -143,7 +148,7 @@ export interface KernovaFrameworkConfig {
     /** Additional provider-specific options */
     options?: Record<string, unknown>;
   };
-  /** Deploy configuration */
+  /** @deprecated Not used; see DeployConfig */
   deploy?: DeployConfig;
   /** Gateway configuration */
   gateway?: {

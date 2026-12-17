@@ -75,6 +75,15 @@ import { generateId, now } from "./utils.js";
 import { IN_MEMORY_DATA_DIR } from "./storage/store-path.js";
 import { join } from "node:path";
 
+/** How one `submit()` call is run */
+export interface SubmitOptions {
+  /**
+   * Receives the agent's reply as it is written, token by token, for an agent that answers in
+   * plain text. An answer that comes out of a tool loop arrives whole, in the intent's result.
+   */
+  onToken?: (token: string) => void;
+}
+
 export interface KernelConfig {
   /** Instance identifier */
   instanceId?: string;
@@ -270,6 +279,7 @@ export class KernovaKernel {
     // Connect memory to agents (so agents can remember/recall)
     this.agents.setMemoryEngine(this.memory);
     this.agents.setDebug(config.debug ?? false);
+    this.agents.setEnvironment(config.environment);
 
     // Identity & auth
     this.identityManager = new IdentityManager(this.eventBus, {
@@ -550,7 +560,10 @@ export class KernovaKernel {
    * Submit an intent for execution
    * This is the primary entry point for the runtime.
    */
-  async submit(intent: Partial<Intent> & { goal: string }): Promise<Intent> {
+  async submit(
+    intent: Partial<Intent> & { goal: string },
+    options: SubmitOptions = {},
+  ): Promise<Intent> {
     if (!this.running) {
       throw new Error("Kernel is not running. Call start() first.");
     }
@@ -637,7 +650,7 @@ export class KernovaKernel {
 
     // Execute the intent
     try {
-      const result = await this.executeIntent(fullIntent);
+      const result = await this.executeIntent(fullIntent, options);
       return result;
     } catch (error) {
       return this.failIntent(fullIntent, error as Error);
@@ -645,7 +658,7 @@ export class KernovaKernel {
   }
 
   /** Execute an intent through the pipeline */
-  private async executeIntent(intent: Intent): Promise<Intent> {
+  private async executeIntent(intent: Intent, options: SubmitOptions = {}): Promise<Intent> {
     // Begin trajectory trace for this intent
     const trace = this._trajectory.enabled
       ? this._trajectory.beginTrace({ goal: intent.goal, intentId: intent.id })
@@ -777,13 +790,14 @@ export class KernovaKernel {
     // Execute through the agent. Usage is measured per intent (including reflection),
     // so concurrent intents aren't charged for each other's tokens.
     const { result: finalResult, usage } = await this.modelRouter.measureUsage(async () => {
-      let result = await this.agents.execute(agent, intent, context, { allowedTools });
+      let result = await this.agents.execute(agent, intent, context, { allowedTools, ...(options.onToken && { onToken: options.onToken }) });
 
       // Phase 3.5: Self-Reflection (per-agent setting overrides the global one)
       const agentReflection = agentDef?.metadata?.reflection as
         | { enabled?: boolean; threshold?: number; maxAttempts?: number }
         | undefined;
-      const shouldReflect = agentReflection?.enabled ?? this._reflection.enabled;
+      // A streamed answer has already been sent, so it can't be graded and replaced
+      const shouldReflect = !options.onToken && (agentReflection?.enabled ?? this._reflection.enabled);
 
       if (result.success && result.summary && shouldReflect) {
         try {

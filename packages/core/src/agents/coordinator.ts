@@ -245,7 +245,7 @@ export class AgentCoordinator {
       actorId: (data.parentIntentId as string) || 'coordinator',
       correlationId: (data.parentIntentId as string) || generateId('cor'),
       data,
-      metadata: { schemaVersion: '1.0.0', source: 'agent-coordinator', environment: 'development' },
+      metadata: { schemaVersion: '1.0.0', source: 'agent-coordinator', environment: this.agents.environment },
     });
   }
 }

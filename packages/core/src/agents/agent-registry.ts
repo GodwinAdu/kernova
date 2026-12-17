@@ -22,12 +22,21 @@ import { ModelRouter } from '../models/model-router.js';
 import type { PluginRegistry, ToolDefinition } from '../plugins/plugin-registry.js';
 import { AgentCoordinator, type DelegationResult } from './coordinator.js';
 import { generateId, now } from '../utils.js';
+import { AgentTimeoutError, StreamInterruptedError, agentTimeoutMs, retryPolicy, withAgentTimeout, withModelRetries } from './agent-limits.js';
 
 /** A model reply that asked for tools, handed to an intent in `metadata.firstModelResponse` */
 interface FirstModelResponse {
   content?: string;
   toolCalls: ToolCall[];
   providerData?: Record<string, unknown>;
+}
+
+/** What the tool loop needs from one model turn, streamed or not */
+interface ModelTurn {
+  content: string;
+  toolCalls?: ToolCall[];
+  providerData?: Record<string, unknown>;
+  usage: { promptTokens: number; completionTokens: number; totalTokens: number };
 }
 
 /** Agent executor function — the actual logic of an agent */
@@ -120,6 +129,14 @@ export class AgentRegistry {
     this.memoryEngine = memory;
   }
 
+  /** The kernel's environment, carried by every agent event (kernel config, else NODE_ENV) */
+  environment: string = process.env.NODE_ENV || 'development';
+
+  /** Set the environment agent events carry (called by the kernel) */
+  setEnvironment(environment: string | undefined): void {
+    if (environment) this.environment = environment;
+  }
+
   /** Print agent `log()` messages to the console (off by default; they are always emitted as events) */
   setDebug(enabled: boolean): void {
     this.debug = enabled;
@@ -159,7 +176,7 @@ export class AgentRegistry {
       metadata: {
         schemaVersion: '1.0.0',
         source: 'agent-registry',
-        environment: 'development',
+        environment: this.environment,
       },
     });
   }
@@ -240,7 +257,7 @@ export class AgentRegistry {
     instance: AgentInstance,
     intent: Intent,
     context: ComputedContext,
-    options: { allowedTools?: string[] } = {},
+    options: { allowedTools?: string[]; onToken?: (token: string) => void } = {},
   ): Promise<IntentResult> {
     const registered = this.agents.get(instance.definitionId);
     if (!registered) {
@@ -295,7 +312,7 @@ export class AgentRegistry {
           metadata: {
             schemaVersion: '1.0.0',
             source: registered.definition.name,
-            environment: 'development',
+            environment: this.environment,
           },
         });
       },
@@ -321,7 +338,16 @@ export class AgentRegistry {
         if (self.debug) console.log(`[Agent:${registered.definition.name}] ${message}`);
       },
       complete: async (prompt: string) => {
-        const response = await this.modelRouter.complete({
+        if (options.onToken) {
+          const turn = await self.streamTurn(registered, intent, {
+            messages: messagesFor(prompt),
+            ...self.modelSettings(registered.definition),
+            metadata: { intentId: intent.id, agentId: instance.id, purpose: 'reasoning' },
+          }, options.onToken);
+          instance.metrics.tokensConsumed += turn.usage.totalTokens;
+          return turn.content;
+        }
+        const response = await self.callModel(registered, intent.id, () => this.modelRouter.complete({
           messages: messagesFor(prompt),
           ...self.modelSettings(registered.definition),
           metadata: {
@@ -329,7 +355,7 @@ export class AgentRegistry {
             agentId: instance.id,
             purpose: 'reasoning',
           },
-        });
+        }));
         instance.metrics.tokensConsumed += response.usage.totalTokens;
         return response.content;
       },
@@ -366,7 +392,7 @@ export class AgentRegistry {
         return result;
       },
       completeWithTools: async (prompt: string, toolNames?: string[]) => {
-        return self.completeWithToolLoop(registered, instance, intent, messagesFor(prompt), visibleTools(), toolNames, 10, takeFirstResponse());
+        return self.completeWithToolLoop(registered, instance, intent, messagesFor(prompt), visibleTools(), toolNames, 10, takeFirstResponse(), options.onToken);
       },
       useTool: async (toolId: string, params: Record<string, unknown>) => {
         if (!self.pluginRegistry) {
@@ -396,7 +422,24 @@ export class AgentRegistry {
     const startTime = Date.now();
 
     try {
-      const result = await registered.executor(intent, context, tools);
+      let result: IntentResult;
+      try {
+        result = await withAgentTimeout(
+          registered.executor(intent, context, tools),
+          agentTimeoutMs(registered.definition.config?.timeoutMs),
+          registered.definition.name,
+        );
+      } catch (error) {
+        if (!(error instanceof AgentTimeoutError)) throw error;
+        // A timeout is the intent's failure, reported like any other
+        tools.emit('timed_out', { intentId: intent.id, timeoutMs: error.timeoutMs });
+        result = {
+          success: false,
+          summary: error.message,
+          evidence: { sources: [], confidence: 0, reasoning: error.message },
+          durationMs: Date.now() - startTime,
+        };
+      }
 
       // Update metrics
       instance.metrics.intentsProcessed++;
@@ -489,7 +532,7 @@ export class AgentRegistry {
       metadata: {
         schemaVersion: '1.0.0',
         source: 'agent-registry',
-        environment: 'development',
+        environment: this.environment,
       },
     });
 
@@ -532,6 +575,60 @@ export class AgentRegistry {
    * Sends prompt to LLM with tool definitions. If LLM requests tool calls,
    * executes them, feeds results back, and loops until LLM responds with text.
    */
+  /**
+   * One model turn streamed to `onToken` as it is written: the text, and any tool calls the
+   * model asked for at the end. It is retried like any model call only while nothing has been
+   * sent yet; after that a failure is a StreamInterruptedError, which is never retried.
+   */
+  private streamTurn(
+    registered: RegisteredAgent,
+    intent: Intent,
+    request: CompletionRequest,
+    onToken: (token: string) => void,
+  ): Promise<ModelTurn> {
+    return this.callModel(registered, intent.id, async () => {
+      const turn: ModelTurn = { content: '', usage: { promptTokens: 0, completionTokens: 0, totalTokens: 0 } };
+      try {
+        for await (const chunk of this.modelRouter.stream(request)) {
+          if (chunk.content) {
+            turn.content += chunk.content;
+            onToken(chunk.content);
+          }
+          if (chunk.done) {
+            if (chunk.usage) turn.usage = chunk.usage;
+            if (chunk.toolCalls?.length) turn.toolCalls = chunk.toolCalls;
+            if (chunk.providerData) turn.providerData = chunk.providerData;
+          }
+        }
+      } catch (error) {
+        throw turn.content ? new StreamInterruptedError(error) : error;
+      }
+      return turn;
+    });
+  }
+
+  /**
+   * One model call for an agent, tried again after a pause when it fails for a passing reason
+   * (agent-limits.ts). Each retry is published as `agent.model_retry`.
+   */
+  private callModel<T>(registered: RegisteredAgent, intentId: string, call: () => Promise<T>): Promise<T> {
+    return withModelRetries(call, retryPolicy(registered.definition.config?.retries), (attempt, error, waitMs) => {
+      this.eventBus.publish({
+        id: generateId('evt'),
+        eventType: 'agent.model_retry',
+        category: 'agent',
+        severity: 'warn',
+        timestamp: now(),
+        subjectId: registered.definition.id,
+        subjectType: 'agent_definition',
+        actorId: registered.definition.id,
+        correlationId: intentId,
+        data: { attempt, waitMs, error: error instanceof Error ? error.message : String(error) },
+        metadata: { schemaVersion: '1.0.0', source: registered.definition.name, environment: this.environment },
+      });
+    });
+  }
+
   private async completeWithToolLoop(
     registered: RegisteredAgent,
     instance: AgentInstance,
@@ -541,13 +638,14 @@ export class AgentRegistry {
     toolNames?: string[],
     maxIterations = 10,
     firstResponse?: FirstModelResponse,
+    onToken?: (token: string) => void,
   ): Promise<string> {
     if (!this.pluginRegistry) {
       // No plugin registry — fall back to plain completion
-      const response = await this.modelRouter.complete({
+      const response = await this.callModel(registered, intent.id, () => this.modelRouter.complete({
         messages: initialMessages,
         ...this.modelSettings(registered.definition),
-      });
+      }));
       instance.metrics.tokensConsumed += response.usage.totalTokens;
       return response.content;
     }
@@ -580,9 +678,19 @@ export class AgentRegistry {
       }
       : undefined;
 
+    // Streamed text of each turn reaches `onToken`; a blank line separates one turn's text from the next
+    let sentText = Boolean(seeded?.content);
+    let turnStarted = false;
+    const streamToken = onToken && ((token: string) => {
+      if (!turnStarted && sentText) onToken('\n\n');
+      turnStarted = true;
+      sentText = true;
+      onToken(token);
+    });
+
     // Tool-calling loop
     for (let iteration = 0; iteration < maxIterations; iteration++) {
-      const response = iteration === 0 && seeded ? seeded : await this.modelRouter.complete({
+      const request: CompletionRequest = {
         messages,
         ...this.modelSettings(registered.definition),
         tools: toolSpecs.length > 0 ? toolSpecs : undefined,
@@ -591,7 +699,13 @@ export class AgentRegistry {
           agentId: instance.id,
           purpose: 'reasoning',
         },
-      });
+      };
+      turnStarted = false;
+      const response: ModelTurn = iteration === 0 && seeded
+        ? seeded
+        : streamToken
+          ? await this.streamTurn(registered, intent, request, streamToken)
+          : await this.callModel(registered, intent.id, () => this.modelRouter.complete(request));
 
       instance.metrics.tokensConsumed += response.usage.totalTokens;
 
@@ -629,7 +743,7 @@ export class AgentRegistry {
           metadata: {
             schemaVersion: '1.0.0',
             source: registered.definition.name,
-            environment: 'development',
+            environment: this.environment,
           },
         });
 

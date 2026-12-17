@@ -139,7 +139,7 @@ export default function Chat() {
 - **MCP.** Connect Model Context Protocol servers declaratively
 - **Event-native.** Every action is tracked, queryable, and streamable
 - **Identity and governance.** API keys, sessions, roles, permissions, budgets, rate limits
-- **One-command deploy.** To [Kernova Cloud](https://kernova-cloud.vercel.app), or self-host with Docker
+- **One-command deploy.** To [Kernova Cloud](https://www.kernovacloud.com), or self-host with Docker
 
 ## Commands
 

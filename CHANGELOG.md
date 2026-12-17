@@ -7,6 +7,37 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.4.0] — 2026-12-17
+
+Releases: `@kernova/types` 1.3.0, `@kernova/core` 2.4.0, `@kernova/sdk` 2.2.0, `@kernova/framework` 2.4.0, `@kernova/cli` 1.6.0, `create-kernova-app` 1.4.1.
+
+The docs and the code now agree: settings that did nothing are gone or warn, and limits the docs promised are enforced.
+
+### Changed
+
+- **Agents' `timeoutMs` and `retries` are enforced.** Before, `defineAgent` filled them in but nothing read them: a slow model call waited for ever and a failed one wasn't tried again.
+  - `timeoutMs` (default 120 s; `0` = none) fails a request that takes longer with "Agent ... timed out after N ms" and an agent `timed_out` event. The model call already sent isn't cancelled; its answer is dropped.
+  - `retries` (default 1) tries a model call again after a rate limit (429), server error (5xx), timeout or network error, waiting 1 s and then twice as long each time. Each retry publishes `agent.model_retry`. Other errors (a bad key, a used-up quota, a rejected request) aren't retried. Neither are tools that already ran, nor a streamed answer that already sent text.
+  - Set both on `defineAgent`, on a framework agent, or on `app.agent()` in the SDK.
+- **The SDK's `app.stream()` goes through an agent,** like `ask()`. The agent's instructions, memory, budget, permission checks, rate limits, time limit, retries and events now apply. Before, it asked the model router directly with none of them. Every model turn streams, tool-calling turns included, with a blank line between them. It throws if the request fails. The old behaviour is `app.streamModel()`.
+- `kernel.submit(intent, { onToken })` streams the answer's tokens (`SubmitOptions`). Self-reflection doesn't grade a streamed answer, since it has already been sent.
+- Agent events carry the kernel's real environment (its config, else `NODE_ENV`, else `development`). Before, they always said `development`.
+- **The CLI uses Kernova Cloud's address, `https://www.kernovacloud.com`.** `kernova doctor` warns when `KERNOVA_CLOUD_URL` or your saved login still uses the old one (`kernova-cloud.vercel.app`). The old address still works for now.
+
+### Deprecated
+
+- `deploy.region`, `deploy.scale`, `deploy.domain` and `deploy.env` in `kernova.config.ts` were never used. `defineConfig` now warns about each one and says where to set it instead: Kernova Cloud chooses the server; scaling, domains and environment variables are set in the project's dashboard (or `kernova.json` and `kernova env`). The same warning covers `memory.provider: 'cloud'`, which doesn't exist.
+- `kernova deploy --region` warns that it isn't used, and deploys.
+- `AgentConfig.concurrency` was never enforced. `defineAgent` no longer sets it.
+
+### Docs
+
+- Memory v2 and its storage adapters are marked experimental: the core kernel doesn't use them, no test covers them yet, and their database drivers aren't installed for you.
+- The skills page's package example uses a made-up name, `@your-scope/skill-nextjs`. Kernova doesn't publish skill packages yet.
+- Kubernetes advice says it's for hosting a Kernova app yourself. Kernova Cloud doesn't use Kubernetes.
+- The config reference documents `version`. A test now fails if the reference and the config type list different options.
+- Sample output and links no longer show a region or the old Cloud address.
+
 ## [2.3.1] — 2026-12-11
 
 Releases: `@kernova/cli` 1.5.0.

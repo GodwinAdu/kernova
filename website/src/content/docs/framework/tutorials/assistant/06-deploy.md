@@ -25,7 +25,7 @@ git push -u origin main
 
 If you haven't already:
 
-1. Go to https://kernova-cloud.vercel.app
+1. Go to https://www.kernovacloud.com
 2. Sign up / sign in
 3. Go to **Settings** → **Create Key**
 4. Copy the key

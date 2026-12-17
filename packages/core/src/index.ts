@@ -14,7 +14,7 @@
  */
 
 export { KernovaKernel, NexusKernel } from './kernel.js';
-export type { KernelConfig } from './kernel.js';
+export type { KernelConfig, SubmitOptions } from './kernel.js';
 
 export { EventBus } from './events/event-bus.js';
 export type { EventBusConfig } from './events/event-bus.js';
@@ -53,6 +53,7 @@ export { AgentRegistry } from './agents/agent-registry.js';
 export type { AgentExecutor, AgentTools } from './agents/agent-registry.js';
 export { AgentCoordinator } from './agents/coordinator.js';
 export type { DelegationResult, CoordinatorConfig } from './agents/coordinator.js';
+export { AgentTimeoutError, DEFAULT_AGENT_TIMEOUT_MS, StreamInterruptedError } from './agents/agent-limits.js';
 
 // Agent Loop — Goal-oriented iterative execution (Think → Act → Evaluate → Repeat)
 export { executeLoop } from './agent-loop/index.js';
