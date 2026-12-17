@@ -8,7 +8,10 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import { mkdtempSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { cloudSession, CloudError, credentialsFile, getCredentials, saveCredentials, type CloudSession } from '../cloud.js';
+import {
+  cloudSession, CloudError, credentialsFile, DEFAULT_CLOUD_URL, getCredentials, LEGACY_CLOUD_URL, legacyCloudUrlNote, saveCredentials,
+  type CloudSession,
+} from '../cloud.js';
 import {
   handleDeployments, handleEnv, handleLogs, handleProjects, handleRestart, handleRollback, handleWhoami,
   parseArgs, previousDeployment, timeArg,
@@ -84,6 +87,22 @@ describe('the key', () => {
       if (process.platform !== 'win32') expect(statSync(credentialsFile()).mode & 0o777).toBe(0o600);
       expect(cloudSession(env)).toEqual({ apiKey: 'kn_live_saved', cloudUrl: 'https://cloud.example' });
       expect(cloudSession({ ...env, KERNOVA_CLOUD_TOKEN: ' kn_live_ci ', KERNOVA_CLOUD_URL: 'https://other.example' })).toEqual({ apiKey: 'kn_live_ci', cloudUrl: 'https://other.example' });
+    } finally {
+      if (before === undefined) delete process.env.KERNOVA_HOME;
+      else process.env.KERNOVA_HOME = before;
+    }
+  });
+
+  it("defaults to www.kernovacloud.com, and points out the old address", () => {
+    expect(DEFAULT_CLOUD_URL).toBe('https://www.kernovacloud.com');
+    const before = process.env.KERNOVA_HOME;
+    process.env.KERNOVA_HOME = mkdtempSync(join(home, 'legacy-'));
+    try {
+      expect(legacyCloudUrlNote({})).toBeNull();
+      expect(legacyCloudUrlNote({ KERNOVA_CLOUD_URL: `${LEGACY_CLOUD_URL}/` })).toMatch(/^KERNOVA_CLOUD_URL uses Kernova Cloud's old address .* after changing KERNOVA_CLOUD_URL\.$/);
+      expect(legacyCloudUrlNote({ KERNOVA_CLOUD_URL: DEFAULT_CLOUD_URL })).toBeNull();
+      saveCredentials({ apiKey: 'kn_live_old', cloudUrl: LEGACY_CLOUD_URL, createdAt: '2026-12-03T00:00:00Z' });
+      expect(legacyCloudUrlNote({})).toMatch(/^your saved login uses Kernova Cloud's old address/);
     } finally {
       if (before === undefined) delete process.env.KERNOVA_HOME;
       else process.env.KERNOVA_HOME = before;

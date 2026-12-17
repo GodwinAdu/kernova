@@ -98,7 +98,7 @@ The CLI:
 
 ### Option B: Deploy from the Dashboard
 
-1. Go to [kernova-cloud.vercel.app](https://kernova-cloud.vercel.app)
+1. Go to [www.kernovacloud.com](https://www.kernovacloud.com)
 2. Click **"Import Project"**
 3. Select your `devops-agent` GitHub repo
 4. Kernova Cloud auto-detects the framework and deploys

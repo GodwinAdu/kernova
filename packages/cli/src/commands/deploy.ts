@@ -27,7 +27,6 @@ interface DeployOptions {
   target: 'cloud' | 'docker' | 'node';
   agentsOnly: boolean;
   appOnly: boolean;
-  region: string;
   /** Environment variables to send with a cloud deploy (`--env-file .env.local`) */
   envFile?: string;
 }
@@ -37,7 +36,6 @@ function parseDeployArgs(args: string[]): DeployOptions {
     target: 'cloud',
     agentsOnly: args.includes('--agents-only'),
     appOnly: args.includes('--app-only'),
-    region: 'us-east-1',
   };
 
   // Check for explicit target
@@ -47,9 +45,8 @@ function parseDeployArgs(args: string[]): DeployOptions {
   const envIdx = args.indexOf('--env-file');
   if (envIdx !== -1 && args[envIdx + 1]) options.envFile = args[envIdx + 1];
 
-  const regionIdx = args.indexOf('--region');
-  if (regionIdx !== -1 && args[regionIdx + 1]) {
-    options.region = args[regionIdx + 1];
+  if (args.includes('--region')) {
+    warn('--region is not used: Kernova Cloud chooses the server. The deploy goes ahead without it.');
   }
 
   return options;

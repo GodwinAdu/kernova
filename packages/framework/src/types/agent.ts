@@ -112,6 +112,10 @@ export interface AgentDefinition {
   responseFormat?: ResponseFormat;
   /** Prompt caching: mark the stable start of this agent's prompts as cacheable (Claude, Bedrock) */
   promptCache?: boolean;
+  /** The longest one request may take in this agent, in ms (default 120000; 0: no limit) */
+  timeoutMs?: number;
+  /** Times a model call is tried again after a passing failure: rate limit, server error, timeout, network (default 1; 0: none) */
+  retries?: number;
   /** Capabilities this agent has */
   capabilities?: string[];
   /**

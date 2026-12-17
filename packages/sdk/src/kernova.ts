@@ -214,6 +214,8 @@ export class Kernova {
       reasoning: spec.reasoning,
       responseFormat: spec.responseFormat,
       promptCache: spec.promptCache,
+      timeoutMs: spec.timeoutMs,
+      retries: spec.retries,
     });
 
     this.kernel.agentRegistry.register(defined.definition, defined.executor);
@@ -316,14 +318,59 @@ export class Kernova {
   }
 
   /**
-   * Stream a response token-by-token.
-   * 
+   * Ask, and get the agent's answer as it is written, token by token. It goes through an agent
+   * like `ask()`: its instructions, memory, budget, permissions, rate limits and events apply.
+   * An answer that comes out of tool calls arrives as one piece at the end. Throws when the
+   * intent fails.
+   *
    * Usage:
    *   for await (const token of app.stream('Tell me a story')) {
    *     process.stdout.write(token);
    *   }
    */
-  async *stream(goal: string): AsyncGenerator<string> {
+  async *stream(goal: string, options: AskOptions = {}): AsyncGenerator<string> {
+    const queue: string[] = [];
+    let wake: (() => void) | undefined;
+    let finished = false;
+    let streamed = false;
+    const onToken = (token: string) => {
+      streamed = true;
+      queue.push(token);
+      wake?.();
+    };
+
+    const done = this.kernel.submit({
+      goal,
+      intentType: options.type || 'query',
+      priority: options.priority || 'medium',
+      owner: options.owner,
+      ...(options.threadId && { metadata: { threadId: options.threadId } }),
+    }, { onToken }).finally(() => {
+      finished = true;
+      wake?.();
+    });
+    // Seen by the caller through `await done` below; this only keeps an early failure from going unhandled
+    done.catch(() => {});
+
+    while (true) {
+      while (queue.length > 0) yield queue.shift()!;
+      if (finished) break;
+      await new Promise<void>((resolve) => { wake = resolve; });
+      wake = undefined;
+    }
+
+    const intent = await done;
+    if (!intent.result?.success) {
+      throw new Error(intent.result?.summary || `The intent ${intent.id} failed`);
+    }
+    if (!streamed && intent.result.summary) yield intent.result.summary;
+  }
+
+  /**
+   * Stream a model's reply to `goal` straight from the model router: no agent, memory, budget,
+   * permission check, rate limit or events. What `stream()` did before version 2.2.0.
+   */
+  async *streamModel(goal: string): AsyncGenerator<string> {
     const router = this.kernel.models;
     for await (const chunk of router.stream({
       messages: [{ role: 'user', content: goal }],

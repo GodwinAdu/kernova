@@ -111,6 +111,8 @@ export default defineAgent({
 | `triggers` | array | — | `[{ event, goal, priority?, cooldown? }]`: run when a kernel event matches `event` (a glob like `deploy.*`), a cron expression, or an interval (`schedule.5m`) |
 | `budget` | object | — | `{ maxRequestsPerMinute?, maxTokens?, maxCostUsd? }`. Requests over the limit get `429`; tokens and estimated cost are counted per calendar month (UTC) and saved in `kernova-data/agent-budgets.json`, so they survive restarts |
 | `reflection` | object | project setting (off) | `{ enabled, threshold?, maxAttempts? }`: an extra model call grades each answer and regenerates weak ones |
+| `timeoutMs` | number | `120000` | How long one request to this agent may take, in ms. Past it the request fails with "Agent ... timed out after N ms". `0` turns the limit off. The model call already sent isn't cancelled; its answer is dropped |
+| `retries` | number | `1` | How many more times a model call is tried after a passing failure: rate limit (429), server error (5xx), timeout or network error. Waits 1 s, then twice as long each time. Other errors, and tools that already ran, are never repeated. A streamed answer is retried only before its first token |
 | `permissions` | string[] | — | Declarative only: recorded, not enforced |
 | `channels` | string[] | — | Declarative only: connect channels yourself (see [Channels](/guides/channels)) |
 | `remoteAgents` | string[] | — | Declarative only: `ctx.askRemote()` can call any remote agent defined in `agents/remotes/` |

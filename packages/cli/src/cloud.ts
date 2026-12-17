@@ -7,7 +7,18 @@ import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'n
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 
-export const DEFAULT_CLOUD_URL = 'https://kernova-cloud.vercel.app';
+export const DEFAULT_CLOUD_URL = 'https://www.kernovacloud.com';
+
+/** Kernova Cloud's address before 1.6.0: it still answers, but logins saved with it should move */
+export const LEGACY_CLOUD_URL = 'https://kernova-cloud.vercel.app';
+
+/** A note when the saved login or $KERNOVA_CLOUD_URL still uses the old address, else null */
+export function legacyCloudUrlNote(env: NodeJS.ProcessEnv = process.env): string | null {
+  const where = env.KERNOVA_CLOUD_URL ? 'KERNOVA_CLOUD_URL' : getCredentials()?.cloudUrl ? 'your saved login' : null;
+  const url = (env.KERNOVA_CLOUD_URL || getCredentials()?.cloudUrl || '').replace(/\/+$/, '');
+  if (!where || url !== LEGACY_CLOUD_URL) return null;
+  return `${where} uses Kernova Cloud's old address (${LEGACY_CLOUD_URL}). It still works, but the address is now ${DEFAULT_CLOUD_URL}: run "kernova login" again${where === 'KERNOVA_CLOUD_URL' ? ' after changing KERNOVA_CLOUD_URL' : ''}.`;
+}
 
 export interface CloudSession {
   apiKey: string;

@@ -85,6 +85,8 @@ agent(name: string, spec: Partial<AgentSpec> & { instructions: string }): this
 | `spec.model` | `{ provider?, model? }` | This agent's model (default: the app's) |
 | `spec.temperature` / `spec.maxTokens` | `number` | Sent with this agent's model calls |
 | `spec.reflection` | `object` | Per-agent self-reflection (`{ enabled, threshold?, maxAttempts? }`) |
+| `spec.timeoutMs` | `number` | Time limit for one request, in ms (default `120000`, `0` = none) |
+| `spec.retries` | `number` | Extra tries for a model call after a 429, 5xx, timeout or network error (default `1`) |
 
 Returns `this` for chaining.
 
@@ -204,19 +206,22 @@ if (result.success) {
 
 ---
 
-#### `app.stream(goal)`
+#### `app.stream(goal, options?)`
 
-Stream a response token-by-token. Useful for real-time UIs and CLI output.
+Stream an answer token by token. Useful for real-time UIs and CLI output.
 
 ```typescript
-async *stream(goal: string): AsyncGenerator<string>
+async *stream(goal: string, options?: AskOptions): AsyncGenerator<string>
 ```
 
 | Parameter | Type | Description |
 |-----------|------|-------------|
 | `goal` | `string` | The question or task |
+| `options` | `AskOptions` | Same as `ask()`: `type`, `priority`, `owner`, `threadId` |
 
-Returns an `AsyncGenerator<string>` yielding individual tokens.
+Returns an `AsyncGenerator<string>` yielding the answer's tokens.
+
+Since version 2.2.0 the request goes through an agent, like `ask()`: the agent's instructions and memory, budget, permission checks, rate limits, time limit, retries and events all apply. Each model turn streams, including text the agent writes before it calls a tool. Self-reflection doesn't grade streamed answers. If the request fails, the generator throws.
 
 ```typescript
 // Stream to stdout
@@ -229,6 +234,14 @@ let full = '';
 for await (const token of app.stream('Summarize this document')) {
   full += token;
 }
+```
+
+#### `app.streamModel(goal)`
+
+Stream the default model's reply to `goal` straight from the model router: no agent, memory, budget, permission check, rate limit or events. This is what `stream()` did before version 2.2.0.
+
+```typescript
+async *streamModel(goal: string): AsyncGenerator<string>
 ```
 
 ---

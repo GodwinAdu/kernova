@@ -34,6 +34,7 @@ import type {
 import type { AgentExecutor, AgentTools } from './agents/agent-registry.js';
 import type { SkillLibrary } from './skills/skill-library.js';
 import { generateId, now } from './utils.js';
+import { DEFAULT_AGENT_TIMEOUT_MS, DEFAULT_MODEL_ATTEMPTS, DEFAULT_RETRY_BACKOFF_MS } from './agents/agent-limits.js';
 
 /** Instructions followed by the skills catalog (names and descriptions), when there are skills */
 export function withSkillCatalog(instructions: string, skills?: SkillLibrary): string {
@@ -112,6 +113,19 @@ export interface AgentSpec {
 
   /** Prompt caching: mark the stable start of this agent's prompts as cacheable (Claude, Bedrock) */
   promptCache?: boolean;
+
+  /**
+   * The longest one intent may take in this agent, in ms; the intent then fails with "Agent … timed
+   * out". Default 120000 (2 minutes); 0 turns it off. The model call in flight is not cancelled.
+   */
+  timeoutMs?: number;
+
+  /**
+   * How many times a model call is tried again when every model in the chain failed for a passing
+   * reason (rate limit, server error, timeout, network). Default 1; 0 turns retries off. Tool
+   * calls are never repeated.
+   */
+  retries?: number;
 }
 
 export interface DefinedAgent {
@@ -151,10 +165,9 @@ export function defineAgent(spec: AgentSpec): DefinedAgent {
       sessionMemoryTtl: 3600,
     },
     permissions: [],
-    concurrency: 1,
     config: {
-      retries: { maxAttempts: 3, backoffMs: 1000 },
-      timeoutMs: 30000,
+      retries: { maxAttempts: 1 + (Number.isInteger(spec.retries) && spec.retries! >= 0 ? spec.retries! : DEFAULT_MODEL_ATTEMPTS - 1), backoffMs: DEFAULT_RETRY_BACKOFF_MS },
+      timeoutMs: spec.timeoutMs ?? DEFAULT_AGENT_TIMEOUT_MS,
       ...(spec.temperature !== undefined && { temperature: spec.temperature }),
       ...(spec.maxTokens !== undefined && { maxTokens: spec.maxTokens }),
       ...(spec.reasoning && { reasoning: spec.reasoning }),

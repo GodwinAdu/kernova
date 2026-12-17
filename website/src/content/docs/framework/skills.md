@@ -218,10 +218,10 @@ Create `manifest.json` for metadata and dependency declaration:
 
 ### Installing Code Skills from npm
 
-Skills can be published as npm packages:
+Skills can be published as npm packages. Kernova doesn't publish any yet; the examples below use a made-up name, `@your-scope/skill-nextjs`, for a skill you or someone else publishes:
 
 ```bash
-npm install @kernova/skill-nextjs
+npm install @your-scope/skill-nextjs
 ```
 
 Then reference in your agent:
@@ -229,7 +229,7 @@ Then reference in your agent:
 ```typescript
 export default defineAgent({
   name: 'Next.js Developer',
-  skills: ['@kernova/skill-nextjs'],
+  skills: ['@your-scope/skill-nextjs'],
 });
 ```
 
@@ -255,7 +255,7 @@ export default defineSkill({
 Package.json:
 ```json
 {
-  "name": "@kernova/skill-nextjs",
+  "name": "@your-scope/skill-nextjs",
   "version": "1.0.0",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
@@ -271,7 +271,7 @@ Package.json:
 export default defineAgent({
   name: 'Full-Stack Developer',
   instructions: 'You build complete web applications.',
-  skills: ['brand-voice', 'coding', '@kernova/skill-nextjs'],
+  skills: ['brand-voice', 'coding', '@your-scope/skill-nextjs'],
 });
 ```
 

@@ -1,6 +1,11 @@
 /**
  * Kernova Memory System v2
  *
+ * EXPERIMENTAL. The core kernel does not use it; the framework server turns it
+ * on only with `memory: { version: 2 }` or a memory/ folder. No test covers the
+ * engine or any storage adapter yet, and the adapters' database drivers are not
+ * dependencies of this package: install the one you use yourself.
+ *
  * Three-layer architecture for intelligent agent memory:
  *   - Working Memory: In-process, TTL-based, ephemeral (no DB needed)
  *   - Session Memory: Per-conversation, persisted, auto-compacted

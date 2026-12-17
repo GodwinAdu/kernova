@@ -24,6 +24,7 @@ import type { StreamChunk } from '@kernova/types';
 import { success, info, warn, error, printBanner } from '../ui.js';
 import { loadEnvFiles } from '../env-file.js';
 import { findFreeLLMAPI } from '../freellmapi.js';
+import { legacyCloudUrlNote } from '../cloud.js';
 
 export type CheckStatus = 'pass' | 'fail' | 'skip';
 
@@ -59,6 +60,12 @@ export async function handleDoctor(args: string[]): Promise<void> {
 
   // Load .env.local / .env
   loadEnvFiles(resolve(process.cwd()));
+
+  const cloudNote = legacyCloudUrlNote();
+  if (cloudNote) {
+    warn(cloudNote);
+    console.log('');
+  }
 
   info('Checking configured AI providers...\n');
 

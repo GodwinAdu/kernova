@@ -35,7 +35,7 @@ export default defineConfig({
 
   // Memory configuration
   memory: {
-    provider: 'local',           // 'local' (SQLite) or 'cloud' (Kernova Cloud)
+    provider: 'local',           // SQLite in kernova-data/ (see Memory for others)
     embeddingModel: 'text-embedding-3-small',
   },
 
@@ -46,18 +46,6 @@ export default defineConfig({
     rateLimit: {
       requests: 100,             // Max requests...
       window: '1m',              // ...per this time window
-    },
-  },
-
-  // Deploy settings
-  deploy: {
-    region: 'us-east-1',        // Default deploy region
-    domain: 'my-app.kernova.site', // Custom domain (set after first deploy)
-    env: {},                     // Extra env vars for production
-    scale: {
-      minInstances: 1,
-      maxInstances: 10,
-      concurrency: 50,           // Max concurrent requests per instance
     },
   },
 
@@ -82,10 +70,19 @@ name: 'my-app'
 
 The project identifier. Used as:
 - The deploy slug (`https://{name}.kernova.site`)
-- The Render service name (`kn-{name}`)
 - Display name in the Kernova Cloud dashboard
 
 Must be lowercase, alphanumeric with hyphens only.
+
+---
+
+### `version`
+
+```typescript
+version: '1.2.0'
+```
+
+Your app's version. Shown when the dev server starts, in the health endpoint's answer and by `kernova status`. Optional.
 
 ---
 
@@ -168,13 +165,15 @@ With `auth`, every request except `/health` must come from a user `authenticate`
 
 ```typescript
 memory: {
-  provider: 'local',                    // 'local' or 'cloud'
+  provider: 'local',                    // SQLite (the default)
   embeddingModel: 'text-embedding-3-small', // For vector search
 }
 ```
 
-- `local` — Uses SQLite + FTS5. Data stored in `kernova-data/` directory.
-- `cloud` — Uses Kernova Cloud's managed memory (when deployed).
+- `local` — Uses SQLite + FTS5. Data stored in `kernova-data/` directory. On Kernova Cloud this folder is kept on a volume, so it survives deploys and restarts (on the app's first copy only).
+- Other stores are described in [Memory](/framework/memory/).
+
+There is no `cloud` memory provider. An older config that says `provider: 'cloud'` still loads, uses SQLite, and prints a warning.
 
 ---
 
@@ -193,20 +192,18 @@ gateway: {
 
 ---
 
-### `deploy`
+### `deploy` (not used)
 
-```typescript
-deploy: {
-  region: 'us-east-1',
-  scale: {
-    minInstances: 1,     // Min running containers
-    maxInstances: 10,    // Max containers during traffic spikes
-    concurrency: 50,     // Requests per container before scaling
-  },
-}
-```
+Nothing reads `deploy`. Kernova Cloud chooses the server and scales your app by itself. Set the rest where it takes effect:
 
-Regions: `us-east-1` (Ohio), `us-west-2` (Oregon), `eu-west-1` (Frankfurt), `ap-southeast-1` (Singapore)
+| Instead of | Use |
+|---|---|
+| `deploy.region` | Nothing to set: Kernova Cloud chooses the server |
+| `deploy.scale` | The project's **Settings → Scaling** in the dashboard, or `"scale": { "max": N }` in `kernova.json` |
+| `deploy.domain` | The project's **Domains** tab |
+| `deploy.env` | The project's **Environment** tab, or `kernova env` |
+
+An older config that still has `deploy` loads as before and prints a warning for each setting.
 
 ---
 

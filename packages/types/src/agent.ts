@@ -59,8 +59,11 @@ export interface AgentDefinition extends KernovaObject {
   /** Permissions granted to this agent */
   permissions: Permission[];
 
-  /** Maximum concurrent intents */
-  concurrency: number;
+  /**
+   * @deprecated Not enforced: an agent may run several intents at once. Ignored, and will be
+   * removed in the next major version.
+   */
+  concurrency?: number;
 
   /** Configuration for the agent's behavior */
   config: AgentConfig;
@@ -175,14 +178,21 @@ export interface AgentConfig {
   /** Mark the stable start of this agent's prompts as cacheable (prompt caching) */
   promptCache?: boolean;
 
-  /** Retry configuration */
-  retries: {
+  /**
+   * Retries of a model call that failed for a passing reason (rate limit, server error, timeout,
+   * network) after every model in the chain was tried. A tool call is never repeated.
+   * `maxAttempts` counts the first try. Default: 2 attempts, 1000 ms before the retry, doubling.
+   */
+  retries?: {
     maxAttempts: number;
     backoffMs: number;
   };
 
-  /** Timeout for individual operations */
-  timeoutMs: number;
+  /**
+   * The longest one intent may take in this agent, in ms; the intent fails after it. The model
+   * call in flight is not cancelled, only its result dropped. Default 120000; 0 turns it off.
+   */
+  timeoutMs?: number;
 
   /** Per-agent self-reflection configuration */
   reflection?: {

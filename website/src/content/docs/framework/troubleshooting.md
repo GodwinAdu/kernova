@@ -271,7 +271,7 @@ description: 'Search the knowledge base and return relevant articles. Use the ar
 kernova login --key kn_live_your_key_here
 ```
 
-Get a key from [kernova-cloud.vercel.app/dashboard/settings](https://kernova-cloud.vercel.app/dashboard/settings).
+Get a key from [www.kernovacloud.com/dashboard/settings](https://www.kernovacloud.com/dashboard/settings).
 
 ---
 
