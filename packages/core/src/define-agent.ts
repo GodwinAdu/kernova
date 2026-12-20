@@ -148,6 +148,8 @@ export function defineAgent(spec: AgentSpec): DefinedAgent {
     metadata: {
       ...(spec.reflection && { reflection: spec.reflection }),
       ...(spec.toolPolicy && { toolPolicy: spec.toolPolicy }),
+      // The skills this agent may load: the skill tools refuse any other
+      ...(spec.skills && { skills: spec.skills.list().map(s => s.name) }),
     },
     name: spec.name,
     description: spec.description,

@@ -88,6 +88,8 @@ You have skills: folders of instructions, reference files and scripts ...
 
 A skill can also be an npm package with a `SKILL.md` at its root: `skills: ['@acme/skill-brand-voice']`.
 
+An agent can only load the skills in its own `skills` list. If the model asks for another skill in the project by name, the skill tools refuse and tell it which skills it has.
+
 ## Running Skill Scripts
 
 Scripts (`.js`, `.mjs`, `.cjs`, `.py`, `.sh`) can be read but not run unless you turn it on in `kernova.config.ts`:

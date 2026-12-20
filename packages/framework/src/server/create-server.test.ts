@@ -148,6 +148,9 @@ function writeProject(root: string, ollamaUrl: string): void {
   file('skills/brand-voice/SKILL.md', '---\nname: brand-voice\ndescription: Write in the Acme brand voice.\n---\nVOICE BODY: short, warm sentences.\n');
   file('skills/brand-voice/reference/words.md', 'Words we never use.');
   file('agents/skilled.agent.js', `export default { name: 'Skilled', instructions: 'You write copy.', skills: ['brand-voice'], middleware: [] };`);
+  // An agent with another skill: the fake model asks it for brand-voice too, which it must not get
+  file('skills/release-notes/SKILL.md', '---\nname: release-notes\ndescription: Write release notes.\n---\nNOTES BODY\n');
+  file('agents/notes.agent.js', `export default { name: 'Notes', instructions: 'You write release notes.', skills: ['release-notes'], middleware: [] };`);
   // A tool that records the context it was called in, an agent that uses it, and triggers
   file('tools/whoami.js', `export default {
     name: 'whoami',
@@ -263,6 +266,19 @@ describe('framework server', () => {
     const loaded = second.messages.find(m => m.role === 'tool')?.content ?? '';
     expect(loaded).toContain('VOICE BODY: short, warm sentences.');
     expect(loaded).toContain('reference/words.md');
+  });
+
+  it("refuses an agent a skill that isn't its own, even by name", async () => {
+    const start = ollama.requests.length;
+    const res = await post('/agents/notes', { input: 'Write the notes' });
+    expect(res.status).toBe(200);
+
+    const [first, second] = ollama.requests.slice(start);
+    expect(text(first)).toContain('- release-notes: Write release notes.');
+    expect(text(first)).not.toContain('brand-voice');
+    const refused = second.messages.find(m => m.role === 'tool')?.content ?? '';
+    expect(refused).toContain(`"brand-voice" isn't one of Notes's skills. Its skills: release-notes`);
+    expect(refused).not.toContain('VOICE BODY');
   });
 
   it('sends each earlier turn of a thread to the model once', async () => {
