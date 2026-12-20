@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **`kernova skill`** creates and checks Agent Skills: `kernova skill new <name> [--description "..."]` writes `skills/<name>/SKILL.md`, `kernova skill list` shows each skill and its description, and `kernova skill validate [folder]` checks them with the framework's own rules, exiting 1 on errors. It also warns about a placeholder description, a name that differs from its folder, and files a `SKILL.md` mentions that aren't in its folder. The CLI now needs `@kernova/core` 2.3.0 or later
+- **New projects start with an Agent Skill.** `create-kernova-app` adds `skills/clear-writing/` (a `SKILL.md` and a reference file) and gives it to the generated agents, and requires `@kernova/framework` and `@kernova/core` 2.3.0 or later, the first versions that load `SKILL.md` folders
+
 ## [2.4.0] — 2026-12-17
 
 Releases: `@kernova/types` 1.3.0, `@kernova/core` 2.4.0, `@kernova/sdk` 2.2.0, `@kernova/framework` 2.4.0, `@kernova/cli` 1.6.0, `create-kernova-app` 1.4.1.

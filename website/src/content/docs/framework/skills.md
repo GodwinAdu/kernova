@@ -51,6 +51,16 @@ Frontmatter fields:
 
 Keep `SKILL.md` under 500 lines and move detail into reference files: the model reads them only when it needs them. A folder that breaks the rules is skipped with a warning at startup.
 
+The CLI creates and checks skills for you:
+
+```bash
+kernova skill new brand-voice --description "Write in the Acme brand voice. Use for any marketing copy."
+kernova skill list        # every skill in skills/, with its description
+kernova skill validate    # check them against the standard (exits 1 on errors)
+```
+
+`validate` uses the same checks as the framework, so a skill that passes is one your agents will load. It also warns when a description is still the placeholder, when a name differs from its folder, and when `SKILL.md` mentions a file (such as `reference/banned-words.md`) that isn't in the folder. New projects from `create-kernova-app` start with an example skill, `skills/clear-writing`.
+
 ## Using Skills in Agents
 
 List skill folder names in the agent's `skills`:

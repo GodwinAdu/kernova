@@ -45,7 +45,7 @@
         "prepublishOnly": "npm run build"
     },
     "dependencies": {
-        "@kernova/core": "^2.2.0",
+        "@kernova/core": "^2.3.0",
         "@kernova/types": "^1.2.0",
         "better-sqlite3": "^13.0.3",
         "tsx": "^4.23.15"

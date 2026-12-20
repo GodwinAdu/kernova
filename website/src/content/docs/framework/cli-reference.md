@@ -225,6 +225,21 @@ kernova agent inspect my-agent   # Show agent details
 
 ---
 
+### `kernova skill`
+
+Create and check [Agent Skills](/framework/skills) (`SKILL.md` folders).
+
+```bash
+kernova skill new brand-voice --description "..."  # Create skills/brand-voice/SKILL.md
+kernova skill new pdf --dir agents/skills          # In another folder (default: skills)
+kernova skill list [folder]                        # Skills and their descriptions
+kernova skill validate [folder]                    # Check against the standard; exit code 1 on errors
+```
+
+`validate` takes a skills folder or a single skill's folder. Errors (no frontmatter, a missing or invalid name or description) fail it. Warnings don't: a placeholder description, a name that differs from its folder, a `SKILL.md` over 500 lines, or a file the instructions mention that isn't in the folder.
+
+---
+
 ### `kernova status`
 
 Show the runtime status.
