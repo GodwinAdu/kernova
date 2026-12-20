@@ -145,8 +145,8 @@ export function describeForReview(skill: Skill): { scripts: string[]; urls: stri
   console.log('');
   console.log('  Files:');
   for (const file of files) {
-    const mark = file.link ? '  (link: not copied)' : SCRIPT_EXTENSIONS.test(file.path) ? '  ⚠ script' : '';
-    console.log(`    ${file.path}  ${file.link ? '' : sizeText(file.size)}${mark}`);
+    const detail = file.link ? '(link: not copied)' : `${sizeText(file.size)}${SCRIPT_EXTENSIONS.test(file.path) ? '  ⚠ script' : ''}`;
+    console.log(`    ${file.path}  ${detail}`);
   }
   if (scripts.length) {
     warn(`${scripts.length} script${scripts.length === 1 ? '' : 's'}: they run with your app's permissions if you enable skill scripts. Read them first.`);
