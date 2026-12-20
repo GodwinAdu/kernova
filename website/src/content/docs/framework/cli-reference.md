@@ -236,6 +236,16 @@ kernova skill list [folder]                        # Skills and their descriptio
 kernova skill validate [folder]                    # Check against the standard; exit code 1 on errors
 ```
 
+Install skills someone else wrote with `add`. It takes a folder, a git URL (with `#path` for a folder inside the repository) or a GitHub folder link:
+
+```bash
+kernova skill add https://github.com/anthropics/skills/tree/main/skills/pdf
+kernova skill add https://github.com/acme/skills.git#skills/brand-voice
+kernova skill add ../shared/skills --only brand-voice,release-notes
+```
+
+Before installing, it shows each skill's whole `SKILL.md`, every file with its size, which files are scripts, and every web address the skill mentions, then asks for a yes. `--yes` skips the question (required when there's no terminal to ask in). An installed skill is never replaced without `--force`. Links aren't copied.
+
 `validate` takes a skills folder or a single skill's folder. Errors (no frontmatter, a missing or invalid name or description) fail it. Warnings don't: a placeholder description, a name that differs from its folder, a `SKILL.md` over 500 lines, or a file the instructions mention that isn't in the folder.
 
 ---

@@ -4,6 +4,7 @@
  *   kernova skill new <name> [--description "..."] [--dir skills]
  *   kernova skill list [folder]
  *   kernova skill validate [folder]
+ *   kernova skill add <folder | git URL | GitHub link> (shows everything for review first)
  *
  * The checks are @kernova/core's own (parseSkillFile, SkillLibrary), so `validate` passes
  * exactly the skills the framework will load.
@@ -13,6 +14,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
 import { SkillLibrary, SKILL_FILE, skillNameProblem, type Skill } from '@kernova/core';
 import { error, info, success, warn } from '../ui.js';
+import { addSkills } from './skill-add.js';
 
 const DEFAULT_DIR = 'skills';
 const TODO_DESCRIPTION = 'TODO: say what this skill does and when to use it.';
@@ -20,7 +22,8 @@ const TODO_DESCRIPTION = 'TODO: say what this skill does and when to use it.';
 const USAGE = `Usage:
   kernova skill new <name> [--description "..."] [--dir skills]
   kernova skill list [folder]
-  kernova skill validate [folder]`;
+  kernova skill validate [folder]
+  kernova skill add <folder | git URL | GitHub link> [--only a,b] [--yes] [--force] [--dir skills]`;
 
 export async function handleSkill(args: string[]): Promise<void> {
   const [subcommand, ...rest] = args;
@@ -37,6 +40,18 @@ export async function handleSkill(args: string[]): Promise<void> {
     case 'check':
       if (!validateSkills(rest[0]).ok) throw new Error('some skills have problems (see above)');
       return;
+    case 'add':
+    case 'install': {
+      const source = rest.find(a => !a.startsWith('-') && a !== option(rest, '--dir') && a !== option(rest, '--only'));
+      if (!source) throw new Error(`a folder, git URL or GitHub link is required.\n${USAGE}`);
+      await addSkills(source, {
+        yes: rest.includes('--yes') || rest.includes('-y'),
+        force: rest.includes('--force'),
+        dir: option(rest, '--dir'),
+        only: option(rest, '--only')?.split(',').map(s => s.trim()).filter(Boolean),
+      });
+      return;
+    }
     default:
       console.log(USAGE);
   }

@@ -57,6 +57,7 @@ The CLI creates and checks skills for you:
 kernova skill new brand-voice --description "Write in the Acme brand voice. Use for any marketing copy."
 kernova skill list        # every skill in skills/, with its description
 kernova skill validate    # check them against the standard (exits 1 on errors)
+kernova skill add https://github.com/anthropics/skills/tree/main/skills/pdf   # install one, after review
 ```
 
 `validate` uses the same checks as the framework, so a skill that passes is one your agents will load. It also warns when a description is still the placeholder, when a name differs from its folder, and when `SKILL.md` mentions a file (such as `reference/banned-words.md`) that isn't in the folder. New projects from `create-kernova-app` start with an example skill, `skills/clear-writing`.
@@ -105,7 +106,7 @@ export default defineConfig({
 Scripts start in `kernova-data/workspace`, run without a shell, and get only the environment a process needs to start (PATH, TEMP, HOME...), so your API keys stay hidden. They still run with your app's permissions: enable scripts only for skills you wrote or have read. See [`skills` in the config reference](/framework/config-reference#skills).
 
 :::caution
-Treat a skill from someone else like code from someone else. Read its `SKILL.md` and its scripts before you install it: a malicious skill can tell the model to send your data elsewhere.
+Treat a skill from someone else like code from someone else. Read its `SKILL.md` and its scripts before you install it: a malicious skill can tell the model to send your data elsewhere. `kernova skill add` shows you all of it, with the scripts and web addresses marked, before it installs anything.
 :::
 
 ## Skills with the SDK

@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - **`kernova skill`** creates and checks Agent Skills: `kernova skill new <name> [--description "..."]` writes `skills/<name>/SKILL.md`, `kernova skill list` shows each skill and its description, and `kernova skill validate [folder]` checks them with the framework's own rules, exiting 1 on errors. It also warns about a placeholder description, a name that differs from its folder, and files a `SKILL.md` mentions that aren't in its folder. The CLI now needs `@kernova/core` 2.3.0 or later
+- **`kernova skill add <source>`** installs Agent Skills from a folder, a git URL (`#path` for a folder inside it) or a GitHub folder link, such as `https://github.com/anthropics/skills/tree/main/skills/pdf`. Before installing it shows each skill's whole `SKILL.md`, every file with its size, which files are scripts and every web address the skill mentions, and asks for a yes; `--yes` skips the question and is required when there's no terminal. `--only a,b` picks skills, `--force` replaces installed ones (never replaced otherwise), and links aren't copied. Git is cloned without a shell
 - **New projects start with an Agent Skill.** `create-kernova-app` adds `skills/clear-writing/` (a `SKILL.md` and a reference file) and gives it to the generated agents, and requires `@kernova/framework` and `@kernova/core` 2.3.0 or later, the first versions that load `SKILL.md` folders
 
 ## [2.4.0] — 2026-12-17
