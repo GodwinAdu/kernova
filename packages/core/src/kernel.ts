@@ -31,6 +31,13 @@ import type { ModelProvider } from "./models/provider.js";
 import { detectProvidersFromCatalog } from "./models/adapter-registry.js";
 import { PluginRegistry } from "./plugins/plugin-registry.js";
 import { WorkflowEngine } from "./workflows/workflow-engine.js";
+import {
+  InMemoryWorkflowRunStore,
+  SqliteWorkflowRunStore,
+  type WorkflowRunStore,
+} from "./workflows/workflow-store.js";
+import { DurableExecutor, CheckpointStore } from "./durability/index.js";
+import Database from "better-sqlite3";
 import { IdentityManager } from "./identity/identity-manager.js";
 import { BudgetManager } from "./governance/budget-manager.js";
 import { Scheduler, type SchedulerConfig } from "./scheduler/index.js";
@@ -217,6 +224,9 @@ export class KernovaKernel {
   private running = false;
   private stopping = false;
   private retentionTimer?: ReturnType<typeof setInterval>;
+  private workflowsStopped = false;
+  private _durable?: DurableExecutor;
+  private _durableDb?: Database.Database;
   private activeIntents: Map<KernovaId, Intent> = new Map();
 
   constructor(config: KernelConfig) {
@@ -292,10 +302,12 @@ export class KernovaKernel {
     this.budgetManager = new BudgetManager(this.eventBus);
 
     // Workflow engine
+    // Workflow engine: runs are kept in kernova.db, so they carry on after a restart
     this.workflowEngine = new WorkflowEngine(
       this.eventBus,
       this.agents,
       this.pluginRegistry,
+      { store: this.newWorkflowRunStore() },
     );
 
     // Autonomy modules (ephemeral kernels keep their stores in memory)
@@ -442,6 +454,12 @@ export class KernovaKernel {
 
     this.running = true;
 
+    // Carry on the workflow runs a restart interrupted (a store closed by stop() is opened again)
+    this.workflowEngine.start(
+      this.workflowsStopped ? this.newWorkflowRunStore() : undefined,
+    );
+    this.workflowsStopped = false;
+
     // Register built-in tools as an internal plugin
     const builtInTools = this._builtInTools.getTools();
     if (builtInTools.length > 0) {
@@ -533,6 +551,13 @@ export class KernovaKernel {
         });
       }
     }
+
+    // Runs still going stop being saved; they carry on from their last step after the next start
+    this.workflowEngine.stop();
+    this.workflowsStopped = true;
+    this._durableDb?.close();
+    this._durableDb = undefined;
+    this._durable = undefined;
 
     await this.agents.stop();
     this._trajectory.stop();
@@ -1030,6 +1055,34 @@ export class KernovaKernel {
   /** Access the workflow engine */
   get workflows(): WorkflowEngine {
     return this.workflowEngine;
+  }
+
+  /**
+   * Multi-step tasks with checkpoints in kernova.db: a task run again with the same taskId carries
+   * on from its last finished step (no checkpoints are kept when the kernel is ephemeral).
+   */
+  get durable(): DurableExecutor {
+    if (!this._durable) {
+      if (!this.config.ephemeral) {
+        this._durableDb = new Database(this.kernovaDbPath());
+        this._durableDb.pragma("journal_mode = WAL");
+      }
+      this._durable = new DurableExecutor(
+        new CheckpointStore(this._durableDb ?? null),
+        this.eventBus,
+      );
+    }
+    return this._durable;
+  }
+
+  private kernovaDbPath(): string {
+    return `${this.config.dataDir || "./kernova-data"}/kernova.db`;
+  }
+
+  private newWorkflowRunStore(): WorkflowRunStore {
+    return this.config.ephemeral
+      ? new InMemoryWorkflowRunStore()
+      : new SqliteWorkflowRunStore(this.kernovaDbPath());
   }
 
   /** Access the identity manager */
