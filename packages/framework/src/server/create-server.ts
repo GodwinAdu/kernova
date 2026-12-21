@@ -20,6 +20,7 @@ import { discoverTools } from './discover-tools.js';
 import { discoverMemory } from './discover-memory.js';
 import { TeamExecutorLocal } from './team-executor-local.js';
 import { ConnectionPool, RecallCache, EmbeddingCache, createSSEStream } from './performance.js';
+import { createUserMemory } from './user-memory.js';
 import { parseInstructions, selectInstructions } from './dynamic-instructions.js';
 import { createWebSocketServer } from './websocket.js';
 import { cronMatches, getNextCronTime } from './cron.js';
@@ -238,6 +239,16 @@ export async function createServer(options: ServerOptions = {}) {
     }
   }
 
+  // Memories belong to a user (user-memory.ts); tools save for the user of the request they run in
+  const toolMemory = createUserMemory({
+    kernel,
+    memoryEngine,
+    memoryProvider,
+    memoryConfig: config.memory as any,
+    embed: (text) => generateEmbeddingCached(text),
+    recallCache,
+  });
+
   // Register discovered agents with the kernel
   const agentRouteMap = new Map<string, string>(); // route → definitionId
 
@@ -426,28 +437,12 @@ export async function createServer(options: ServerOptions = {}) {
                 tags.push(tool.name);
                 if (params.category) tags.push(params.category as string);
 
-                const memEntry = {
-                  id: `mem_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
-                  content,
-                  layer: 'longterm' as const,
+                // Saved for the user the agent is answering (shared when there's none)
+                await toolMemory.save(content, toolRequestFields().user?.id, {
                   tags,
                   metadata: { tool: tool.name, category: params.category, timestamp: new Date().toISOString() },
-                  relevance: 1.0,
                   confidence: 0.8,
-                  createdAt: new Date().toISOString(),
-                  updatedAt: new Date().toISOString(),
-                };
-
-                if (memoryProvider) {
-                  await memoryProvider.store(memEntry);
-                } else {
-                  await kernel.memoryEngine.store({
-                    content,
-                    layer: 'longterm',
-                    tags,
-                    metadata: { tool: tool.name, category: params.category, timestamp: new Date().toISOString() },
-                  });
-                }
+                });
               } catch {
                 // Non-critical — continue even if memory store fails
               }
@@ -782,6 +777,14 @@ function buildRoutes(
   approvals: ApprovalManager,
 ): RouteHandler[] {
   const routes: RouteHandler[] = [];
+  const userMemory = createUserMemory({
+    kernel,
+    memoryEngine,
+    memoryProvider,
+    memoryConfig: config.memory as any,
+    embed: generateEmbeddingCached,
+    recallCache,
+  });
   const agentMiddleware = new Map(agents.map(a => [a.route, middlewareFor(a.definition, allMiddleware)]));
 
   const reject = (res: ServerResponse, status: number, error: string) => {
@@ -911,79 +914,8 @@ function buildRoutes(
 
         if (autoRecall) {
           try {
-            let memoryLines: string[] = [];
-
-            // ─── Check recall cache first ───
-            const cacheKey = `${input}:${resolvedThreadId}`;
-            const cachedRecall = recallCache.get(cacheKey);
-            if (cachedRecall) {
-              memoryLines = cachedRecall.map(r => r.entry?.content || r.content || '').filter((s: string) => s.length > 0 && s.length < 500);
-            } else {
-
-            // ─── Memory v2 recall (preferred when engine is available) ───
-            if (memoryEngine) {
-              const results = await memoryEngine.recall(input, { limit: 15, namespace: 'default' });
-              memoryLines = results
-                .map((r: any) => r.entry.content)
-                .filter((s: string) => s.length > 0 && !s.startsWith('{') && !s.startsWith('[') && s.length < 500);
-              if (memoryLines.length > 0) recallCache.set(cacheKey, results);
-            }
-
-            // ─── Fallback: v1 memory provider ───
-            if (memoryLines.length === 0) {
-            const useVectors = config.memory?.vectorSearch !== false; // Default: ON if provider supports it
-
-            console.log(`  [recall] Provider: ${memoryEngine ? 'v2-engine' : memoryProvider ? 'PostgreSQL' : 'kernel-sqlite'}, vectorSearch: ${useVectors}`);
-
-            if (memoryProvider) {
-              const totalCount = await memoryProvider.count('longterm').catch(() => 0);
-
-              if (totalCount > 30 && useVectors && memoryProvider.searchByVector) {
-                // VECTOR SEARCH — generate embedding of user input, find relevant memories
-                const embedding = await generateEmbeddingCached(input);
-                if (embedding) {
-                  const results = await memoryProvider.searchByVector(embedding, { limit: 15, layer: 'longterm', minScore: 0.3 });
-                  memoryLines = results
-                    .map((r: any) => {
-                      const content = r.entry?.content || r.content || '';
-                      const date = r.entry?.createdAt || r.createdAt || '';
-                      const dateStr = date ? ` [${new Date(date).toLocaleDateString()}]` : '';
-                      return content + dateStr;
-                    })
-                    .filter((s: string) => s.length > 0 && !s.startsWith('{') && !s.startsWith('[') && s.length < 500);
-                  if (memoryLines.length > 0) recallCache.set(cacheKey, results);
-                }
-
-                // If vector search returned nothing, fallback to text search
-                if (memoryLines.length === 0) {
-                  const textResults = await memoryProvider.search({ query: input, layer: 'longterm', limit: 15 });
-                  memoryLines = textResults
-                    .map((r: any) => (r.entry?.content || r.content || ''))
-                    .filter((s: string) => s.length > 0 && !s.startsWith('{') && !s.startsWith('[') && s.length < 500);
-                  if (memoryLines.length > 0) recallCache.set(cacheKey, textResults);
-                }
-              } else {
-                // Small store (< 30) — load all
-                const allMemories = await memoryProvider.getAll({ layer: 'longterm', limit: 50 });
-                memoryLines = (Array.isArray(allMemories) ? allMemories : [])
-                  .map((e: any) => {
-                    const content = e.content || '';
-                    const date = e.createdAt || '';
-                    const dateStr = date ? ` [${new Date(date).toLocaleDateString()}]` : '';
-                    return content + dateStr;
-                  })
-                  .filter((s: string) => s.length > 0 && !s.startsWith('{') && !s.startsWith('[') && s.length < 500);
-              }
-            } else {
-              // Kernel memory — get all (SQLite, no vectors)
-              const memories = await kernel.memoryEngine.query({ limit: 50, layers: ['longterm'] });
-              memoryLines = (memories || [])
-                .map((m: any) => m.content || '')
-                .filter((s: string) => s.length > 0 && !s.startsWith('{') && !s.startsWith('[') && s.length < 500);
-            }
-            } // end v1 fallback (memoryLines.length === 0)
-
-            } // end cache miss
+            // The caller's own memories, plus the shared ones (see user-memory.ts)
+            const memoryLines = await userMemory.recall(input, mwCtx.user?.id, resolvedThreadId);
 
             if (memoryLines.length > 0) {
               memoryContext = '\n\nTHINGS I REMEMBER ABOUT YOU (facts from past conversations — ALWAYS reference these!):\n' +
@@ -1048,49 +980,11 @@ function buildRoutes(
           if (isPersonalInfo) {
             console.log(`  [memory] Auto-saving personal info: "${input.slice(0, 60)}..."`);
             try {
-              // Prefer Memory Engine v2 when available
-              if (memoryEngine) {
-                await memoryEngine.store(input, {
-                  tags: ['user-fact', 'auto-saved'],
-                  namespace: 'default',
-                  metadata: { threadId: resolvedThreadId, timestamp: new Date().toISOString() },
-                  relevance: 1.0,
-                  confidence: 0.9,
-                });
-                console.log(`  [memory] ✓ Saved via Memory Engine v2`);
-              } else {
-              // Generate embedding for vector search later
-              const embedding = await generateEmbeddingCached(input);
-              console.log(`  [memory] Embedding generated: ${embedding ? 'yes' : 'no'} (${embedding?.length || 0} dims)`);
-
-              const memEntry = {
-                id: `mem_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
-                content: input,
-                layer: 'longterm' as const,
+              await userMemory.save(input, mwCtx.user?.id, {
                 tags: ['user-fact', 'auto-saved'],
                 metadata: { threadId: resolvedThreadId, timestamp: new Date().toISOString() },
-                relevance: 1.0,
-                confidence: 0.9,
-                embedding: embedding || undefined,
-                createdAt: new Date().toISOString(),
-                updatedAt: new Date().toISOString(),
-              };
-
-              if (memoryProvider) {
-                await memoryProvider.store(memEntry);
-                console.log(`  [memory] ✓ Saved to PostgreSQL memory provider`);
-              } else {
-                await kernel.memoryEngine.store({
-                  content: input,
-                  layer: 'longterm',
-                  tags: ['user-fact', 'auto-saved'],
-                  metadata: { threadId: resolvedThreadId, timestamp: new Date().toISOString() },
-                });
-                console.log(`  [memory] ✓ Saved to kernel memory (SQLite fallback)`);
-              }
-              }
-              // Invalidate recall cache after storing new memory
-              recallCache.invalidate();
+              });
+              console.log(`  [memory] ✓ Saved${mwCtx.user?.id ? ' for this user' : ' (shared: no user)'}`);
             } catch (err: any) {
               console.error(`  [memory] ✗ Auto-save failed:`, err.message);
             }
@@ -1166,68 +1060,8 @@ function buildRoutes(
 
         if (autoRecall) {
           try {
-            let memoryLines: string[] = [];
-
-            // ─── Check recall cache first ───
-            const cacheKey = `${input}:${resolvedThreadId}`;
-            const cachedRecall = recallCache.get(cacheKey);
-            if (cachedRecall) {
-              memoryLines = cachedRecall.map(r => r.entry?.content || r.content || '').filter((s: string) => s.length > 0 && s.length < 500);
-            } else {
-
-            // ─── Memory v2 recall (preferred when engine is available) ───
-            if (memoryEngine) {
-              const results = await memoryEngine.recall(input, { limit: 15, namespace: 'default' });
-              memoryLines = results
-                .map((r: any) => r.entry.content)
-                .filter((s: string) => s.length > 0 && !s.startsWith('{') && !s.startsWith('[') && s.length < 500);
-              if (memoryLines.length > 0) recallCache.set(cacheKey, results);
-            }
-
-            // ─── Fallback: v1 memory provider ───
-            if (memoryLines.length === 0) {
-            if (memoryProvider) {
-              const totalCount = await memoryProvider.count('longterm').catch(() => 0);
-              if (totalCount <= 30) {
-                const allMemories = await memoryProvider.getAll({ layer: 'longterm', limit: 50 });
-                memoryLines = (Array.isArray(allMemories) ? allMemories : [])
-                  .map((e: any) => {
-                    const content = e.content || '';
-                    const date = e.createdAt || '';
-                    const dateStr = date ? ` [${new Date(date).toLocaleDateString()}]` : '';
-                    return content + dateStr;
-                  })
-                  .filter((s: string) => s.length > 0 && !s.startsWith('{') && !s.startsWith('[') && s.length < 500);
-              } else {
-                // Vector or text search for large stores
-                const useVectors = config.memory?.vectorSearch !== false;
-                if (useVectors && memoryProvider.searchByVector) {
-                  const embedding = await generateEmbeddingCached(input);
-                  if (embedding) {
-                    const results = await memoryProvider.searchByVector(embedding, { limit: 15, layer: 'longterm', minScore: 0.3 });
-                    memoryLines = results
-                      .map((r: any) => (r.entry?.content || r.content || ''))
-                      .filter((s: string) => s.length > 0 && !s.startsWith('{') && !s.startsWith('[') && s.length < 500);
-                    if (memoryLines.length > 0) recallCache.set(cacheKey, results);
-                  }
-                }
-                if (memoryLines.length === 0) {
-                  const textResults = await memoryProvider.search({ query: input, layer: 'longterm', limit: 15 });
-                  memoryLines = textResults
-                    .map((r: any) => (r.entry?.content || r.content || ''))
-                    .filter((s: string) => s.length > 0 && !s.startsWith('{') && !s.startsWith('[') && s.length < 500);
-                  if (memoryLines.length > 0) recallCache.set(cacheKey, textResults);
-                }
-              }
-            } else {
-              const memories = await kernel.memoryEngine.query({ limit: 50, layers: ['longterm'] });
-              memoryLines = (memories || [])
-                .map((m: any) => m.content || '')
-                .filter((s: string) => s.length > 0 && !s.startsWith('{') && !s.startsWith('[') && s.length < 500);
-            }
-            } // end v1 fallback
-
-            } // end cache miss
+            // The caller's own memories, plus the shared ones (see user-memory.ts)
+            const memoryLines = await userMemory.recall(input, mwCtx.user?.id, resolvedThreadId);
 
             if (memoryLines.length > 0) {
               memoryContext = '\n\nTHINGS I REMEMBER ABOUT YOU (facts from past conversations — ALWAYS reference these!):\n' +
@@ -1364,28 +1198,10 @@ function buildRoutes(
               lowerInput.includes('i prefer') || lowerInput.includes('call me');
             if (isPersonalInfo) {
               try {
-                if (memoryEngine) {
-                  await memoryEngine.store(input, {
-                    tags: ['user-fact', 'auto-saved'],
-                    namespace: 'default',
-                    metadata: { threadId: resolvedThreadId, timestamp: new Date().toISOString() },
-                    relevance: 1.0,
-                    confidence: 0.9,
-                  });
-                } else {
-                const embedding = await generateEmbeddingCached(input);
-                const memEntry = {
-                  id: `mem_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
-                  content: input, layer: 'longterm' as const, tags: ['user-fact', 'auto-saved'],
+                await userMemory.save(input, mwCtx.user?.id, {
+                  tags: ['user-fact', 'auto-saved'],
                   metadata: { threadId: resolvedThreadId, timestamp: new Date().toISOString() },
-                  relevance: 1.0, confidence: 0.9, embedding: embedding || undefined,
-                  createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(),
-                };
-                if (memoryProvider) { await memoryProvider.store(memEntry); }
-                else { await kernel.memoryEngine.store({ content: input, layer: 'longterm', tags: ['user-fact', 'auto-saved'], metadata: { threadId: resolvedThreadId } }); }
-                }
-                // Invalidate recall cache after storing new memory
-                recallCache.invalidate();
+                });
               } catch { /* non-critical */ }
             }
           }
@@ -1545,6 +1361,8 @@ function buildRoutes(
       const url = new URL(req.url || '/', `http://${req.headers.host}`);
       const query = url.searchParams.get('q') || '';
       const limit = parseInt(url.searchParams.get('limit') || '10');
+      // Management route: every user's memories, or one user's with ?user=
+      const user = url.searchParams.get('user') || undefined;
 
       let results: any[] = [];
 
@@ -1553,10 +1371,13 @@ function buildRoutes(
         try {
           const searchResults = await memoryProvider.search({
             query,
-            limit,
+            limit: user ? limit * 4 : limit,
             layer: 'longterm',
           });
-          results = searchResults.map((r: any) => ({
+          results = searchResults
+            .filter((r: any) => !user || (r.entry?.metadata ?? r.metadata)?.owner === user)
+            .slice(0, limit)
+            .map((r: any) => ({
             id: r.entry?.id || r.id,
             content: r.entry?.content || r.content || '',
             score: r.score || 0.5,
@@ -1575,6 +1396,7 @@ function buildRoutes(
           query,
           limit,
           layers: ['longterm'],
+          ...(user && { ownerId: user }),
         });
         results = (kernelResults || []).map((r: any) => ({
           id: r.id,
@@ -1599,11 +1421,13 @@ function buildRoutes(
     pattern: /^\/memory$/,
     handler: async (req, res) => {
       const body = await parseBody(req);
-      const { content, tags, namespace, metadata } = body as {
+      const { content, tags, namespace, metadata, user } = body as {
         content?: string;
         tags?: string[];
         namespace?: string;
         metadata?: Record<string, unknown>;
+        /** Whose memory this is (a user id); without it the memory is shared */
+        user?: string;
       };
 
       if (!content) {
@@ -1611,62 +1435,17 @@ function buildRoutes(
         return;
       }
 
-      const entryId = `mem_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
-      const now = new Date().toISOString();
-
-      // Use PostgreSQL memory provider when available
-      if (memoryProvider) {
-        try {
-          // Generate embedding for vector search
-          const embedding = await generateEmbeddingCached(content);
-
-          await memoryProvider.store({
-            id: entryId,
-            content,
-            layer: 'longterm',
-            tags: tags || [],
-            metadata: { namespace, ...metadata },
-            relevance: 1.0,
-            confidence: 0.9,
-            embedding: embedding || undefined,
-            createdAt: now,
-            updatedAt: now,
-          });
-
-          // Invalidate recall cache after storing new memory
-          recallCache.invalidate();
-
-          console.log(`  [memory] ✓ POST /memory stored: "${content.slice(0, 50)}..." (id: ${entryId})`);
-
-          sendJson(res, 201, {
-            id: entryId,
-            content,
-            tags: tags || [],
-            createdAt: now,
-          });
-          return;
-        } catch (err: any) {
-          console.error(`  [memory] ✗ POST /memory provider store failed:`, err.message);
-          // Fall through to kernel
-        }
-      }
-
-      // Fallback to kernel memory engine
-      const entry = await kernel.memoryEngine.store({
-        content,
-        layer: 'longterm',
+      const saved = await userMemory.save(content, typeof user === 'string' && user ? user : undefined, {
         tags: tags || [],
-        metadata: { namespace, ...metadata },
+        metadata: { ...(namespace && { namespace }), ...metadata },
       });
-
-      // Invalidate recall cache after storing new memory
-      recallCache.invalidate();
+      console.log(`  [memory] ✓ POST /memory stored: "${content.slice(0, 50)}..." (id: ${saved.id})`);
 
       sendJson(res, 201, {
-        id: entry.id,
-        content: entry.content,
-        tags: entry.tags,
-        createdAt: entry.createdAt,
+        id: saved.id,
+        content,
+        tags: tags || [],
+        createdAt: saved.createdAt,
       });
     },
   });

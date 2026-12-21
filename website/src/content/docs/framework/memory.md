@@ -59,6 +59,25 @@ export default defineConfig({
 
 That's it for basic usage. The framework handles embedding, retrieval, and injection automatically.
 
+### Whose memories: each user has their own
+
+Memories belong to the user who saved them. When a signed-in user talks to an agent, auto-recall puts **only their own memories** in the prompt, plus the shared ones. Auto-save and the memory tool save under that user.
+
+- **The user** is the signed-in user ([authentication](/framework/authentication/)), or the `user` your server sends with the request.
+- **Shared memories** are those with no user: saved before per-user memory, or by requests with no signed-in user. They are recalled for everyone. Set `memory.shared: false` to stop recalling them for signed-in users. A request with no user only sees shared memories.
+- **Where "whose" is kept:**
+  - with memory v2 it is the namespace: the user's id, or `default` for shared;
+  - with a v1 `provider` it is `metadata.owner`;
+  - otherwise it is the memory's owner in `kernova.db` (`system` for shared).
+- **`GET /memory/search` and `POST /memory`** are management routes: admin-only with sign-in, otherwise behind your API key. They see every user's memories. Pass `?user=<id>` to search one user's, and `"user": "<id>"` in `POST /memory` to save one for a user.
+
+```typescript
+memory: {
+  autoRecall: true,
+  shared: false, // signed-in users never see memories that have no user
+},
+```
+
 ### Advanced Configuration
 
 ```typescript

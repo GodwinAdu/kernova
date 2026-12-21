@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.4.1] — 2026-12-21
+
+Releases: `@kernova/core` 2.4.1, `@kernova/framework` 2.4.1, `@kernova/sdk` 2.2.1.
+
+### Security
+
+- **Memories are kept per user in the framework server.** Before, auto-recall put the last 50 long-term memories of *every* user into each prompt, and auto-save, the memory tool and `POST /memory` saved memories with no user. In an app with more than one user, a fact one user told the agent could be recalled for another. This happened even for memories an agent saved under the right user.
+  - Recall now returns the caller's own memories plus shared ones. Shared means memories with no user: those saved before this release, or by requests with no signed-in user. `memory.shared: false` keeps shared memories from signed-in users.
+  - Auto-save and the memory tool save under the caller. The recall cache is kept per user. This works the same with memory v2 (namespace = user id), a v1 provider (`metadata.owner`) and kernel memory (owner).
+  - `GET /memory/search?user=` and `POST /memory` `{ user }` work on one user's memories.
+  - The SDK's `app.remember()` and `app.recall()` take an `owner` option. The gateway's `POST /v1/memory/search` takes `owner`.
+
 ## [2.4.0] — 2026-12-17
 
 Releases: `@kernova/types` 1.3.0, `@kernova/core` 2.4.0, `@kernova/sdk` 2.2.0, `@kernova/framework` 2.4.0, `@kernova/cli` 1.6.0, `create-kernova-app` 1.4.1.

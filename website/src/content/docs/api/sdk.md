@@ -248,7 +248,7 @@ async *streamModel(goal: string): AsyncGenerator<string>
 
 ### Memory
 
-#### `app.remember(content, layer?, tags?)`
+#### `app.remember(content, layer?, tags?, options?)`
 
 Store a piece of information in the memory engine.
 
@@ -256,7 +256,8 @@ Store a piece of information in the memory engine.
 async remember(
   content: string,
   layer?: MemoryLayer,
-  tags?: string[]
+  tags?: string[],
+  options?: { owner?: string }
 ): Promise<MemoryEntry>
 ```
 
@@ -265,6 +266,7 @@ async remember(
 | `content` | `string` | — | The content to store |
 | `layer` | `MemoryLayer` | `'longterm'` | Memory layer (`'shortterm'`, `'longterm'`, `'episodic'`) |
 | `tags` | `string[]` | `[]` | Searchable tags |
+| `options.owner` | `string` | `'system'` | Whose memory this is: your user's id, as passed to `ask()`. Agents answering that user recall it; others don't |
 
 Returns the created `MemoryEntry`.
 
@@ -289,7 +291,7 @@ Search stored memories by semantic similarity.
 ```typescript
 async recall(
   query: string,
-  options?: { layer?: MemoryLayer; limit?: number }
+  options?: { layer?: MemoryLayer; limit?: number; owner?: string }
 ): Promise<MemoryEntry[]>
 ```
 
@@ -298,6 +300,7 @@ async recall(
 | `query` | `string` | — | Search query |
 | `options.layer` | `MemoryLayer` | all layers | Filter by layer |
 | `options.limit` | `number` | `10` | Maximum results |
+| `options.owner` | `string` | everyone's | Only this owner's memories. Pass it whenever you show results to one user |
 
 Returns an array of matching `MemoryEntry` objects.
 
