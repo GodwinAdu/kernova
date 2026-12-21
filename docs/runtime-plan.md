@@ -2,7 +2,7 @@
 
 The 17 December audit (`reports/kernova-ecosystem-audit`, the feature matrix) found pieces of `@kernova/core` and its packages that exist but are not connected, or that work only until a restart. This plan finishes them. Its goal is the audit's stage 3: **a hosted agent survives restarts and can run as several copies.**
 
-Nothing here is built yet. The owner approves the decisions at the end first. Each part is then its own PR.
+The decisions at the end were approved on 21 December 2026, each as recommended. Each part is its own PR.
 
 ## What the audit found, checked again on 20 December
 
@@ -87,6 +87,8 @@ Each part is a PR in `kernova`, released as a minor version of the packages it t
 No servers or new services. Time on GitHub Actions. For R5, a PyPI account and its trusted publisher, set by the owner.
 
 ## Decisions for the owner
+
+Approved on 21 December 2026: the recommended answer to each.
 
 1. **R1 budgets:** reserve before and settle after, plus the tool loop check (recommended)? Or only the tool loop check, which allows a smaller overrun of one model call?
 2. **R2 after a crash:** run the interrupted step again (recommended: at least once, as Temporal and Inngest do)? Or mark the run failed and let a person restart it?
