@@ -1,6 +1,6 @@
 # One memory path: the copy-over note (R3)
 
-Part R3 of [the runtime plan](runtime-plan.md). Written 21 December 2026. Status: **waiting for the owner's answers to the three questions at the end.**
+Part R3 of [the runtime plan](runtime-plan.md). Written 21 December 2026. Status: **all three questions answered as recommended (21 December 2026): per-user memories, old memories to `shared` (option a), privacy fix first (kernova PR #18, release 2.4.1).**
 
 ## Where memories go today
 
