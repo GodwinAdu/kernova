@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **Budgets hold** (R1 of `docs/runtime-plan.md`).
+  - **Survive a restart:** usage is kept in `<dataDir>/kernova.db` (`SqliteBudgetStore`). An ephemeral kernel keeps it in memory, as before.
+  - **Reset by the clock:** hourly and daily limits start again on their own each hour and day (UTC). Before, nothing called `resetHourly()` or `resetDaily()`, so a reached limit stayed reached until a restart.
+  - **No overrun:** an intent reserves its likely cost before it starts (`budget.reserve()`), so two intents at once can't both take the last of a budget. It is stopped between model calls once it reaches a limit (`budget.guard()`). Before, the budget was checked once before the intent, and a tool loop could use many times the limit.
+  - **Failures are charged:** an intent that fails after using tokens is charged them (`budget.settle()`). Before, only successful intents were charged.
+  - A budget stop fails the intent with `Budget exceeded: <reason>` (`BudgetExceededError`) and is never retried.
+  - `ModelRouter.measureUsage(fn, { usage, beforeCall })` takes the totals to add to and a check run before each model call.
+
 ## [2.4.0] — 2026-12-17
 
 Releases: `@kernova/types` 1.3.0, `@kernova/core` 2.4.0, `@kernova/sdk` 2.2.0, `@kernova/framework` 2.4.0, `@kernova/cli` 1.6.0, `create-kernova-app` 1.4.1.
