@@ -46,6 +46,7 @@ export function printHelp(): void {
     skill list|validate List the project's skills, or check them against the standard
     skill add <source>  Install skills from a folder, git URL or GitHub link, after review
     doctor              Test every configured AI provider
+    models free         The free models this project can use, in the order they're tried
     connect freellmapi  Use free models from a running FreeLLMAPI (desktop app or server)
 
   Build & deploy:

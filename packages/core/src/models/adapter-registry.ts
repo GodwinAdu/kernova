@@ -30,6 +30,7 @@ import { GeminiProvider } from './gemini-provider.js';
 import { VertexAIProvider, VERTEX_DEFAULT_MODEL } from './vertex-provider.js';
 import { BedrockProvider, BEDROCK_DEFAULT_MODEL } from './bedrock-provider.js';
 import { OllamaProvider } from './ollama-provider.js';
+import { KeyPoolProvider, keysEnvName, parseKeys } from './key-pool.js';
 
 /** Other names for catalog providers */
 export const PROVIDER_ALIASES: Record<string, string> = {
@@ -76,10 +77,17 @@ function listOption(config: ProviderConfig, key: string): string[] | undefined {
  * This is how providers are created from config files — no code changes needed.
  */
 export function createProviderFromConfig(config: ProviderConfig): ModelProvider {
-  // Resolve API key from environment or static config
-  const apiKey = resolveApiKey(config);
+  // Several keys (GROQ_API_KEYS=key1,key2): one provider per key, taking turns
+  const keys = resolveApiKeys(config);
+  if (keys.length > 1) return new KeyPoolProvider(keys.map(key => createOneProvider(config, key)));
+  return createOneProvider(config, keys[0] ?? '');
+}
+
+/** A provider with one API key ('' when it needs none or has none) */
+function createOneProvider(config: ProviderConfig, apiKey: string): ModelProvider {
   // Providers configured without any key source (local servers) don't need one
   const requiresApiKey = Boolean(config.apiKeyEnv || config.apiKey);
+  config = { ...config, baseUrl: fillEnvPlaceholders(config.baseUrl) };
 
   // The catalog's own baseUrl and defaultModel are left out for providers that read environment
   // overrides (OPENAI_BASE_URL, OPENAI_MODEL, ANTHROPIC_BASE_URL, OLLAMA_HOST), so those still apply
@@ -523,6 +531,23 @@ export const PROVIDER_CATALOG: Record<string, Omit<ProviderConfig, 'apiKey'>> = 
     },
   },
 
+  cloudflare: {
+    id: 'cloudflare',
+    name: 'Cloudflare Workers AI',
+    adapter: 'openai',
+    // {CLOUDFLARE_ACCOUNT_ID} is filled in from the environment
+    baseUrl: 'https://api.cloudflare.com/client/v4/accounts/{CLOUDFLARE_ACCOUNT_ID}/ai/v1',
+    // Its own variable: CLOUDFLARE_API_TOKEN is often set for deploys, and shouldn't turn models on
+    apiKeyEnv: 'CLOUDFLARE_AI_API_TOKEN',
+    defaultModel: '@cf/openai/gpt-oss-120b',
+    timeoutMs: 60000,
+    capabilities: {
+      chat: true, embeddings: true, vision: false, toolCalling: true,
+      structuredOutput: true, streaming: true, reasoning: true,
+      maxContextTokens: 128000, maxOutputTokens: 8192,
+    },
+  },
+
   // === Tier 5: Cloud platform AI services ===
   azure: {
     id: 'azure',
@@ -660,25 +685,35 @@ function configuredByEnvironment(id: string, entry: Omit<ProviderConfig, 'apiKey
         && (env.AZURE_OPENAI_API_KEY || (env.AZURE_TENANT_ID && env.AZURE_CLIENT_ID && env.AZURE_CLIENT_SECRET)));
     case 'vertex':
       return /^(true|1)$/i.test(env.GOOGLE_GENAI_USE_VERTEXAI ?? '');
+    case 'cloudflare':
+      return Boolean(env.CLOUDFLARE_ACCOUNT_ID && hasKey(entry.apiKeyEnv));
     default:
-      return Boolean(entry.apiKeyEnv && env[entry.apiKeyEnv]);
+      return hasKey(entry.apiKeyEnv);
   }
 }
 
+/** Whether the environment has a key in `apiKeyEnv`, or a list of keys in its plural (GROQ_API_KEYS) */
+function hasKey(apiKeyEnv: string | undefined): boolean {
+  if (!apiKeyEnv) return false;
+  return Boolean(process.env[apiKeyEnv] || parseKeys(process.env[keysEnvName(apiKeyEnv)]).length);
+}
+
 /**
- * Resolve API key from environment variable or static config
+ * The provider's API keys: a static key (testing, dev), or the environment's: the plural variable's
+ * list (GROQ_API_KEYS=key1,key2) when set, otherwise the single key. Empty for local providers.
  */
-function resolveApiKey(config: ProviderConfig): string {
-  // Static key takes priority (for testing/dev)
-  if (config.apiKey) return config.apiKey;
+function resolveApiKeys(config: ProviderConfig): string[] {
+  if (config.apiKey) return [config.apiKey];
+  if (!config.apiKeyEnv) return [];
+  const many = parseKeys(process.env[keysEnvName(config.apiKeyEnv)]);
+  if (many.length) return many;
+  const one = process.env[config.apiKeyEnv];
+  return one ? [one] : [];
+}
 
-  // Resolve from environment variable
-  if (config.apiKeyEnv) {
-    return process.env[config.apiKeyEnv] || '';
-  }
-
-  // Local providers don't need keys
-  return '';
+/** "https://x/{ACCOUNT_ID}/v1" with ACCOUNT_ID from the environment (left as is when unset) */
+function fillEnvPlaceholders(url: string): string {
+  return url.replace(/\{([A-Z][A-Z0-9_]*)\}/g, (whole, name: string) => process.env[name] || whole);
 }
 
 /**

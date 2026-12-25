@@ -5,9 +5,12 @@
 import type { KernelConfig, SkillScriptOptions } from '@kernova/core';
 
 export interface ModelConfig {
-  /** Model provider (openai, anthropic, etc.) */
+  /**
+   * Model provider (openai, anthropic, etc.), or "free": the free models of the providers you have
+   * keys for (GROQ_API_KEY, GEMINI_API_KEY, …), best first, each falling back to the next
+   */
   provider: string;
-  /** Model identifier */
+  /** Model identifier. With provider "free": "smart" (default), "fast", or "tools" */
   model: string;
   /** API key env variable name */
   apiKeyEnv?: string;

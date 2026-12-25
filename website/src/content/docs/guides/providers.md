@@ -40,11 +40,54 @@ Kernova is **model-agnostic**. Your application code doesn't change when you swi
 | Perplexity | `perplexity` | `PERPLEXITY_API_KEY` | sonar | Search-augmented responses |
 | Cerebras | `cerebras` | `CEREBRAS_API_KEY` | gpt-oss-120b | Ultra-fast inference |
 | SambaNova | `sambanova` | `SAMBANOVA_API_KEY` | Meta-Llama-3.3-70B-Instruct | Fast inference |
+| Cloudflare Workers AI | `cloudflare` | `CLOUDFLARE_AI_API_TOKEN` + `CLOUDFLARE_ACCOUNT_ID` | @cf/openai/gpt-oss-120b | Free daily allowance, open models |
 | FreeLLMAPI | `freellmapi` | `FREELLMAPI_API_KEY` | auto | Free models: pools free tiers of many providers |
 
 Aliases work too: `google` → `gemini`, `azure_openai` → `azure`, `vertex-ai` → `vertex`, `aws-bedrock` → `bedrock`, `dashscope` → `qwen`, `kimi` → `moonshot`, `glm` → `zai`, `freellm` → `freellmapi`.
 
 Providers retire models regularly. When a default stops working, set the model explicitly with `models: { default: { provider, model } }`, or call [`listModels()`](#listing-models) to see what's available.
+
+### Free Models, Built In
+
+`free` uses the free tiers of the providers you have keys for. Nothing else needs to run, and Kernova pays for nothing: the keys are yours, each from the provider's own sign-up page.
+
+```typescript
+export default defineConfig({
+  model: { provider: 'free', model: 'smart' },
+});
+```
+
+Or, without a config, `KERNOVA_MODEL=free` in `.env`. Requests go to the best free model first and fall back to the next when one is rate-limited, out of its daily allowance, or down (see [Failover](#failover)).
+
+| Profile | Model | Order |
+|---------|-------|-------|
+| smart (default) | `free` or `free:smart` | Strongest first |
+| fast | `free:fast` | Fastest first |
+| tools | `free:tools` | Only models that call tools |
+
+Whatever the profile, a request only goes to models that can take it: requests with tools go to models that call tools, images to models that see, and long prompts to models with room for them. An agent can choose too (`model: 'free:fast'` in `defineAgent`), and `free` can back up a paid model: `fallbacks: ['free']` or `KERNOVA_FALLBACKS=free`.
+
+The free providers, as checked on 2026-12-25 on each provider's pages:
+
+| Provider | Key | Free allowance |
+|----------|-----|----------------|
+| Groq | `GROQ_API_KEY` | 10 requests a minute, 100 a day, 200,000 tokens a day per model |
+| Cloudflare Workers AI | `CLOUDFLARE_AI_API_TOKEN` + `CLOUDFLARE_ACCOUNT_ID` | 10,000 neurons a day (resets 00:00 UTC) |
+| Google Gemini | `GEMINI_API_KEY` | Shown in AI Studio, per project (resets midnight Pacific) |
+| OpenRouter | `OPENROUTER_API_KEY` | `:free` models: 20 a minute, 50 a day per account |
+| Cerebras (trial) | `CEREBRAS_API_KEY` | $5 of credits for 30 days |
+| Cohere (trial) | `COHERE_API_KEY` | 1,000 calls a month, for trying things out |
+
+Trials come after lasting free tiers in every chain. See what your project's chain is, and where to get more keys:
+
+```bash
+kernova models free
+kernova models free --profile tools
+```
+
+**Several keys.** `GROQ_API_KEYS=key1,key2` (any provider: the key variable plus `S`) gives a provider several keys that take turns; one that's rate-limited rests while the others answer. They must be your own keys, used as the provider allows; pooling other people's keys breaks most providers' terms.
+
+**Privacy.** Free tiers may keep prompts: on Gemini's free tier Google may use them to improve its products, and people may read them; some OpenRouter free models' hosts log prompts. Don't send private data to free models; use a paid model with your own key for that.
 
 ### Free Models with FreeLLMAPI
 

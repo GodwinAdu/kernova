@@ -1,0 +1,110 @@
+/**
+ * kernova models free
+ *
+ * Shows the chain `model: 'free'` builds from the keys this project has (environment and .env
+ * files): the models in the order they're tried, their free limits, and where to get a key for
+ * the free providers not set up yet. Sends no requests.
+ *
+ * Usage:
+ *   kernova models free
+ *   kernova models free --profile fast|smart|tools
+ *   kernova models free --json
+ */
+
+import { resolve } from 'node:path';
+import {
+  FREE_MODELS,
+  FREE_PROFILES,
+  FREE_PROVIDERS,
+  detectProvidersFromCatalog,
+  freeChain,
+  type FreeLimits,
+  type FreeModel,
+  type FreeProfile,
+} from '@kernova/core';
+import { info, warn } from '../ui.js';
+import { loadEnvFiles } from '../env-file.js';
+
+export async function handleModels(args: string[]): Promise<void> {
+  const [sub, ...rest] = args;
+  if (sub !== 'free') {
+    console.log(`
+  Usage: kernova models free [--profile smart|fast|tools] [--json]
+
+  Shows the free models this project can use, in the order they're tried.`);
+    if (sub && sub !== '--help' && sub !== '-h') process.exitCode = 1;
+    return;
+  }
+
+  let profile: FreeProfile = 'smart';
+  let json = false;
+  for (let i = 0; i < rest.length; i++) {
+    if (rest[i] === '--json') json = true;
+    else if (rest[i] === '--profile' || rest[i] === '-p') {
+      const value = rest[++i] as FreeProfile;
+      if (!FREE_PROFILES.includes(value)) throw new Error(`--profile takes ${FREE_PROFILES.join(', ')}`);
+      profile = value;
+    }
+  }
+
+  loadEnvFiles(resolve(process.cwd()));
+  const setUp = new Set(detectProvidersFromCatalog().map(p => p.id));
+  const chain = freeChain({ profile, available: id => setUp.has(id) });
+  const missing = Object.values(FREE_PROVIDERS).filter(p => !setUp.has(p.provider));
+
+  if (json) {
+    console.log(JSON.stringify({ profile, chain, missing }, null, 2));
+    return;
+  }
+
+  console.log('');
+  console.log(`  Free models, profile "${profile}" (model: { provider: 'free', model: '${profile}' })`);
+  console.log('');
+  if (!chain.length) {
+    warn('No free provider is set up yet, so `free` has nothing to answer with.');
+  } else {
+    chain.forEach((m, i) => console.log(`  ${String(i + 1).padStart(2)}. ${describe(m)}`));
+  }
+
+  const notes = [...new Set(chain.map(m => m.provider))]
+    .map(id => FREE_PROVIDERS[id])
+    .filter(p => p?.terms);
+  if (notes.length) {
+    console.log('');
+    for (const p of notes) info(`${p.name}: ${p.terms}`);
+  }
+
+  if (missing.length) {
+    console.log('');
+    console.log('  More free models: get a key and set it in .env');
+    for (const p of missing) {
+      const count = FREE_MODELS.filter(m => m.provider === p.provider).length;
+      console.log(`    ${p.env.join(' + ').padEnd(48)} ${p.signupUrl}  (${count} model${count === 1 ? '' : 's'})`);
+    }
+  }
+  console.log('');
+  console.log('  Several keys of your own for one provider: GROQ_API_KEYS=key1,key2 (they take turns).');
+  console.log('');
+}
+
+function describe(m: FreeModel): string {
+  const traits = [
+    `${Math.round(m.contextTokens / 1000)}K context`,
+    m.tools && 'tools',
+    m.vision && 'images',
+    m.tier === 'trial' && 'trial',
+  ].filter(Boolean).join(', ');
+  return `${m.provider}:${m.model}  (${traits})  ${limitsText(m.limits, m.limitsChecked)}`;
+}
+
+function limitsText(limits: FreeLimits, checked: boolean): string {
+  if (!checked) return 'limits: see the provider\'s console';
+  const parts = [
+    limits.requestsPerMinute && `${limits.requestsPerMinute}/min`,
+    limits.requestsPerDay && `${limits.requestsPerDay}/day`,
+    limits.requestsPerMonth && `${limits.requestsPerMonth}/month`,
+    limits.tokensPerDay && `${limits.tokensPerDay.toLocaleString('en-US')} tokens/day`,
+    limits.unitsPerDay && `${limits.unitsPerDay.amount.toLocaleString('en-US')} ${limits.unitsPerDay.unit}/day`,
+  ].filter(Boolean);
+  return parts.length ? `limits: ${parts.join(', ')}${limits.sharedAcrossModels ? ' (shared)' : ''}` : '';
+}
