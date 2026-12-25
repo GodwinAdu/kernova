@@ -13,7 +13,7 @@
  *   console.log(result);
  */
 
-export { KernovaKernel, NexusKernel } from './kernel.js';
+export { KernovaKernel, NexusKernel, modelFromEnv } from './kernel.js';
 export type { KernelConfig, SubmitOptions } from './kernel.js';
 
 export { EventBus } from './events/event-bus.js';
@@ -67,6 +67,12 @@ export { ModelRouter } from './models/model-router.js';
 export type { ModelRouterConfig } from './models/model-router.js';
 export { CooldownTracker, ModelFailoverError, classifyModelError, describeExhaustion } from './models/failover.js';
 export type { ModelTarget, FailureKind, ModelFailure, FailoverAttempt } from './models/failover.js';
+export {
+  FREE_PROVIDER, FREE_PROFILES, FREE_MODELS, FREE_PROVIDERS,
+  freeChain, freeTargets, fits as fitsFreeModel, needsOf, parseFreeProfile, NoFreeModelError,
+} from './models/free-catalog.js';
+export type { FreeModel, FreeLimits, FreeProfile, FreeReset, FreeNeeds, FreeChainOptions, FreeProviderInfo } from './models/free-catalog.js';
+export { KeyPoolProvider } from './models/key-pool.js';
 export type { ModelProvider } from './models/provider.js';
 export { OpenAIProvider } from './models/openai-provider.js';
 export type { OpenAIConfig } from './models/openai-provider.js';

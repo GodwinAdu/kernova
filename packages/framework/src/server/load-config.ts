@@ -50,7 +50,8 @@ export async function loadConfig(projectRoot?: string): Promise<KernovaFramework
   return {
     name,
     version: '0.1.0',
-    model: { provider: 'openai', model: 'gpt-4o' },
+    // KERNOVA_MODEL ("free", "free:fast", "provider:model") picks the model when it's set
+    ...(!process.env.KERNOVA_MODEL && { model: { provider: 'openai', model: 'gpt-4o' } }),
     memory: { provider: 'local' },
     app: { framework: 'next', port: 3000 },
   };

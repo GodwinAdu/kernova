@@ -211,3 +211,30 @@ describe('failover chains', () => {
     expect(failoverChains({ model: { provider: 'openai', model: 'gpt-5.2' } }, {} as NodeJS.ProcessEnv)).toEqual({ chains: [], any: [] });
   });
 });
+
+describe('free models', () => {
+  const config = { model: { provider: 'openai', model: 'gpt-5.2' } };
+
+  it('an agent can ask for free or a free profile', () => {
+    expect(resolveAgentModel(config, 'free')).toEqual({ provider: 'free', model: '' });
+    expect(resolveAgentModel(config, 'free:fast')).toEqual({ provider: 'free', model: 'fast' });
+    expect(resolveAgentModel(config, 'freeform-model')).toEqual({ provider: 'openai', model: 'freeform-model' });
+  });
+
+  it('free can back up a model, with or without a profile', async () => {
+    const { failoverChains } = await import('./agent-runtime.js');
+    const { chains, any } = failoverChains(
+      { model: { provider: 'openai', model: 'gpt-5.2', fallbacks: ['free'] } },
+      { KERNOVA_FALLBACKS: 'free:tools' } as NodeJS.ProcessEnv,
+    );
+    expect(chains[0].chain).toEqual([{ provider: 'free', model: '' }, { provider: 'free', model: 'tools' }]);
+    expect(any).toEqual([{ provider: 'free', model: 'tools' }]);
+  });
+
+  it('free is not created as a provider of its own', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    expect(createConfiguredProviders({ model: { provider: 'free', model: 'smart', options: {} } })).toEqual([]);
+    expect(warn).not.toHaveBeenCalled();
+    warn.mockRestore();
+  });
+});

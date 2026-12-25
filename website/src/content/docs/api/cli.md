@@ -44,6 +44,7 @@ After installation, the `kernova` command is available globally.
 | `kernova triggers <action>` | Manage proactive trigger rules (list, enable, disable) |
 | `kernova status` | Show project + runtime status |
 | `kernova doctor` | Test every configured AI provider |
+| `kernova models free` | The free models this project can use, in the order they're tried |
 | `kernova deploy [target]` | Deploy to Kernova Cloud, or generate production deployment artifacts |
 | `kernova login` / `logout` | Sign in to Kernova Cloud with an API key, or sign out |
 | `kernova whoami`, `projects`, `logs`, `deployments`, `rollback`, `restart`, `env` | Work with a project on Kernova Cloud |
@@ -320,6 +321,18 @@ $ kernova doctor
 ```
 
 Bedrock isn't auto-detected from plain AWS credentials; when doctor finds some, it suggests `kernova doctor --provider bedrock`. The command exits with code 1 when no provider works.
+
+---
+
+## `kernova models free`
+
+Shows the chain `model: { provider: 'free' }` (or `KERNOVA_MODEL=free`) builds from the keys in your environment and `.env` files: each model in the order it's tried, what it can do, and its free limits, then where to get keys for the free providers you haven't set up. It sends no requests.
+
+```bash
+kernova models free [--profile smart|fast|tools] [--json]
+```
+
+See [Free Models, Built In](/guides/providers/#free-models-built-in).
 
 ---
 

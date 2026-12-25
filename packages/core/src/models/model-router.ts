@@ -34,6 +34,7 @@ import {
   type FailoverAttempt,
   type ModelTarget,
 } from './failover.js';
+import { FREE_PROVIDER, freeTargets, needsOf, NoFreeModelError, parseFreeProfile, FREE_MODELS } from './free-catalog.js';
 
 /** A ModelRouter.measureUsage() scope: its usage totals, and what it checks before each model call */
 interface UsageScope {
@@ -272,21 +273,39 @@ export class ModelRouter {
     };
   }
 
-  /** The model the request asks for, then its failover chain (each model once) */
+  /**
+   * The model the request asks for, then its failover chain (each model once). A `free` target
+   * (`{ provider: 'free', model: 'fast' }`) stands for the free models this app has keys for that
+   * can take the request, best first (free-catalog.ts).
+   */
   private candidatesFor(request: CompletionRequest, purpose?: ModelPurpose): ModelTarget[] {
     const target = this.resolveTarget(purpose, request.provider);
     const primary = { provider: target.provider, model: request.model || target.model || this.defaultModelOf(target.provider) };
     const chain = request.fallbacks ?? this.getFallbacks(primary);
     const seen = new Set<string>();
     const candidates: ModelTarget[] = [];
-    for (const t of [primary, ...chain]) {
+    const wantsFree = [primary, ...chain].some(t => t.provider === FREE_PROVIDER);
+    const needs = wantsFree ? needsOf(request) : undefined;
+    const expanded = [primary, ...chain].flatMap(t => (t.provider === FREE_PROVIDER ? this.freeCandidates(t.model, needs!) : [t]));
+    for (const t of expanded) {
       const resolved = { provider: t.provider, model: t.model || this.defaultModelOf(t.provider) };
       const key = `${resolved.provider}/${resolved.model}`;
       if (seen.has(key)) continue;
       seen.add(key);
       candidates.push(resolved);
     }
+    if (!candidates.length) {
+      const setUp = [...new Set(FREE_MODELS.map(m => m.provider))].filter(id => this.providers.get(id)?.isAvailable());
+      throw new NoFreeModelError(needs ?? {}, setUp);
+    }
     return candidates;
+  }
+
+  /** The free models for a profile ("", "smart", "fast", "tools") that this app can use */
+  private freeCandidates(profileName: string, needs: ReturnType<typeof needsOf>): ModelTarget[] {
+    const profile = parseFreeProfile(profileName);
+    if (!profile) throw new Error(`Unknown free model profile "${profileName}". Use free, free:smart, free:fast, or free:tools.`);
+    return freeTargets({ profile, needs, available: id => Boolean(this.providers.get(id)?.isAvailable()) });
   }
 
   /**

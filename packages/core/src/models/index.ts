@@ -65,6 +65,12 @@ export { ModelRouter } from './model-router.js';
 export type { ModelRouterConfig } from './model-router.js';
 export { CooldownTracker, ModelFailoverError, classifyModelError, describeExhaustion } from './failover.js';
 export type { ModelTarget, FailureKind, ModelFailure, FailoverAttempt } from './failover.js';
+export {
+  FREE_PROVIDER, FREE_PROFILES, FREE_MODELS, FREE_PROVIDERS,
+  freeChain, freeTargets, fits as fitsFreeModel, needsOf, parseFreeProfile, NoFreeModelError,
+} from './free-catalog.js';
+export type { FreeModel, FreeLimits, FreeProfile, FreeReset, FreeNeeds, FreeChainOptions, FreeProviderInfo } from './free-catalog.js';
+export { KeyPoolProvider } from './key-pool.js';
 
 // Convenience functions
 export {

@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Free models, built in** (F1 of `docs/free-models-plan.md`). `model: { provider: 'free' }`, `KERNOVA_MODEL=free`, an agent's `model: 'free'`, or `fallbacks: ['free']` uses the free tiers of the providers you have keys for. No FreeLLMAPI server is needed, and Kernova pays for no models.
+  - **Free model list:** Kernova's own list, `FREE_MODELS`. Each entry gives the model's free limits, when they reset, its context size, whether it calls tools or takes images, and how strong and fast it is. It also records the date and the provider page its limits were checked on (all on 2026-12-25).
+  - **Providers:** Groq, Cloudflare Workers AI (new: `CLOUDFLARE_AI_API_TOKEN` + `CLOUDFLARE_ACCOUNT_ID`), Gemini and OpenRouter, then the Cerebras and Cohere trials.
+  - **Profiles:** `free:smart` (the default) puts the strongest model first, `free:fast` the fastest, and `free:tools` uses only models that call tools.
+  - **Requests fit their model:** tool requests go only to models that call tools, images only to models that see, and long prompts only to models with room. When no free model fits, `NoFreeModelError` says which keys to get.
+  - **Several keys per provider:** `GROQ_API_KEYS=key1,key2` (the key variable plus `S`, for any provider) makes the keys take turns (`KeyPoolProvider`). A rate-limited or refused key rests while the others answer. The keys must be your own.
+  - **`kernova models free`** shows the project's free chain, its limits, and where to get more keys.
+
 ### Fixed
 
 - **Budgets hold** (R1 of `docs/runtime-plan.md`).

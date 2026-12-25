@@ -47,6 +47,18 @@ Two choices were made before this plan, on 25 December 2026:
   - a test app with only `GROQ_API_KEY` and `CEREBRAS_API_KEY` set answers with `model: 'free'`;
   - a request with tools never goes to a model marked without tools;
   - `kernova models free` prints the chain the app would use.
+- **Built (PR `feat/free-models-f1`), and what checking found on 2026-12-25:**
+  - **GitHub Models** closed on 30 July 2026, so it is left out.
+  - **Mistral's** free mode no longer covers the API (requests fail with 402), so it is out of the free list.
+  - **Cerebras** now gives a 30-day $5 trial rather than a lasting free tier, and so does **Cohere** (a trial key of 1,000 calls a month). Both are marked `trial` and come after lasting free tiers.
+  - **Gemini** shows its free limits only inside AI Studio, so its entry is marked `limitsChecked: false`.
+  - **Cloudflare Workers AI** was added. It reads its own `CLOUDFLARE_AI_API_TOKEN`, because `CLOUDFLARE_API_TOKEN` is often set for deploys and shouldn't turn models on.
+  - **Waiting for confirmation:**
+    - OVHcloud's base URL couldn't be confirmed, and its keys need a payment method.
+    - LLM7's site gives no limits or terms.
+    - OpenCode Zen, Kilo, MiniMax and Pollinations still need their terms checked.
+    - These move to F5. Pollinations and other keyless providers also go with F6's apps that have no keys.
+  - OpenRouter's pages don't say which free models call tools, so they are marked without tools until that is checked.
 
 ### F2. Counting usage before sending
 

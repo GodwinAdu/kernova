@@ -30,7 +30,7 @@ import { AgentRegistry } from "./agents/agent-registry.js";
 import { ContextEngine } from "./context/context-engine.js";
 import { ModelRouter } from "./models/model-router.js";
 import type { ModelProvider } from "./models/provider.js";
-import { detectProvidersFromCatalog } from "./models/adapter-registry.js";
+import { detectProvidersFromCatalog, resolveProviderAlias } from "./models/adapter-registry.js";
 import { PluginRegistry } from "./plugins/plugin-registry.js";
 import { WorkflowEngine } from "./workflows/workflow-engine.js";
 import {
@@ -91,6 +91,14 @@ export interface SubmitOptions {
    * plain text. An answer that comes out of a tool loop arrives whole, in the intent's result.
    */
   onToken?: (token: string) => void;
+}
+
+/** KERNOVA_MODEL as routing: "free", "free:fast", or "provider:model" ("provider" alone: its default) */
+export function modelFromEnv(value: string | undefined): ModelRoutingConfig | undefined {
+  const ref = value?.trim();
+  if (!ref) return undefined;
+  const [provider, ...rest] = ref.split(':');
+  return { default: { provider: resolveProviderAlias(provider.trim().toLowerCase()), model: rest.join(':').trim() } };
 }
 
 export interface KernelConfig {
@@ -255,7 +263,8 @@ export class KernovaKernel {
 
     const firstAvailable = providers.find((p) => p.isAvailable());
 
-    const routing = config.models || {
+    // KERNOVA_MODEL ("free", "free:fast", "groq:openai/gpt-oss-120b") picks the default model
+    const routing = config.models || modelFromEnv(process.env.KERNOVA_MODEL) || {
       default: {
         provider: firstAvailable?.id || "openai",
         // An empty model means the provider's own default

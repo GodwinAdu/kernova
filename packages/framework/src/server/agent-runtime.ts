@@ -252,7 +252,8 @@ export function createConfiguredProviders(config: KernovaFrameworkConfig): Model
   for (const m of [config.model, ...Object.values(config.models ?? {}), ...fallbackModels(config)]) {
     if (!m) continue;
     const id = providerId(m.provider);
-    if (providers.has(id)) continue;
+    // "free" stands for the free models of the providers set up, not a provider of its own
+    if (id === 'free' || providers.has(id)) continue;
     if (!LOCAL_PROVIDERS.has(id) && !CLOUD_PROVIDERS.has(id) && !m.baseUrl && !m.apiKeyEnv && !m.options) continue;
     const overrides = {
       defaultModel: m.model,
@@ -288,6 +289,8 @@ export function resolveFallback(
   const name = ref.trim();
   const named = config.models?.[name];
   if (named) return named;
+  const free = freeModelRef(name);
+  if (free) return free;
   const match = name.match(/^([^:\s]+):(.*)$/);
   if (match) return { provider: match[1], model: match[2].trim() };
   return undefined;
@@ -358,6 +361,12 @@ export function applyFailover(kernel: KernovaKernel, config: KernovaFrameworkCon
   return parts.join('; ');
 }
 
+/** "free", "free:fast", "free:smart", "free:tools" → the free chain (core's free-catalog) */
+export function freeModelRef(ref: string): { provider: 'free'; model: string } | undefined {
+  const match = ref.trim().match(/^free(?::(.*))?$/i);
+  return match ? { provider: 'free', model: (match[1] ?? '').trim() } : undefined;
+}
+
 /**
  * The provider and model an agent's `model` field selects: a named model from `config.models`,
  * or a model ID sent to the project's default provider. Undefined means the project default.
@@ -369,6 +378,8 @@ export function resolveAgentModel(
   if (!model) return undefined;
   const named = config.models?.[model];
   if (named) return { provider: providerId(named.provider), model: named.model };
+  const free = freeModelRef(model);
+  if (free) return free;
   return { ...(config.model && { provider: providerId(config.model.provider) }), model };
 }
 
