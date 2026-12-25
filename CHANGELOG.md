@@ -9,6 +9,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Budgets hold** (R1 of `docs/runtime-plan.md`).
+  - **Survive a restart:** usage is kept in `<dataDir>/kernova.db` (`SqliteBudgetStore`). An ephemeral kernel keeps it in memory, as before.
+  - **Reset by the clock:** hourly and daily limits start again on their own each hour and day (UTC). Before, nothing called `resetHourly()` or `resetDaily()`, so a reached limit stayed reached until a restart.
+  - **No overrun:** an intent reserves its likely cost before it starts (`budget.reserve()`), so two intents at once can't both take the last of a budget. It is stopped between model calls once it reaches a limit (`budget.guard()`). Before, the budget was checked once before the intent, and a tool loop could use many times the limit.
+  - **Failures are charged:** an intent that fails after using tokens is charged them (`budget.settle()`). Before, only successful intents were charged.
+  - A budget stop fails the intent with `Budget exceeded: <reason>` (`BudgetExceededError`) and is never retried.
+  - `ModelRouter.measureUsage(fn, { usage, beforeCall })` takes the totals to add to and a check run before each model call.
 - **Workflow runs survive a restart.** Before, runs and pending approvals lived only in memory, so a restart lost them. The kernel now saves each run to `kernova.db` after every top-level step and on every approval wait, and `kernel.start()` carries unfinished runs on once their workflow is defined:
   - steps already done aren't run again; the step under way is run again (at least once);
   - an approval that was waiting is asked for again and can be answered with `resolveApproval()` as before;

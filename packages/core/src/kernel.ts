@@ -15,10 +15,12 @@
 
 import type {
   Intent,
+  IntentResult,
   IntentStatus,
   KernovaEvent,
   KernovaId,
   ModelRoutingConfig,
+  TokenUsage,
   ToolPolicy,
   ToolPolicyLayer,
 } from "@kernova/types";
@@ -39,7 +41,7 @@ import {
 import { DurableExecutor, CheckpointStore } from "./durability/index.js";
 import Database from "better-sqlite3";
 import { IdentityManager } from "./identity/identity-manager.js";
-import { BudgetManager } from "./governance/budget-manager.js";
+import { BudgetExceededError, BudgetManager, SqliteBudgetStore } from "./governance/budget-manager.js";
 import { Scheduler, type SchedulerConfig } from "./scheduler/index.js";
 import {
   BackgroundLoopModule,
@@ -187,6 +189,7 @@ export class KernovaKernel {
   private readonly workflowEngine: WorkflowEngine;
   private readonly identityManager: IdentityManager;
   private readonly budgetManager: BudgetManager;
+  private readonly budgetStore?: SqliteBudgetStore;
 
   // Autonomy modules
   private readonly _scheduler: Scheduler;
@@ -298,8 +301,9 @@ export class KernovaKernel {
       sessionTtlSeconds: config.identity?.sessionTtlSeconds,
     });
 
-    // Governance & budget
-    this.budgetManager = new BudgetManager(this.eventBus);
+    // Governance & budget: usage kept in kernova.db, so limits hold across restarts
+    this.budgetStore = config.ephemeral ? undefined : new SqliteBudgetStore(`${dataDir}/kernova.db`);
+    this.budgetManager = new BudgetManager(this.eventBus, { store: this.budgetStore });
 
     // Workflow engine
     // Workflow engine: runs are kept in kernova.db, so they carry on after a restart
@@ -570,6 +574,7 @@ export class KernovaKernel {
     await this._contextEngines.dispose();
     this._conversation.close();
     this.identityManager.close();
+    this.budgetStore?.close();
     await this.memory.stop();
     await this.eventBus.stop();
 
@@ -812,52 +817,68 @@ export class KernovaKernel {
       });
     }
 
+    // Budget: the intent reserves its likely cost (its goal and instructions, about 4 characters a
+    // token, plus the agent's answer), is stopped between model calls once a limit is reached, and is
+    // charged what it really used, failed or not
+    const reservation = this.budgetManager.reserve(intent.owner, estimateIntentTokens(intent.goal, agentDef?.instructions, agentDef?.config?.maxTokens));
+    if (!reservation.allowed) throw new BudgetExceededError(reservation.reason ?? "no budget left");
+    const usage: TokenUsage = { promptTokens: 0, completionTokens: 0, totalTokens: 0 };
+    const beforeCall = (spent: TokenUsage) => {
+      const allowed = this.budgetManager.guard(reservation.id!, spent.totalTokens);
+      if (!allowed.allowed) throw new BudgetExceededError(allowed.reason ?? "no budget left");
+    };
+
     // Execute through the agent. Usage is measured per intent (including reflection),
     // so concurrent intents aren't charged for each other's tokens.
-    const { result: finalResult, usage } = await this.modelRouter.measureUsage(async () => {
-      let result = await this.agents.execute(agent, intent, context, { allowedTools, ...(options.onToken && { onToken: options.onToken }) });
+    let measured: IntentResult;
+    try {
+      ({ result: measured } = await this.modelRouter.measureUsage(async () => {
+        let result = await this.agents.execute(agent, intent, context, { allowedTools, ...(options.onToken && { onToken: options.onToken }) });
 
-      // Phase 3.5: Self-Reflection (per-agent setting overrides the global one)
-      const agentReflection = agentDef?.metadata?.reflection as
-        | { enabled?: boolean; threshold?: number; maxAttempts?: number }
-        | undefined;
-      // A streamed answer has already been sent, so it can't be graded and replaced
-      const shouldReflect = !options.onToken && (agentReflection?.enabled ?? this._reflection.enabled);
+        // Phase 3.5: Self-Reflection (per-agent setting overrides the global one)
+        const agentReflection = agentDef?.metadata?.reflection as
+          | { enabled?: boolean; threshold?: number; maxAttempts?: number }
+          | undefined;
+        // A streamed answer has already been sent, so it can't be graded and replaced
+        const shouldReflect = !options.onToken && (agentReflection?.enabled ?? this._reflection.enabled);
 
-      if (result.success && result.summary && shouldReflect) {
-        try {
-          const reflectionInstance = agentReflection
-            ? this._reflection.withAgentConfig({
-                enabled: agentReflection.enabled ?? true,
-                threshold: agentReflection.threshold,
-                maxAttempts: agentReflection.maxAttempts,
-              })
-            : this._reflection;
+        if (result.success && result.summary && shouldReflect) {
+          try {
+            const reflectionInstance = agentReflection
+              ? this._reflection.withAgentConfig({
+                  enabled: agentReflection.enabled ?? true,
+                  threshold: agentReflection.threshold,
+                  maxAttempts: agentReflection.maxAttempts,
+                })
+              : this._reflection;
 
-          const reflectionResult = await reflectionInstance.reflect(
-            result.summary,
-            intent.goal,
-            undefined,
-            agent.definitionId,
-          );
+            const reflectionResult = await reflectionInstance.reflect(
+              result.summary,
+              intent.goal,
+              undefined,
+              agent.definitionId,
+            );
 
-          // If reflection produced a revised output, update the result
-          if (reflectionResult.revisedOutput) {
-            result = {
-              ...result,
-              summary: reflectionResult.revisedOutput,
-              data: reflectionResult.revisedOutput,
-            };
+            // If reflection produced a revised output, update the result
+            if (reflectionResult.revisedOutput) {
+              result = {
+                ...result,
+                summary: reflectionResult.revisedOutput,
+                data: reflectionResult.revisedOutput,
+              };
+            }
+          } catch {
+            // Reflection failed (model unavailable, etc.) — keep original output
+            // This is non-critical; the agent's response is already valid
           }
-        } catch {
-          // Reflection failed (model unavailable, etc.) — keep original output
-          // This is non-critical; the agent's response is already valid
         }
-      }
 
-      return result;
-    });
-    const result = finalResult;
+        return result;
+      }, { usage, beforeCall }));
+    } finally {
+      this.budgetManager.settle(reservation.id, usage);
+    }
+    const result = measured;
     const tokensConsumed = usage.totalTokens;
 
     // Phase 4: Completion
@@ -866,11 +887,6 @@ export class KernovaKernel {
       intent,
       result.success ? "completed" : "failed",
     );
-
-    // Record actual token usage for budget tracking
-    if (tokensConsumed > 0) {
-      this.budgetManager.record(intent.owner, tokensConsumed);
-    }
 
     // End trajectory trace
     if (trace) {
@@ -1235,3 +1251,11 @@ export class KernovaKernel {
 export const NexusKernel = KernovaKernel;
 /** @deprecated Use KernovaKernel instead. Will be removed in the next major version. */
 export type NexusKernel = KernovaKernel;
+
+/** Answer tokens reserved for an agent without maxTokens */
+const DEFAULT_ANSWER_TOKENS = 1024;
+
+/** An intent's likely cost before it runs: its goal and the agent's instructions (about 4 characters a token), and the answer */
+export function estimateIntentTokens(goal: string, instructions: string | undefined, maxTokens: number | undefined): number {
+  return Math.ceil((goal.length + (instructions?.length ?? 0)) / 4) + (maxTokens ?? DEFAULT_ANSWER_TOKENS);
+}

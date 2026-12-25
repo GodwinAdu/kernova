@@ -35,8 +35,23 @@ import {
   type ModelTarget,
 } from './failover.js';
 
-/** The usage totals of the ModelRouter.measureUsage() scopes a model call is running in (outermost first) */
-const usageScope = new AsyncLocalStorage<TokenUsage[]>();
+/** A ModelRouter.measureUsage() scope: its usage totals, and what it checks before each model call */
+interface UsageScope {
+  usage: TokenUsage;
+  beforeCall?: (spent: TokenUsage) => void;
+}
+/** The measureUsage() scopes a model call is running in (outermost first) */
+const usageScope = new AsyncLocalStorage<UsageScope[]>();
+
+export interface MeasureUsageOptions {
+  /** The totals to add to (the caller keeps them, even if `fn` throws). Default: new ones */
+  usage?: TokenUsage;
+  /**
+   * Called before each model call in the scope with what it has used so far: throwing stops the
+   * call (a budget, kernel.ts). Not called for embeddings
+   */
+  beforeCall?: (spent: TokenUsage) => void;
+}
 
 export interface ModelRouterConfig {
   routing: ModelRoutingConfig;
@@ -114,6 +129,7 @@ export class ModelRouter {
     purpose?: ModelPurpose,
   ): Promise<CompletionResponse> {
     purpose ??= request.metadata?.purpose as ModelPurpose | undefined;
+    this.beforeCall();
     const candidates = this.candidatesFor(request, purpose);
 
     // One model: no failover, and the same errors as always
@@ -161,6 +177,7 @@ export class ModelRouter {
     purpose?: ModelPurpose,
   ): AsyncGenerator<StreamChunk> {
     purpose ??= request.metadata?.purpose as ModelPurpose | undefined;
+    this.beforeCall();
     const candidates = this.candidatesFor(request, purpose);
 
     if (candidates.length === 1) {
@@ -421,10 +438,16 @@ export class ModelRouter {
    * calls in nested async work. Concurrent scopes are counted separately; a scope
    * nested inside another counts toward both.
    */
-  async measureUsage<T>(fn: () => Promise<T>): Promise<{ result: T; usage: TokenUsage }> {
-    const usage: TokenUsage = { promptTokens: 0, completionTokens: 0, totalTokens: 0 };
-    const result = await usageScope.run([...(usageScope.getStore() ?? []), usage], fn);
+  async measureUsage<T>(fn: () => Promise<T>, options: MeasureUsageOptions = {}): Promise<{ result: T; usage: TokenUsage }> {
+    const usage: TokenUsage = options.usage ?? { promptTokens: 0, completionTokens: 0, totalTokens: 0 };
+    const scope: UsageScope = { usage, ...(options.beforeCall && { beforeCall: options.beforeCall }) };
+    const result = await usageScope.run([...(usageScope.getStore() ?? []), scope], fn);
     return { result, usage };
+  }
+
+  /** Runs the checks of the scopes this call is in, outermost first: one may throw to stop it */
+  private beforeCall(): void {
+    for (const scope of usageScope.getStore() ?? []) scope.beforeCall?.(scope.usage);
   }
 
   /**
@@ -483,7 +506,7 @@ export class ModelRouter {
     latencyMs?: number,
   ): void {
     this.requestCount++;
-    for (const totals of [this.totalUsage, ...(usageScope.getStore() ?? [])]) {
+    for (const totals of [this.totalUsage, ...(usageScope.getStore() ?? []).map(scope => scope.usage)]) {
       totals.promptTokens += usage.promptTokens;
       totals.completionTokens += usage.completionTokens;
       totals.totalTokens += usage.totalTokens;

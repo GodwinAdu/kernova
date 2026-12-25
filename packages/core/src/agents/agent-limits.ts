@@ -8,6 +8,7 @@
  * Tool calls are never repeated.
  */
 import { classifyModelError, ModelFailoverError, type FailureKind } from '../models/failover.js';
+import { BudgetExceededError } from '../governance/budget-manager.js';
 
 /** One intent's longest time in an agent, unless the agent sets its own */
 export const DEFAULT_AGENT_TIMEOUT_MS = 120_000;
@@ -52,6 +53,8 @@ export class StreamInterruptedError extends Error {
 /** Whether trying the same model call again later could work */
 export function isPassingModelFailure(error: unknown): boolean {
   if (error instanceof StreamInterruptedError) return false;
+  // A budget stop doesn't pass with a pause: the limit is still there
+  if (error instanceof BudgetExceededError) return false;
   if (error instanceof ModelFailoverError) {
     return error.attempts.length > 0 && error.attempts.every(a => PASSING.has(a.kind));
   }

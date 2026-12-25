@@ -125,6 +125,7 @@ export type {
   KernovaPlugin,
   NexusPlugin, // deprecated alias of KernovaPlugin
   ToolDefinition,
+  ToolCaller,
   MiddlewareHook,
   MiddlewareContext,
   PluginContext,
@@ -350,8 +351,8 @@ export type { PermissionCheck, PermissionResult, Role } from './identity/permiss
 export { SessionManager } from './identity/session-manager.js';
 export type { Session, CreateSessionOptions } from './identity/session-manager.js';
 
-export { BudgetManager } from './governance/budget-manager.js';
-export type { BudgetConfig, IdentityBudget, UsageRecord, BudgetCheckResult } from './governance/budget-manager.js';
+export { BudgetManager, BudgetExceededError, InMemoryBudgetStore, SqliteBudgetStore } from './governance/budget-manager.js';
+export type { BudgetConfig, IdentityBudget, UsageRecord, BudgetCheckResult, BudgetReservation, BudgetStore, BudgetTotals, BudgetManagerOptions } from './governance/budget-manager.js';
 
 export * from './utils.js';
 export { ValidationError, QueueFullError, ConnectorError } from './errors.js';
