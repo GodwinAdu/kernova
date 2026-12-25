@@ -73,6 +73,8 @@ export {
 } from './models/free-catalog.js';
 export type { FreeModel, FreeLimits, FreeProfile, FreeReset, FreeNeeds, FreeChainOptions, FreeProviderInfo } from './models/free-catalog.js';
 export { KeyPoolProvider } from './models/key-pool.js';
+export { FreeUsageTracker, InMemoryFreeUsageStore, SqliteFreeUsageStore, parseRateLimitHeaders } from './models/free-usage.js';
+export type { FreeUsageStore, FreeLimitReached, LearnedLimits, UsageCount, FreeUsageTrackerOptions } from './models/free-usage.js';
 export type { ModelProvider } from './models/provider.js';
 export { OpenAIProvider } from './models/openai-provider.js';
 export type { OpenAIConfig } from './models/openai-provider.js';

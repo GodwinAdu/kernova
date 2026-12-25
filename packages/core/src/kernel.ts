@@ -29,6 +29,7 @@ import { MemoryEngine } from "./memory/memory-engine.js";
 import { AgentRegistry } from "./agents/agent-registry.js";
 import { ContextEngine } from "./context/context-engine.js";
 import { ModelRouter } from "./models/model-router.js";
+import { FreeUsageTracker, SqliteFreeUsageStore } from "./models/free-usage.js";
 import type { ModelProvider } from "./models/provider.js";
 import { detectProvidersFromCatalog, resolveProviderAlias } from "./models/adapter-registry.js";
 import { PluginRegistry } from "./plugins/plugin-registry.js";
@@ -198,6 +199,8 @@ export class KernovaKernel {
   private readonly identityManager: IdentityManager;
   private readonly budgetManager: BudgetManager;
   private readonly budgetStore?: SqliteBudgetStore;
+  /** Free models' use against their free limits (in kernova.db unless ephemeral) */
+  private readonly freeUsage: FreeUsageTracker;
 
   // Autonomy modules
   private readonly _scheduler: Scheduler;
@@ -272,10 +275,14 @@ export class KernovaKernel {
       },
     };
 
+    this.freeUsage = new FreeUsageTracker({
+      store: config.ephemeral ? undefined : new SqliteFreeUsageStore(`${dataDir}/kernova.db`),
+    });
     this.modelRouter = new ModelRouter({
       routing,
       providers,
       eventBus: this.eventBus,
+      freeUsage: this.freeUsage,
     });
 
     // Memory engine (uses model router for embeddings)
@@ -584,6 +591,7 @@ export class KernovaKernel {
     this._conversation.close();
     this.identityManager.close();
     this.budgetStore?.close();
+    this.freeUsage.close();
     await this.memory.stop();
     await this.eventBus.stop();
 

@@ -16,6 +16,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - **Requests fit their model:** tool requests go only to models that call tools, images only to models that see, and long prompts only to models with room. When no free model fits, `NoFreeModelError` says which keys to get.
   - **Several keys per provider:** `GROQ_API_KEYS=key1,key2` (the key variable plus `S`, for any provider) makes the keys take turns (`KeyPoolProvider`). A rate-limited or refused key rests while the others answer. The keys must be your own.
   - **`kernova models free`** shows the project's free chain, its limits, and where to get more keys.
+- **Free limits counted before sending** (F2 of `docs/free-models-plan.md`).
+  - **Counts:** each free model's requests and tokens are counted per minute, day and month. A model whose allowance is used up is skipped until it starts again: UTC midnight, or Pacific midnight for Gemini. Limits a provider shares across its models (OpenRouter, Cloudflare, Cohere) are counted together, and each key in a pool has its own allowance.
+  - **Headers:** the router reads providers' `x-ratelimit-*` headers (OpenAI, Groq, Cerebras and OpenRouter styles). When a provider says nothing is left, the model is skipped until the reset it gave.
+  - **Survives a restart:** the kernel keeps the counts in `<dataDir>/kernova.db` (tables `free_model_usage` and `free_model_limits`), and an ephemeral kernel keeps them in memory. `kernova models free` shows each model's use today.
+  - Paid models are never counted.
+  - New exports: `FreeUsageTracker`, `SqliteFreeUsageStore`, `InMemoryFreeUsageStore`, `parseRateLimitHeaders`, and `ModelRouterConfig.freeUsage`.
 
 ### Fixed
 

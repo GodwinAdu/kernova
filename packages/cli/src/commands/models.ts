@@ -3,7 +3,8 @@
  *
  * Shows the chain `model: 'free'` builds from the keys this project has (environment and .env
  * files): the models in the order they're tried, their free limits, and where to get a key for
- * the free providers not set up yet. Sends no requests.
+ * the free providers not set up yet, and each model's use today (from kernova-data/kernova.db,
+ * where the app counts it). Sends no requests.
  *
  * Usage:
  *   kernova models free
@@ -11,18 +12,21 @@
  *   kernova models free --json
  */
 
-import { resolve } from 'node:path';
+import { existsSync } from 'node:fs';
+import { join, resolve } from 'node:path';
 import {
   FREE_MODELS,
   FREE_PROFILES,
   FREE_PROVIDERS,
   detectProvidersFromCatalog,
   freeChain,
+  FreeUsageTracker,
+  SqliteFreeUsageStore,
   type FreeLimits,
   type FreeModel,
   type FreeProfile,
 } from '@kernova/core';
-import { info, warn } from '../ui.js';
+import { defaultDataDir, info, warn } from '../ui.js';
 import { loadEnvFiles } from '../env-file.js';
 
 export async function handleModels(args: string[]): Promise<void> {
@@ -52,8 +56,14 @@ export async function handleModels(args: string[]): Promise<void> {
   const chain = freeChain({ profile, available: id => setUp.has(id) });
   const missing = Object.values(FREE_PROVIDERS).filter(p => !setUp.has(p.provider));
 
+  // The app's counts, when it has run here
+  const dbPath = join(defaultDataDir(), 'kernova.db');
+  const tracker = existsSync(dbPath) ? new FreeUsageTracker({ store: new SqliteFreeUsageStore(dbPath) }) : undefined;
+  const usage = (m: FreeModel) => tracker?.usage(m);
+
   if (json) {
-    console.log(JSON.stringify({ profile, chain, missing }, null, 2));
+    console.log(JSON.stringify({ profile, chain: chain.map(m => ({ ...m, usage: usage(m) })), missing }, null, 2));
+    tracker?.close();
     return;
   }
 
@@ -63,7 +73,14 @@ export async function handleModels(args: string[]): Promise<void> {
   if (!chain.length) {
     warn('No free provider is set up yet, so `free` has nothing to answer with.');
   } else {
-    chain.forEach((m, i) => console.log(`  ${String(i + 1).padStart(2)}. ${describe(m)}`));
+    chain.forEach((m, i) => {
+      console.log(`  ${String(i + 1).padStart(2)}. ${describe(m)}`);
+      const used = usage(m);
+      if (used && (used.day.requests || used.month.requests)) {
+        const reached = tracker!.check(m);
+        console.log(`      used today: ${used.day.requests} requests, ${used.day.tokens.toLocaleString('en-US')} tokens${reached ? ` — skipped until ${new Date(reached.untilMs).toISOString().slice(0, 16).replace('T', ' ')} UTC (${reached.reason})` : ''}`);
+      }
+    });
   }
 
   const notes = [...new Set(chain.map(m => m.provider))]
@@ -82,6 +99,7 @@ export async function handleModels(args: string[]): Promise<void> {
       console.log(`    ${p.env.join(' + ').padEnd(48)} ${p.signupUrl}  (${count} model${count === 1 ? '' : 's'})`);
     }
   }
+  tracker?.close();
   console.log('');
   console.log('  Several keys of your own for one provider: GROQ_API_KEYS=key1,key2 (they take turns).');
   console.log('');
