@@ -8,7 +8,7 @@
 
 import { execFile } from 'node:child_process';
 import { extname } from 'node:path';
-import type { KernovaPlugin, ToolDefinition } from '../plugins/plugin-registry.js';
+import type { KernovaPlugin, ToolCaller, ToolDefinition } from '../plugins/plugin-registry.js';
 import { buildShellEnv } from '../built-in-tools/shell-exec.js';
 import { SKILL_TOOL_NAMES, type SkillLibrary } from './skill-library.js';
 
@@ -40,6 +40,19 @@ export interface SkillToolOptions {
   scripts?: SkillScriptOptions;
 }
 
+/**
+ * The skill an agent asked for, if it is one of that agent's skills. Without a caller (a tool
+ * called directly, not by an agent) every skill in the library is allowed.
+ */
+export function skillNameFor(name: unknown, caller?: ToolCaller): string {
+  const wanted = String(name ?? '').trim();
+  if (caller && !caller.skills.includes(wanted)) {
+    const own = caller.skills.length ? caller.skills.join(', ') : 'none';
+    throw new Error(`"${wanted}" isn't one of ${caller.agentName}'s skills. Its skills: ${own}`);
+  }
+  return wanted;
+}
+
 /** skills_load_skill and skills_read_file, plus skills_run_script when scripts are enabled */
 export function createSkillTools(library: SkillLibrary, options: SkillToolOptions = {}): ToolDefinition[] {
   const scripts = options.scripts?.enabled ? options.scripts : undefined;
@@ -57,8 +70,8 @@ export function createSkillTools(library: SkillLibrary, options: SkillToolOption
         },
         required: ['name'],
       },
-      execute: async (params) => {
-        const opened = await library.open(String(params.name ?? ''));
+      execute: async (params, caller) => {
+        const opened = await library.open(skillNameFor(params.name, caller));
         const how = [`read them with ${SKILL_TOOL_NAMES.readFile}`];
         if (scripts) how.push(`run scripts with ${SKILL_TOOL_NAMES.runScript}`);
         const files = opened.files.length
@@ -79,7 +92,7 @@ export function createSkillTools(library: SkillLibrary, options: SkillToolOption
         },
         required: ['skill', 'path'],
       },
-      execute: async (params) => library.readFile(String(params.skill ?? ''), String(params.path ?? '')),
+      execute: async (params, caller) => library.readFile(skillNameFor(params.skill, caller), String(params.path ?? '')),
     },
   ];
 
@@ -133,8 +146,8 @@ function createRunScriptTool(library: SkillLibrary, options: SkillScriptOptions)
       },
       required: ['skill', 'script'],
     },
-    execute: async (params) => {
-      const skill = library.require(String(params.skill ?? ''));
+    execute: async (params, caller) => {
+      const skill = library.require(skillNameFor(params.skill, caller));
       const script = await library.resolvePath(skill, String(params.script ?? ''));
       const interpreter = interpreterFor(script);
       if (!interpreter) {

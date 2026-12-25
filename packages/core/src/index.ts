@@ -125,6 +125,7 @@ export type {
   KernovaPlugin,
   NexusPlugin, // deprecated alias of KernovaPlugin
   ToolDefinition,
+  ToolCaller,
   MiddlewareHook,
   MiddlewareContext,
   PluginContext,

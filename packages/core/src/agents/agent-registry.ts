@@ -19,7 +19,7 @@ import type {
 } from '@kernova/types';
 import { EventBus } from '../events/event-bus.js';
 import { ModelRouter } from '../models/model-router.js';
-import type { PluginRegistry, ToolDefinition } from '../plugins/plugin-registry.js';
+import type { PluginRegistry, ToolCaller, ToolDefinition } from '../plugins/plugin-registry.js';
 import { AgentCoordinator, type DelegationResult } from './coordinator.js';
 import { generateId, now } from '../utils.js';
 import { AgentTimeoutError, StreamInterruptedError, agentTimeoutMs, retryPolicy, withAgentTimeout, withModelRetries } from './agent-limits.js';
@@ -101,6 +101,16 @@ export interface AgentTools {
 interface RegisteredAgent {
   definition: AgentDefinition;
   executor: AgentExecutor;
+}
+
+/** Who is calling a tool: the agent, and the skills it may load (from its definition's metadata.skills) */
+function toolCaller(definition: AgentDefinition, instanceId: string): ToolCaller {
+  const skills = definition.metadata?.skills;
+  return {
+    agentId: instanceId,
+    agentName: definition.name,
+    skills: Array.isArray(skills) ? skills.map(String) : [],
+  };
 }
 
 export class AgentRegistry {
@@ -402,7 +412,7 @@ export class AgentRegistry {
         if (tool && allowed && !allowed.has(tool.id)) {
           throw new Error(`Tool "${toolId}" is not allowed for this agent.`);
         }
-        return self.pluginRegistry.executeTool(toolId, params);
+        return self.pluginRegistry.executeTool(toolId, params, toolCaller(registered.definition, instance.id));
       },
       listTools: () => visibleTools(),
       delegate: async (agentName: string, goal: string) => {
@@ -753,7 +763,9 @@ export class AgentRegistry {
           if (!offered.has(toolCall.name)) {
             throw new Error(`Tool "${toolCall.name}" is not available.`);
           }
-          const result = await this.pluginRegistry.executeTool(toolCall.name, toolCall.arguments);
+          const result = await this.pluginRegistry.executeTool(
+            toolCall.name, toolCall.arguments, toolCaller(registered.definition, instance.id),
+          );
           toolResult = typeof result === 'string' ? result : JSON.stringify(result);
         } catch (error) {
           toolResult = `Error: ${(error as Error).message}`;
