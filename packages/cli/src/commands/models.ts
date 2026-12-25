@@ -4,7 +4,8 @@
  * Shows the chain `model: 'free'` builds from the keys this project has (environment and .env
  * files): the models in the order they're tried, their free limits, and where to get a key for
  * the free providers not set up yet, and each model's use today (from kernova-data/kernova.db,
- * where the app counts it). Sends no requests.
+ * where the app counts it). Uses the newer signed list the app saved from Kernova Cloud, when there
+ * is one. Sends no requests.
  *
  * Usage:
  *   kernova models free
@@ -15,8 +16,8 @@
 import { existsSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import {
-  FREE_MODELS,
   FREE_PROFILES,
+  FreeModelList,
   FREE_PROVIDERS,
   detectProvidersFromCatalog,
   freeChain,
@@ -53,7 +54,11 @@ export async function handleModels(args: string[]): Promise<void> {
 
   loadEnvFiles(resolve(process.cwd()));
   const setUp = new Set(detectProvidersFromCatalog().map(p => p.id));
-  const chain = freeChain({ profile, available: id => setUp.has(id) });
+  // The list the app uses: built in, or a newer one it saved from Kernova Cloud
+  const list = new FreeModelList({ url: false, cachePath: join(defaultDataDir(), 'free-models.json') });
+  const models = list.models();
+  const listInfo = list.info();
+  const chain = freeChain({ profile, models, available: id => setUp.has(id) });
   const missing = Object.values(FREE_PROVIDERS).filter(p => !setUp.has(p.provider));
 
   // The app's counts, when it has run here
@@ -62,13 +67,14 @@ export async function handleModels(args: string[]): Promise<void> {
   const usage = (m: FreeModel) => tracker?.usage(m);
 
   if (json) {
-    console.log(JSON.stringify({ profile, chain: chain.map(m => ({ ...m, usage: usage(m) })), missing }, null, 2));
+    console.log(JSON.stringify({ profile, list: listInfo, chain: chain.map(m => ({ ...m, usage: usage(m) })), missing }, null, 2));
     tracker?.close();
     return;
   }
 
   console.log('');
   console.log(`  Free models, profile "${profile}" (model: { provider: 'free', model: '${profile}' })`);
+  console.log(`  List of ${listInfo.issuedAt.slice(0, 10)}, ${listInfo.source === 'built-in' ? 'built in' : 'from Kernova Cloud'}`);
   console.log('');
   if (!chain.length) {
     warn('No free provider is set up yet, so `free` has nothing to answer with.');
@@ -95,7 +101,7 @@ export async function handleModels(args: string[]): Promise<void> {
     console.log('');
     console.log('  More free models: get a key and set it in .env');
     for (const p of missing) {
-      const count = FREE_MODELS.filter(m => m.provider === p.provider).length;
+      const count = models.filter(m => m.provider === p.provider).length;
       console.log(`    ${p.env.join(' + ').padEnd(48)} ${p.signupUrl}  (${count} model${count === 1 ? '' : 's'})`);
     }
   }

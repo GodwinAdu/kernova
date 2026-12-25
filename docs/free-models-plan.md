@@ -119,7 +119,7 @@ Two choices were made before this plan, on 25 December 2026:
 
 ### F7. Kernova's own model list updates
 
-- **Hosted list:** Kernova Cloud serves the free model list as a signed file, checked against a public key built into core (Ed25519, as FreeLLMAPI does). Core fetches it twice a day; a bad signature or a failed fetch keeps the list it has.
+- **Hosted list** (core: built 2026-12-25, `models/free-list.ts`): Kernova Cloud serves the free model list as a signed file, checked against a public key built into core (Ed25519, as FreeLLMAPI does). Core fetches it twice a day; a bad signature or a failed fetch keeps the list it has.
 - **Kept fresh:** a nightly job on Kernova Cloud probes each listed model with Kernova's keys, and marks models that stopped answering or whose limits changed for a person to confirm.
 - **Free for everyone**, unlike FreeLLMAPI's paid feed (decision 6).
 - **Proof:** a tampered file is refused; a new model in the hosted list is used without a release.

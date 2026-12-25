@@ -34,7 +34,8 @@ import {
   type FailoverAttempt,
   type ModelTarget,
 } from './failover.js';
-import { FREE_PROVIDER, freeChain, needsOf, NoFreeModelError, parseFreeProfile, FREE_MODELS, type FreeModel } from './free-catalog.js';
+import { FREE_PROVIDER, freeChain, needsOf, NoFreeModelError, parseFreeProfile, type FreeModel } from './free-catalog.js';
+import { FreeModelList } from './free-list.js';
 import { FreeUsageTracker } from './free-usage.js';
 import { FreeScorer } from './free-scoring.js';
 import { KeyPoolProvider } from './key-pool.js';
@@ -90,6 +91,8 @@ export interface ModelRouterConfig {
    * memory; the kernel keeps it in kernova.db)
    */
   freeUsage?: FreeUsageTracker;
+  /** The free model list (default: the built-in one, never updated) */
+  freeList?: FreeModelList;
   /** Scores free models from their results, to choose among them (default: a new scorer) */
   freeScorer?: FreeScorer;
   /**
@@ -122,6 +125,7 @@ export class ModelRouter {
 
   /** Free models' use against their free limits */
   readonly freeUsage: FreeUsageTracker;
+  readonly freeList: FreeModelList;
 
   /** Free models' scores, learned from their results */
   readonly freeScorer: FreeScorer;
@@ -150,6 +154,7 @@ export class ModelRouter {
     this.eventBus = config.eventBus;
     this.cooldowns = config.cooldowns ?? new CooldownTracker();
     this.freeUsage = config.freeUsage ?? new FreeUsageTracker();
+    this.freeList = config.freeList ?? new FreeModelList({ url: false });
     this.freeScorer = config.freeScorer ?? new FreeScorer();
     this.recoveryChecks = config.recoveryChecks !== false;
     this.random = config.random;
@@ -465,7 +470,7 @@ export class ModelRouter {
       candidates.push(resolved);
     }
     if (!candidates.length) {
-      const setUp = [...new Set(FREE_MODELS.map(m => m.provider))].filter(id => this.providers.get(id)?.isAvailable());
+      const setUp = [...new Set(this.freeList.models().map(m => m.provider))].filter(id => this.providers.get(id)?.isAvailable());
       throw new NoFreeModelError(needs ?? {}, setUp);
     }
     return candidates;
@@ -475,7 +480,7 @@ export class ModelRouter {
   private freeCandidates(profileName: string, needs: ReturnType<typeof needsOf>, threadId?: string): Candidate[] {
     const profile = parseFreeProfile(profileName);
     if (!profile) throw new Error(`Unknown free model profile "${profileName}". Use free, free:smart, free:fast, or free:tools.`);
-    const fitting = freeChain({ profile, needs, available: id => Boolean(this.providers.get(id)?.isAvailable()) });
+    const fitting = freeChain({ profile, needs, models: this.freeList.models(), available: id => Boolean(this.providers.get(id)?.isAvailable()) });
     const ordered = this.freeScorer.order(fitting, {
       profile,
       usedFraction: m => this.freeUsage.usedFraction(m, this.keysOf(m.provider)),
@@ -530,6 +535,7 @@ export class ModelRouter {
 
   /** Stops early checks waiting to run */
   close(): void {
+    this.freeList.close();
     for (const timer of this.probes.values()) clearTimeout(timer);
     this.probes.clear();
   }

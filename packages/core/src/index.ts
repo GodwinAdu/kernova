@@ -71,6 +71,11 @@ export {
   FREE_PROVIDER, FREE_PROFILES, FREE_MODELS, FREE_PROVIDERS,
   freeChain, freeTargets, fits as fitsFreeModel, needsOf, parseFreeProfile, NoFreeModelError,
 } from './models/free-catalog.js';
+export {
+  FreeModelList, FreeListError, openFreeList, signFreeList,
+  FREE_LIST_KEYS, FREE_LIST_URL, FREE_LIST_FORMAT, BUILT_IN_ISSUED_AT,
+} from './models/free-list.js';
+export type { SignedFreeList, FreeListPayload, OpenedFreeList, FreeModelListOptions, FreeListInfo, FreeListSource } from './models/free-list.js';
 export type { FreeModel, FreeLimits, FreeProfile, FreeReset, FreeNeeds, FreeChainOptions, FreeProviderInfo } from './models/free-catalog.js';
 export { KeyPoolProvider } from './models/key-pool.js';
 export { rescueToolCalls, BrokenToolCallError } from './models/tool-call-rescue.js';
