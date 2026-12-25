@@ -116,6 +116,12 @@ export interface KernovaFrameworkConfig {
     autoRecall?: boolean;
     /** Auto-save personal info to memory (default: false — opt-in) */
     autoSave?: boolean;
+    /**
+     * Memories belong to the user who saved them, and are recalled only for that user. Memories with
+     * no user (saved before per-user memory, or by requests with no signed-in user) are shared:
+     * recalled for everyone while this is true (the default), never for signed-in users when false.
+     */
+    shared?: boolean;
     /** Number of conversation messages to include as context (default: 20, 0 = none) */
     contextMessages?: number;
     /** Path to SQLite database file (for sqlite adapter) */

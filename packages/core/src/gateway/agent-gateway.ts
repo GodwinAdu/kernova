@@ -371,6 +371,8 @@ export class AgentGateway {
         query: searchQuery,
         layers: layer ? [layer as any] : undefined,
         limit: 20,
+        // One user's memories only, when the caller names them
+        ...(typeof body.owner === 'string' && body.owner ? { ownerId: body.owner } : {}),
       });
 
       const results = memories.map((m: any) => ({

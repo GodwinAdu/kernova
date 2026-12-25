@@ -385,9 +385,17 @@ export class Kernova {
    * 
    * Usage:
    *   await app.remember('User prefers TypeScript', 'longterm');
+   *   await app.remember('Prefers dark mode', 'longterm', [], { owner: userId }); // that user's own
+   *
+   * Without `owner` the memory belongs to "system" (shared), like `ask()` without an owner.
    */
-  async remember(content: string, layer: MemoryLayer = 'longterm', tags: string[] = []): Promise<MemoryEntry> {
-    return this.kernel.memoryEngine.store({ content, layer, tags });
+  async remember(
+    content: string,
+    layer: MemoryLayer = 'longterm',
+    tags: string[] = [],
+    options: { owner?: string } = {},
+  ): Promise<MemoryEntry> {
+    return this.kernel.memoryEngine.store({ content, layer, tags, ...(options.owner && { owner: options.owner }) });
   }
 
   /**
@@ -395,12 +403,15 @@ export class Kernova {
    * 
    * Usage:
    *   const memories = await app.recall('TypeScript');
+   *   const theirs = await app.recall('TypeScript', { owner: userId });
    */
-  async recall(query: string, options: { layer?: MemoryLayer; limit?: number } = {}): Promise<MemoryEntry[]> {
+  async recall(query: string, options: { layer?: MemoryLayer; limit?: number; owner?: string } = {}): Promise<MemoryEntry[]> {
     return this.kernel.memoryEngine.query({
       query,
       layers: options.layer ? [options.layer] : undefined,
       limit: options.limit || 10,
+      // Only this owner's memories (your user's id, as passed to ask()); without it, everyone's
+      ...(options.owner && { ownerId: options.owner }),
     });
   }
 
