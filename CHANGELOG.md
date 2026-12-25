@@ -16,6 +16,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - **Requests fit their model:** tool requests go only to models that call tools, images only to models that see, and long prompts only to models with room. When no free model fits, `NoFreeModelError` says which keys to get.
   - **Several keys per provider:** `GROQ_API_KEYS=key1,key2` (the key variable plus `S`, for any provider) makes the keys take turns (`KeyPoolProvider`). A rate-limited or refused key rests while the others answer. The keys must be your own.
   - **`kernova models free`** shows the project's free chain, its limits, and where to get more keys.
+- **Tool calls written as text become real tool calls** (F4 of `docs/free-models-plan.md`, ported from FreeLLMAPI, MIT; see `THIRD_PARTY_NOTICES.md`).
+  - **Formats:** when a request offers tools and the answer holds a tool call as text, the router turns it into `toolCalls`. It reads six formats: Kimi/DeepSeek tokens, `<function=…>`, `<tool_call>`, a whole JSON answer naming a tool, `<dots_function_call>` and `<function_calls>`.
+  - **Only offered tools:** a call must name a tool the request offered.
+  - **Broken calls:** a tool call that can't be read throws `BrokenToolCallError`, so the next model in the chain answers. With a single model, the answer is returned as it came.
+  - **Streams:** text is sent as it comes. Only what may be a tool call is held back: text from a marker on, a possible marker at the end of a chunk, or an answer that opens with `{`. Reasoning is never held.
+  - New exports: `rescueToolCalls` and `BrokenToolCallError`. Event: `model.tool_calls_rescued`.
 - **Free limits counted before sending** (F2 of `docs/free-models-plan.md`).
   - **Counts:** each free model's requests and tokens are counted per minute, day and month. A model whose allowance is used up is skipped until it starts again: UTC midnight, or Pacific midnight for Gemini. Limits a provider shares across its models (OpenRouter, Cloudflare, Cohere) are counted together, and each key in a pool has its own allowance.
   - **Headers:** the router reads providers' `x-ratelimit-*` headers (OpenAI, Groq, Cerebras and OpenRouter styles). When a provider says nothing is left, the model is skipped until the reset it gave.

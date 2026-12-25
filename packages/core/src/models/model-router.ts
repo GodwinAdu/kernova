@@ -38,6 +38,14 @@ import { FREE_PROVIDER, freeChain, needsOf, NoFreeModelError, parseFreeProfile, 
 import { FreeUsageTracker } from './free-usage.js';
 import { KeyPoolProvider } from './key-pool.js';
 import { responseHeaders } from './http.js';
+import {
+  BrokenToolCallError,
+  couldStartLikeJsonCall,
+  indexOfToolCallMarker,
+  partialMarkerTail,
+  rescueToolCalls,
+  startsLikeJsonCall,
+} from './tool-call-rescue.js';
 
 /** A model to try; `free` when it came from a `free` target, so its free allowance is counted */
 type Candidate = ModelTarget & { free?: FreeModel; promptTokens?: number };
@@ -154,7 +162,7 @@ export class ModelRouter {
       const [only] = candidates;
       const provider = this.requireProvider(only.provider);
       try {
-        const response = await provider.complete(this.requestFor(request, only));
+        const response = this.rescued(request, await provider.complete(this.requestFor(request, only)), false);
         this.cooldowns.succeeded(only);
         this.trackUsage(response, purpose);
         return response;
@@ -168,8 +176,10 @@ export class ModelRouter {
     for (const target of this.tryOrder(candidates, attempts)) {
       const provider = this.providers.get(target.provider)!;
       try {
-        const response = await this.countedFree(target, () => provider.complete(this.requestFor(request, target)));
-        if (target.free) this.freeUsage.recordTokens(target.free, response.usage.totalTokens);
+        const answer = await this.countedFree(target, () => provider.complete(this.requestFor(request, target)));
+        // Counted before the rescue: a broken answer used its tokens too
+        if (target.free) this.freeUsage.recordTokens(target.free, answer.usage.totalTokens);
+        const response = this.rescued(request, answer, true);
         this.cooldowns.succeeded(target);
         this.trackUsage(response, purpose);
         if (attempts.length) {
@@ -203,7 +213,7 @@ export class ModelRouter {
       const provider = this.providers.get(only.provider);
       if (!provider) throw new Error(`Model provider "${only.provider}" not registered.`);
       try {
-        yield* this.streamFrom(provider, this.requestFor(request, only), purpose);
+        yield* this.rescuedStream(request, this.streamFrom(provider, this.requestFor(request, only), purpose), false);
         this.cooldowns.succeeded(only);
       } catch (error) {
         this.cooldowns.record(only, classifyModelError(error));
@@ -217,8 +227,10 @@ export class ModelRouter {
       const provider = this.providers.get(target.provider)!;
       let started = false;
       try {
-        const chunks = this.streamFrom(provider, this.requestFor(request, target), purpose);
-        for await (const chunk of target.free ? this.countedFreeStream(target, chunks) : chunks) {
+        const from = this.streamFrom(provider, this.requestFor(request, target), purpose);
+        // Counted inside the rescue, so a broken answer's tokens are counted too
+        const counted = target.free ? this.countedFreeStream(target, from) : from;
+        for await (const chunk of this.rescuedStream(request, counted, true)) {
           if (!started) {
             started = true;
             if (attempts.length) this.emitFallback(attempts, target);
@@ -235,6 +247,104 @@ export class ModelRouter {
       }
     }
     throw this.exhausted(attempts);
+  }
+
+  /**
+   * A reply whose tool calls were written as text, with them as real tool calls
+   * (tool-call-rescue.ts). Text that looks like a tool call but can't be read throws
+   * BrokenToolCallError when `canFailOver`, so the next model answers; otherwise it's returned
+   * as it came.
+   */
+  private rescued(request: CompletionRequest, response: CompletionResponse, canFailOver: boolean): CompletionResponse {
+    if (!request.tools?.length || response.toolCalls?.length || !response.content) return response;
+    const rescue = rescueToolCalls(response.content, request.tools.map(t => t.name));
+    if (!rescue.detected) return response;
+    if (!rescue.calls) {
+      if (canFailOver) throw new BrokenToolCallError(response.provider, response.model, response.content);
+      return response;
+    }
+    this.emitEvent('model.tool_calls_rescued', { provider: response.provider, model: response.model, calls: rescue.calls.length });
+    return {
+      ...response,
+      content: rescue.cleanText,
+      toolCalls: rescue.calls,
+      metadata: { ...response.metadata, finishReason: 'tool_call' },
+    };
+  }
+
+  /**
+   * A stream whose tool calls were written as text, with them as real tool calls in the final
+   * chunk. Text is passed on as it comes, except what could be a tool call: text from a marker
+   * such as "<tool_call>" on, a possible marker's start at the end of a chunk, and, when the
+   * answer opens with "{" or a ```json fence, the whole answer (it may be one JSON tool call).
+   */
+  private async *rescuedStream(request: CompletionRequest, chunks: AsyncGenerator<StreamChunk>, canFailOver: boolean): AsyncGenerator<StreamChunk> {
+    if (!request.tools?.length) {
+      yield* chunks;
+      return;
+    }
+    const names = request.tools.map(t => t.name);
+    let pending = '';
+    let holding = false;
+    let sentText = false;
+    let opening: 'unknown' | 'prose' = 'unknown';
+    let last: StreamChunk | undefined;
+    const text = (content: string): StreamChunk => ({ content, done: false, provider: last?.provider, model: last?.model });
+
+    for await (const chunk of chunks) {
+      last = chunk;
+      if (chunk.done) {
+        if (pending && !chunk.toolCalls?.length) {
+          const rescue = rescueToolCalls(pending, names);
+          if (rescue.detected && rescue.calls) {
+            if (rescue.cleanText) yield text(rescue.cleanText);
+            this.emitEvent('model.tool_calls_rescued', { provider: chunk.provider, model: chunk.model, calls: rescue.calls.length });
+            yield { ...chunk, content: chunk.content ?? '', toolCalls: rescue.calls, finishReason: 'tool_call' };
+            return;
+          }
+          if (rescue.detected && canFailOver && !sentText) {
+            throw new BrokenToolCallError(chunk.provider ?? '', chunk.model ?? '', pending);
+          }
+        }
+        if (pending) yield text(pending);
+        yield chunk;
+        return;
+      }
+
+      // Reasoning goes on at once; only the answer's text is held
+      if (chunk.reasoning) yield { ...chunk, content: '' };
+      if (!chunk.content) continue;
+      pending += chunk.content;
+      if (holding) continue;
+
+      if (!sentText && opening === 'unknown') {
+        if (startsLikeJsonCall(pending)) {
+          holding = true;
+          continue;
+        }
+        if (couldStartLikeJsonCall(pending)) continue;
+        opening = 'prose';
+      }
+      const at = indexOfToolCallMarker(pending);
+      if (at !== -1) {
+        if (at > 0) {
+          yield text(pending.slice(0, at));
+          sentText = true;
+        }
+        pending = pending.slice(at);
+        holding = true;
+        continue;
+      }
+      const keep = partialMarkerTail(pending);
+      const out = pending.slice(0, pending.length - keep);
+      if (out) {
+        yield text(out);
+        sentText = true;
+      }
+      pending = pending.slice(pending.length - keep);
+    }
+    // The stream ended without a final chunk: hand on what was held
+    if (pending) yield text(pending);
   }
 
   /** One provider's stream, or its complete() reply as chunks when it can't stream */

@@ -73,6 +73,8 @@ export {
 } from './models/free-catalog.js';
 export type { FreeModel, FreeLimits, FreeProfile, FreeReset, FreeNeeds, FreeChainOptions, FreeProviderInfo } from './models/free-catalog.js';
 export { KeyPoolProvider } from './models/key-pool.js';
+export { rescueToolCalls, BrokenToolCallError } from './models/tool-call-rescue.js';
+export type { RescueResult } from './models/tool-call-rescue.js';
 export { FreeUsageTracker, InMemoryFreeUsageStore, SqliteFreeUsageStore, parseRateLimitHeaders } from './models/free-usage.js';
 export type { FreeUsageStore, FreeLimitReached, LearnedLimits, UsageCount, FreeUsageTrackerOptions } from './models/free-usage.js';
 export type { ModelProvider } from './models/provider.js';
