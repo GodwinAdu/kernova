@@ -16,6 +16,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - **Requests fit their model:** tool requests go only to models that call tools, images only to models that see, and long prompts only to models with room. When no free model fits, `NoFreeModelError` says which keys to get.
   - **Several keys per provider:** `GROQ_API_KEYS=key1,key2` (the key variable plus `S`, for any provider) makes the keys take turns (`KeyPoolProvider`). A rate-limited or refused key rests while the others answer. The keys must be your own.
   - **`kernova models free`** shows the project's free chain, its limits, and where to get more keys.
+- **Choosing free models well** (F3 of `docs/free-models-plan.md`; scoring ported from FreeLLMAPI, MIT).
+  - **Scores:** each free model is scored by reliability (a Beta posterior over its recent results, sampled to explore), speed (measured tokens per second, until then its speed rank) and strength, weighted per profile. The score is cut as the model nears its tightest free limit and while it keeps hitting rate limits.
+  - **Order:** trials still come after lasting free tiers. A new model starts as mostly reliable, so a new app begins with the strongest models.
+  - **Sticky threads:** a thread stays on the free model that last answered it for 30 minutes, unless that model is paused or used up. The kernel runs each intent's model calls in its thread (`ModelRouter.inThread`), and `CompletionRequest.metadata.threadId` works too.
+  - **Early recovery:** a free model paused by rate limits for over a minute gets a one-token check every 30 seconds, up to five times. It comes back when one answers (event `model.recovered`; `recoveryChecks: false` turns this off; `ModelRouter.close()` stops pending checks).
+  - **Degraded mode:** when most recent calls fail across providers, the router stops exploring, puts reliability first, and tries providers that answered lately first.
+  - New: `FreeScorer`, `FreeUsageTracker.usedFraction()`, and `ModelRouterConfig` options `freeScorer`, `explore`, `recoveryChecks` and `random`.
 - **Tool calls written as text become real tool calls** (F4 of `docs/free-models-plan.md`, ported from FreeLLMAPI, MIT; see `THIRD_PARTY_NOTICES.md`).
   - **Formats:** when a request offers tools and the answer holds a tool call as text, the router turns it into `toolCalls`. It reads six formats: Kimi/DeepSeek tokens, `<function=…>`, `<tool_call>`, a whole JSON answer naming a tool, `<dots_function_call>` and `<function_calls>`.
   - **Only offered tools:** a call must name a tool the request offered.

@@ -223,6 +223,8 @@ export interface CompletionRequest {
     intentId?: KernovaId;
     agentId?: KernovaId;
     purpose?: ModelPurpose;
+    /** The conversation the request belongs to: with `free`, a thread stays on its model for 30 minutes */
+    threadId?: string;
   };
 }
 

@@ -132,7 +132,6 @@ describe('model: free', () => {
     const cloudflare = fakeProvider('cloudflare');
     const response = await freeRouter([groq, cloudflare]).complete(hi);
     expect(response.provider).toBe('cloudflare');
-    expect(response.metadata.fallbacks?.length).toBeGreaterThan(0);
   });
 
   it('never sends a tool request to a model without tools', async () => {

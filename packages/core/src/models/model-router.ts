@@ -36,6 +36,7 @@ import {
 } from './failover.js';
 import { FREE_PROVIDER, freeChain, needsOf, NoFreeModelError, parseFreeProfile, FREE_MODELS, type FreeModel } from './free-catalog.js';
 import { FreeUsageTracker } from './free-usage.js';
+import { FreeScorer } from './free-scoring.js';
 import { KeyPoolProvider } from './key-pool.js';
 import { responseHeaders } from './http.js';
 import {
@@ -49,6 +50,16 @@ import {
 
 /** A model to try; `free` when it came from a `free` target, so its free allowance is counted */
 type Candidate = ModelTarget & { free?: FreeModel; promptTokens?: number };
+
+/** The conversation the model calls running now belong to (ModelRouter.inThread) */
+const threadScope = new AsyncLocalStorage<string>();
+
+/** How long a thread stays on the free model that last answered it */
+const STICKY_MS = 30 * 60_000;
+/** A free model paused this long by rate limits is checked early, every 30 seconds, up to 5 times */
+const PROBE_AFTER_MS = 60_000;
+const PROBE_EVERY_MS = 30_000;
+const PROBE_TRIES = 5;
 
 /** A ModelRouter.measureUsage() scope: its usage totals, and what it checks before each model call */
 interface UsageScope {
@@ -79,6 +90,20 @@ export interface ModelRouterConfig {
    * memory; the kernel keeps it in kernova.db)
    */
   freeUsage?: FreeUsageTracker;
+  /** Scores free models from their results, to choose among them (default: a new scorer) */
+  freeScorer?: FreeScorer;
+  /**
+   * Check a free model early when rate limits have paused it for over a minute: a one-token
+   * call every 30 seconds brings it back as soon as it answers (default: true)
+   */
+  recoveryChecks?: boolean;
+  /** Random numbers for choosing among free models (tests) */
+  random?: () => number;
+  /**
+   * Explore among free models: their reliability is sampled, so one that failed is tried again
+   * now and then (default: true). False always orders them by their expected score
+   */
+  explore?: boolean;
 }
 
 /** Any model without its own chain */
@@ -98,6 +123,17 @@ export class ModelRouter {
   /** Free models' use against their free limits */
   readonly freeUsage: FreeUsageTracker;
 
+  /** Free models' scores, learned from their results */
+  readonly freeScorer: FreeScorer;
+
+  /** The free model each thread last got its answer from, and when */
+  private readonly sticky = new Map<string, { provider: string; model: string; at: number }>();
+  private readonly recoveryChecks: boolean;
+  private readonly random?: () => number;
+  private readonly explore: boolean;
+  /** Early checks waiting to run, by "provider/model" */
+  private readonly probes = new Map<string, ReturnType<typeof setTimeout>>();
+
   /** Cumulative token usage across all requests */
   private totalUsage: TokenUsage = {
     promptTokens: 0,
@@ -114,6 +150,10 @@ export class ModelRouter {
     this.eventBus = config.eventBus;
     this.cooldowns = config.cooldowns ?? new CooldownTracker();
     this.freeUsage = config.freeUsage ?? new FreeUsageTracker();
+    this.freeScorer = config.freeScorer ?? new FreeScorer();
+    this.recoveryChecks = config.recoveryChecks !== false;
+    this.random = config.random;
+    this.explore = config.explore !== false;
 
     for (const provider of config.providers) {
       this.providers.set(provider.id, provider);
@@ -180,6 +220,7 @@ export class ModelRouter {
         // Counted before the rescue: a broken answer used its tokens too
         if (target.free) this.freeUsage.recordTokens(target.free, answer.usage.totalTokens);
         const response = this.rescued(request, answer, true);
+        this.freeAnswered(target, request, { latencyMs: answer.metadata.latencyMs, completionTokens: answer.usage.completionTokens });
         this.cooldowns.succeeded(target);
         this.trackUsage(response, purpose);
         if (attempts.length) {
@@ -229,7 +270,7 @@ export class ModelRouter {
       try {
         const from = this.streamFrom(provider, this.requestFor(request, target), purpose);
         // Counted inside the rescue, so a broken answer's tokens are counted too
-        const counted = target.free ? this.countedFreeStream(target, from) : from;
+        const counted = target.free ? this.countedFreeStream(target, from, request) : from;
         for await (const chunk of this.rescuedStream(request, counted, true)) {
           if (!started) {
             started = true;
@@ -414,7 +455,8 @@ export class ModelRouter {
     const candidates: Candidate[] = [];
     const wantsFree = [primary, ...chain].some(t => t.provider === FREE_PROVIDER);
     const needs = wantsFree ? needsOf(request) : undefined;
-    const expanded: Candidate[] = [primary, ...chain].flatMap(t => (t.provider === FREE_PROVIDER ? this.freeCandidates(t.model, needs!) : [t]));
+    const threadId = this.threadOf(request);
+    const expanded: Candidate[] = [primary, ...chain].flatMap(t => (t.provider === FREE_PROVIDER ? this.freeCandidates(t.model, needs!, threadId) : [t]));
     for (const t of expanded) {
       const resolved: Candidate = { ...t, provider: t.provider, model: t.model || this.defaultModelOf(t.provider) };
       const key = `${resolved.provider}/${resolved.model}`;
@@ -430,11 +472,102 @@ export class ModelRouter {
   }
 
   /** The free models for a profile ("", "smart", "fast", "tools") that this app can use */
-  private freeCandidates(profileName: string, needs: ReturnType<typeof needsOf>): Candidate[] {
+  private freeCandidates(profileName: string, needs: ReturnType<typeof needsOf>, threadId?: string): Candidate[] {
     const profile = parseFreeProfile(profileName);
     if (!profile) throw new Error(`Unknown free model profile "${profileName}". Use free, free:smart, free:fast, or free:tools.`);
-    return freeChain({ profile, needs, available: id => Boolean(this.providers.get(id)?.isAvailable()) })
-      .map(m => ({ provider: m.provider, model: m.model, free: m, promptTokens: needs.promptTokens }));
+    const fitting = freeChain({ profile, needs, available: id => Boolean(this.providers.get(id)?.isAvailable()) });
+    const ordered = this.freeScorer.order(fitting, {
+      profile,
+      usedFraction: m => this.freeUsage.usedFraction(m, this.keysOf(m.provider)),
+      ...(this.random && { random: this.random }),
+      sample: this.explore,
+    });
+    // A thread stays on the model that last answered it, unless that model is paused or used up
+    const stuck = threadId ? this.sticky.get(threadId) : undefined;
+    if (stuck && this.clockNow() - stuck.at < STICKY_MS) {
+      const at = ordered.findIndex(m => m.provider === stuck.provider && m.model === stuck.model);
+      if (at > 0 && !this.cooldowns.pauseFor(ordered[at]) && !this.freeUsage.check(ordered[at], { keys: this.keysOf(ordered[at].provider) })) {
+        ordered.unshift(...ordered.splice(at, 1));
+      }
+    }
+    return ordered.map(m => ({ provider: m.provider, model: m.model, free: m, promptTokens: needs.promptTokens }));
+  }
+
+  /** How many keys a provider takes turns with (KeyPoolProvider) */
+  private keysOf(providerId: string): number {
+    const provider = this.providers.get(providerId);
+    return provider instanceof KeyPoolProvider ? provider.size : 1;
+  }
+
+  private clockNow(): number {
+    return Date.now();
+  }
+
+  /** The thread a request belongs to: its metadata, or the inThread() scope it runs in */
+  private threadOf(request: CompletionRequest): string | undefined {
+    return request.metadata?.threadId ?? threadScope.getStore();
+  }
+
+  /**
+   * Runs `fn` with every model call in it belonging to `threadId`, so a conversation on `free`
+   * stays on one model (the kernel does this for each intent of a thread)
+   */
+  inThread<T>(threadId: string | undefined, fn: () => Promise<T>): Promise<T> {
+    return threadId ? threadScope.run(threadId, fn) : fn();
+  }
+
+  /** A free model answered: its score learns, and the thread stays on it */
+  private freeAnswered(target: Candidate, request: CompletionRequest, measure: { latencyMs?: number; completionTokens?: number }): void {
+    if (!target.free) return;
+    this.freeScorer.succeeded(target.free, measure);
+    const threadId = this.threadOf(request);
+    if (!threadId) return;
+    this.sticky.delete(threadId);
+    this.sticky.set(threadId, { provider: target.provider, model: target.model, at: this.clockNow() });
+    // Forget the oldest threads past a thousand
+    if (this.sticky.size > 1000) this.sticky.delete(this.sticky.keys().next().value!);
+  }
+
+  /** Stops early checks waiting to run */
+  close(): void {
+    for (const timer of this.probes.values()) clearTimeout(timer);
+    this.probes.clear();
+  }
+
+  /** Checks a free model paused by rate limits with a one-token call, and brings it back when it answers */
+  private scheduleRecoveryCheck(target: Candidate, tries = 1): void {
+    const free = target.free;
+    if (!free || !this.recoveryChecks || tries > PROBE_TRIES) return;
+    const key = `${target.provider}/${target.model}`;
+    if (this.probes.has(key)) return;
+    const timer = setTimeout(() => {
+      this.probes.delete(key);
+      void this.recoveryCheck(target, tries);
+    }, PROBE_EVERY_MS);
+    timer.unref?.();
+    this.probes.set(key, timer);
+  }
+
+  private async recoveryCheck(target: Candidate, tries: number): Promise<void> {
+    const free = target.free!;
+    const provider = this.providers.get(target.provider);
+    // Nothing to do when it isn't paused any more, or its allowance is used up anyway
+    if (!provider?.isAvailable() || !this.cooldowns.pauseFor(target) || this.freeUsage.check(free, { keys: this.keysOf(target.provider) })) return;
+    this.freeUsage.recordRequest(free);
+    try {
+      await responseHeaders.run(
+        headers => this.freeUsage.learn(free, headers),
+        () => provider.complete({ messages: [{ role: 'user', content: 'Reply with: ok' }], model: target.model, provider: target.provider, maxTokens: 1, temperature: 0 }),
+      );
+      this.cooldowns.succeeded(target);
+      this.freeScorer.succeeded(free);
+      this.emitEvent('model.recovered', { provider: target.provider, model: target.model, tries });
+    } catch (error) {
+      const failure = classifyModelError(error);
+      const pausedForMs = this.cooldowns.record(target, failure);
+      this.freeScorer.failed(free, failure.kind);
+      if (failure.kind === 'rate_limit' && pausedForMs > PROBE_AFTER_MS) this.scheduleRecoveryCheck(target, tries + 1);
+    }
   }
 
   /** Runs one call to a free model: counts the request and learns the provider's limit headers */
@@ -446,15 +579,19 @@ export class ModelRouter {
   }
 
   /** A free model's stream, counted like countedFree(), with its tokens from the final chunk */
-  private async *countedFreeStream(target: Candidate, chunks: AsyncGenerator<StreamChunk>): AsyncGenerator<StreamChunk> {
+  private async *countedFreeStream(target: Candidate, chunks: AsyncGenerator<StreamChunk>, request: CompletionRequest): AsyncGenerator<StreamChunk> {
     const free = target.free!;
+    const started = Date.now();
     this.freeUsage.recordRequest(free);
     const learn = (headers: Headers) => this.freeUsage.learn(free, headers);
     while (true) {
       // Each step runs where the headers listener can hear the provider's response
       const step = await responseHeaders.run(learn, () => chunks.next());
       if (step.done) return;
-      if (step.value.done && step.value.usage) this.freeUsage.recordTokens(free, step.value.usage.totalTokens);
+      if (step.value.done) {
+        if (step.value.usage) this.freeUsage.recordTokens(free, step.value.usage.totalTokens);
+        this.freeAnswered(target, request, { latencyMs: Date.now() - started, completionTokens: step.value.usage?.completionTokens });
+      }
       yield step.value;
     }
   }
@@ -501,9 +638,14 @@ export class ModelRouter {
     return tryOrder;
   }
 
-  private recordFailure(target: ModelTarget, error: unknown): FailoverAttempt {
+  private recordFailure(target: Candidate, error: unknown): FailoverAttempt {
     const failure = classifyModelError(error);
     const pausedForMs = this.cooldowns.record(target, failure);
+    if (target.free) {
+      // A tool call that couldn't be read is the model's fault, though the request was fine
+      this.freeScorer.failed(target.free, error instanceof BrokenToolCallError ? 'unknown' : failure.kind);
+      if (failure.kind === 'rate_limit' && pausedForMs > PROBE_AFTER_MS) this.scheduleRecoveryCheck(target);
+    }
     this.emitEvent('model.failed', {
       provider: target.provider,
       model: target.model,

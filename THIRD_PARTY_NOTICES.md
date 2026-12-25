@@ -5,7 +5,7 @@ Kernova includes code adapted from the projects below, under their licenses.
 ## FreeLLMAPI
 
 - Project: https://github.com/tashfeenahmed/freellmapi
-- Used in: `packages/core/src/models/tool-call-rescue.ts` (ported). Ideas, but no code, also come from it in `failover.ts` (failure classification) and `free-catalog.ts` (a ranked free-model pool); Kernova's model list and limits are its own.
+- Used in: `packages/core/src/models/tool-call-rescue.ts` (ported) and `packages/core/src/models/free-scoring.ts` (its scoring formula and Beta sampler, ported). Ideas, but no code, also come from it in `failover.ts` (failure classification) and `free-catalog.ts` (a ranked free-model pool); Kernova's model list and limits are its own.
 
 ```
 MIT License
