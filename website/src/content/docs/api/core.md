@@ -139,7 +139,8 @@ if (result.result?.success) {
 | `kernel.agentRegistry` | `AgentRegistry` | Agent management |
 | `kernel.models` | `ModelRouter` | Model routing & completions |
 | `kernel.plugins` | `PluginRegistry` | Plugin & tool management |
-| `kernel.workflows` | `WorkflowEngine` | Multi-step workflow execution |
+| `kernel.workflows` | `WorkflowEngine` | Multi-step workflow execution; runs carry on after a restart |
+| `kernel.durable` | `DurableExecutor` | Multi-step tasks with checkpoints in `kernova.db`; run again with the same `taskId` to carry on |
 | `kernel.identity` | `IdentityManager` | Auth, users, permissions |
 | `kernel.budget` | `BudgetManager` | Token budgets & cost caps |
 | `kernel.scheduler` | `Scheduler` | Cron & one-shot jobs |
@@ -679,9 +680,11 @@ Executes multi-step workflows with support for parallel steps, conditional branc
 ### Key Exports
 
 ```typescript
-import { WorkflowEngine } from '@kernova/core';
-import type { WorkflowEngineConfig, ApprovalHandler } from '@kernova/core';
+import { WorkflowEngine, SqliteWorkflowRunStore, InMemoryWorkflowRunStore } from '@kernova/core';
+import type { WorkflowEngineConfig, ApprovalHandler, WorkflowRunStore } from '@kernova/core';
 ```
+
+The kernel's engine saves each run to `kernova.db` after every top-level step and picks unfinished runs up again on `start()`: done steps aren't run again, the step under way is, and a waiting approval is asked for again. See [Workflows](/concepts/workflows/#runs-survive-a-restart).
 
 
 ### Methods
@@ -690,7 +693,9 @@ import type { WorkflowEngineConfig, ApprovalHandler } from '@kernova/core';
 |--------|-----------|-------------|
 | `define(definition)` | `(def: WorkflowDefinition) => void` | Register a workflow |
 | `execute(definitionId, input?)` | `(id: string, input?: object) => Promise<WorkflowInstance>` | Run a workflow and wait for it to finish |
-| `getInstance(instanceId)` | `(id: string) => WorkflowInstance \| undefined` | A run's status and step results |
+| `getInstance(instanceId)` | `(id: string) => WorkflowInstance \| undefined` | A run's status and step results, also for runs from before a restart |
+| `start(store?)` | `(store?: WorkflowRunStore) => void` | Carry on unfinished runs (the kernel calls it) |
+| `stop()` | `() => void` | Stop saving runs and close the store (the kernel calls it) |
 | `listDefinitions()` | `() => WorkflowDefinition[]` | All registered workflows |
 | `listRunning()` | `() => WorkflowInstance[]` | Runs in progress |
 | `onApproval(handler)` | `(handler: ApprovalHandler) => void` | Decide approval steps in code |

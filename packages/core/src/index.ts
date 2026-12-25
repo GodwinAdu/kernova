@@ -134,6 +134,8 @@ export type {
 
 export { WorkflowEngine } from './workflows/workflow-engine.js';
 export type { WorkflowEngineConfig, ApprovalHandler } from './workflows/workflow-engine.js';
+export { InMemoryWorkflowRunStore, SqliteWorkflowRunStore } from './workflows/workflow-store.js';
+export type { WorkflowRunStore } from './workflows/workflow-store.js';
 
 export { AgentPlanner } from './planning/index.js';
 export type { AgentPlannerConfig } from './planning/index.js';
