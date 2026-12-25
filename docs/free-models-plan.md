@@ -2,13 +2,13 @@
 
 Today a Kernova app can use free models only through a separate FreeLLMAPI server (`provider: 'freellmapi'`), which has to run somewhere the app can reach. Aura ran that way on 8 December: about 20 seconds a turn, and the deployed Aura couldn't use the FreeLLMAPI app on a PC.
 
-This plan builds what FreeLLMAPI does into `@kernova/core`, so any Kernova app routes across free tiers itself, and adds a model on Kernova Cloud that works with no keys at all.
+This plan builds what FreeLLMAPI does into `@kernova/core`, so any Kernova app routes across free tiers itself, and lets apps on Kernova Cloud answer with no keys at all. Kernova pays nothing for models: customers use providers that need no key, or their own free or paid keys.
 
 FreeLLMAPI ([github.com/tashfeenahmed/freellmapi](https://github.com/tashfeenahmed/freellmapi)) is MIT-licensed. Code ported from it keeps its copyright notice in `THIRD_PARTY_NOTICES.md`. Its live model catalog is the author's paid product: Kernova keeps its own list instead (part F7).
 
 Two choices were made before this plan, on 25 December 2026:
 
-- **Customers with no keys** get a default model **Kernova pays for**, with a monthly allowance per plan (part F6). Kernova's own free-tier keys are not shared with customers: the shared limits are tiny (OpenRouter's free models allow 50 requests a day per account), provider terms point against it, and Gemini's free tier uses prompts to improve Google's products.
+- **Kernova pays nothing for models.** Apps with no keys use the providers that need none; free and paid models use the customer's own keys (part F6). Kernova's own free-tier keys are not shared with customers: the shared limits are tiny (OpenRouter's free models allow 50 requests a day per account), provider terms point against it, and Gemini's free tier uses prompts to improve Google's products. (A Kernova-paid default was chosen first, then dropped the same day to keep model costs at zero.)
 - **Providers:** all of FreeLLMAPI's, including the unofficial gateways (part F5, decision 2).
 
 ## What exists, checked on 25 December
@@ -75,18 +75,19 @@ Two choices were made before this plan, on 25 December 2026:
 ### F5. The rest of FreeLLMAPI's providers
 
 - **Ported in batches** from FreeLLMAPI's adapters, each with Kernova's own checked list of its models (F1's rules).
-- **Unofficial gateways** (Puter, api.airforce and others that resell or reverse-engineer other services) are included, but each is **off until the app names it** (`free: { allow: ['puter'] }`), and the docs mark them unofficial (decision 2). They are never used for Kernova's paid default (F6).
+- **Unofficial gateways** (Puter, api.airforce and others that resell or reverse-engineer other services) are included, but each is **off until the app names it** (`free: { allow: ['puter'] }`), and the docs mark them unofficial (decision 2). They are never used for apps that have no keys (F6).
 - **Beyond chat:** embeddings (the router's existing `embed()`), then speech, transcription and images, which are new to core, through the same counting and failover.
 - Search and classifier services are tools, not models: they become built-in tools (`web-search` providers) rather than routes.
 - **Proof:** per batch, a recorded-response test per adapter, and the list's limits with their check dates.
 
-### F6. A default model on Kernova Cloud, no keys needed
+### F6. Free AI on Kernova Cloud, at no cost to Kernova
 
-- **Gateway:** Kernova Cloud runs a Kernova AI gateway on the control plane. It is core's router (F1-F4) with Kernova's **paid** keys for a few low-cost models (decision 3).
-- **Keys stay out of containers:** Kernova's provider keys never enter a customer's container. Each app gets `KERNOVA_AI_URL` and its own token, and core uses them when the app sets no model and no keys. Locally, the same app with no keys says how to add one.
-- **Allowance:** each plan includes a monthly allowance, counted per app, shown on the usage page like the other meters, and stopped (or charged, decision 3) when used up.
-- **Customers' own keys:** free or paid keys added in the dashboard are set as environment variables, and F1-F4 route across them. They are used before the gateway.
-- **Proof:** an app deployed with no AI keys answers; its usage shows on the dashboard; a request over the allowance gets a clear error naming the plan.
+- **No keys:** an app with no AI keys uses the providers that need none (Pollinations, AI Horde, LLM7 and others found in F5), through the same router. It answers from its first deploy, slowly and with weaker models. A line at start and a note on the dashboard say so, and point to free keys.
+- **Free keys, the customer's own:** an AI keys page on the dashboard lists the providers with a free tier, with sign-up links, what each gives, and whether it needs a card. A pasted key is saved as an encrypted environment variable (as other variables are today) and used from the next deploy. With a few free keys, F1-F4 spread requests across them.
+- **Paid models, the customer's own keys:** added on the same page.
+- **Usage:** the dashboard shows which providers served an app's requests and how close each is to its free limits, from the counts the app keeps (F2).
+- **No Kernova keys in customers' apps,** and none behind them: Kernova pays for no model calls.
+- **Proof:** an app deployed with no AI keys answers through a keyless provider; after a Groq key is added on the dashboard, the next deploy's requests go to Groq first; the dashboard shows both.
 
 ### F7. Kernova's own model list updates
 
@@ -98,36 +99,33 @@ Two choices were made before this plan, on 25 December 2026:
 ### F8. Extras, later
 
 - **Fusion:** several models answer and a judge model merges them. Useful only where quality matters more than speed and quota.
-- **Other API shapes on the gateway:** Anthropic `/v1/messages`, Gemini `/v1beta`, Ollama. They let tools like Claude Code use a Kernova app's free models.
+- **Other API shapes on a Kernova app's gateway:** Anthropic `/v1/messages`, Gemini `/v1beta`, Ollama. They let tools like Claude Code use a Kernova app's free models.
 
 ## Order
 
 1. **F1, F2 and F4's tool-call rescue.** That is enough for Aura to drop FreeLLMAPI.
 2. **F3.**
-3. **F6**, in `kernova-host` and `kernova-cloud` as well as here.
+3. **F6**, the dashboard part in `kernova-cloud`.
 4. **F7.**
 5. **F5**, in batches, and F4's cache.
 6. **F8**, if wanted.
 
-Each part is a PR in `kernova`, released as a minor version of the packages it touches. F6 also needs PRs in `kernova-host` and `kernova-cloud`. F2 uses the kernel database added by R1 (#15): F2 comes after R1 is merged.
+Each part is a PR in `kernova`, released as a minor version of the packages it touches. F6 also needs a PR in `kernova-cloud`. F2 uses the kernel database added by R1 (#15): F2 comes after R1 is merged.
 
 ## Decisions
 
-All eight were approved on 25 December 2026, each as recommended. Decision 3's allowance per plan is still to be set by the owner before F6 is built.
+All eight were approved on 25 December 2026, each as recommended. Later that day decisions 3, 4 and 5 were changed so that Kernova pays nothing for models.
 
 1. **Naming:** `model: 'free'`, with the profiles `free:fast`, `free:smart` and `free:tools`. *Recommended.*
 2. **Unofficial gateways:** included (decided 25 December), and *recommended*:
    - each off until the app names it;
    - marked unofficial in the docs;
-   - never used for Kernova's paid default.
+   - never used for apps that have no keys.
 
    They see every prompt sent to them, and can change or disappear without notice.
-3. **The paid default on Kernova Cloud:**
-   - which models (*recommended:* the lowest-cost paid tiers of Gemini Flash-Lite, Groq and Cerebras, checked for price when F6 is built);
-   - the allowance per plan, as tokens per month (*the owner's numbers*);
-   - and what happens past it (*recommended:* stop, with a message to add keys or upgrade, rather than charge).
-4. **Kernova's paid keys stay on the control plane,** behind the gateway, never in a customer's container. *Recommended.*
-5. **Pollinations** (no key) is used only when `NODE_ENV` is not `production`, unless the app allows it by name. One source says its anonymous tier is for non-commercial use. *Recommended.*
+3. **No model costs for Kernova:** apps with no keys use keyless providers; free and paid models use the customer's own keys. No allowance, no gateway with Kernova's keys. *Decided 25 December.*
+4. **Kernova's own free keys are used only for F7's nightly check of the list,** never to serve customers' requests. *Recommended.*
+5. **Keyless providers serve production apps only where their terms allow it.** Each one's terms are checked when it is added; one whose free use is non-commercial (one source says so of Pollinations' anonymous tier) is used outside production only, unless the app allows it by name. *Recommended.*
 6. **The hosted model list is free for everyone,** signed. *Recommended.*
 7. **Several keys per provider** are allowed. The docs say they must be the developer's own keys for one account (an organization's keys, for example), not extra accounts made to get around free limits. *Recommended.*
 8. **Privacy warning:** the docs and `kernova models free` say that free tiers can use prompts for training (Google's terms say so for Gemini's free tier), and production apps print a one-line notice at start when `model: 'free'` uses such a tier. *Recommended.*
@@ -136,5 +134,5 @@ All eight were approved on 25 December 2026, each as recommended. Decision 3's a
 
 - **The list goes stale.** Free tiers change weekly. FreeLLMAPI's author funds daily testing with the paid feed. Kernova's answer is F7's nightly probe, but limits still need a person now and then. Without it, apps quietly get worse models.
 - **Unofficial gateways** can break, change terms or log prompts. Hence off by default.
-- **Cost of the paid default** grows with free customers. The allowance and the per-app count bound it. The usage page shows it before it matters.
-- **Free models are weaker and slower.** `model: 'free'` is for prototypes, personal agents and low-traffic apps. The docs say so, with the paid default and customers' own keys as the way up.
+- **Keyless providers are slow, weak and can disappear.** Apps with no keys depend on them, so the dashboard keeps pointing to free keys, and an app whose keyless providers all fail says to add one.
+- **Free models are weaker and slower.** `model: 'free'` is for prototypes, personal agents and low-traffic apps. The docs say so, with customers' own free and paid keys as the way up.
