@@ -591,6 +591,7 @@ export class KernovaKernel {
     this._conversation.close();
     this.identityManager.close();
     this.budgetStore?.close();
+    this.modelRouter.close();
     this.freeUsage.close();
     await this.memory.stop();
     await this.eventBus.stop();
@@ -849,7 +850,9 @@ export class KernovaKernel {
     // so concurrent intents aren't charged for each other's tokens.
     let measured: IntentResult;
     try {
-      ({ result: measured } = await this.modelRouter.measureUsage(async () => {
+      // Model calls of a thread's intent belong to the thread (free models stay on one model)
+      const intentThread = typeof intent.metadata?.threadId === "string" ? intent.metadata.threadId : undefined;
+      ({ result: measured } = await this.modelRouter.inThread(intentThread, () => this.modelRouter.measureUsage(async () => {
         let result = await this.agents.execute(agent, intent, context, { allowedTools, ...(options.onToken && { onToken: options.onToken }) });
 
         // Phase 3.5: Self-Reflection (per-agent setting overrides the global one)
@@ -891,7 +894,7 @@ export class KernovaKernel {
         }
 
         return result;
-      }, { usage, beforeCall }));
+      }, { usage, beforeCall })));
     } finally {
       this.budgetManager.settle(reservation.id, usage);
     }

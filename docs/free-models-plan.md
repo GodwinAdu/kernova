@@ -80,6 +80,12 @@ Two choices were made before this plan, on 25 December 2026:
 - **Early recovery:** a model paused by a short rate limit is probed with a cheap call and brought back when it answers.
 - **Degraded mode:** when most providers are failing at once, exploration stops and routing uses only the ones still answering.
 - **Proof:** tests of the score (a model at 95% of its daily limit drops below a weaker one with room); a thread keeps its model across five turns.
+- **Built (PR `feat/free-models-f3`), and how it differs:**
+  - **Prior:** a new model starts at Beta(4, 1), about 80% reliable, rather than FreeLLMAPI's Beta(1, 1), so a new app starts with the strongest models.
+  - **Profiles:** smart uses FreeLLMAPI's "smartest" weights, fast "fastest", and tools "balanced".
+  - **The 95% proof** holds for the balanced and fast profiles. Smart weighs strength most, so a strong model keeps first place until about 99% of its limit.
+  - **Memory:** scores live in memory and start fresh after a restart. Free usage counts (F2) do survive restarts.
+  - **Recovery checks** are one-token requests, and they count against the free allowance.
 
 ### F4. Making free models behave
 

@@ -72,6 +72,8 @@ export {
 export type { FreeModel, FreeLimits, FreeProfile, FreeReset, FreeNeeds, FreeChainOptions, FreeProviderInfo } from './free-catalog.js';
 export { KeyPoolProvider } from './key-pool.js';
 export { rescueToolCalls, BrokenToolCallError } from './tool-call-rescue.js';
+export { FreeScorer, PROFILE_WEIGHTS, headroomFactor } from './free-scoring.js';
+export type { ScoreWeights, ScoreParts, ScoreOptions, FreeScorerOptions } from './free-scoring.js';
 export type { RescueResult } from './tool-call-rescue.js';
 export { FreeUsageTracker, InMemoryFreeUsageStore, SqliteFreeUsageStore, parseRateLimitHeaders } from './free-usage.js';
 export type { FreeUsageStore, FreeLimitReached, LearnedLimits, UsageCount, FreeUsageTrackerOptions } from './free-usage.js';

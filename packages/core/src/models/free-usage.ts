@@ -258,6 +258,32 @@ export class FreeUsageTracker {
     return undefined;
   }
 
+  /**
+   * How much of its tightest limit `model` has used, from 0 (idle) to 1 (used up), or null when
+   * it has no limits Kernova knows. `keys` multiplies the allowance, as in check()
+   */
+  usedFraction(model: FreeModel, keys = 1): number | null {
+    const limits = model.limits;
+    const w = this.windows(this.clock(), limits.reset);
+    const key = FreeUsageTracker.keyOf(model);
+    const minute = this.store.get(key, w.minute);
+    const day = this.store.get(key, w.day);
+    const month = this.store.get(key, w.month);
+    const pairs: Array<[number, number | undefined]> = [
+      [minute.requests, limits.requestsPerMinute],
+      [minute.tokens, limits.tokensPerMinute],
+      [day.requests, limits.requestsPerDay],
+      [day.tokens, limits.tokensPerDay],
+      [month.requests, limits.requestsPerMonth],
+    ];
+    let used: number | null = null;
+    for (const [count, limit] of pairs) {
+      if (!limit) continue;
+      used = Math.max(used ?? 0, Math.min(1, count / (limit * Math.max(1, keys))));
+    }
+    return used;
+  }
+
   /** Counts a request sent to `model` (before its answer, as providers count it) */
   recordRequest(model: FreeModel): void {
     this.add(model, { requests: 1, tokens: 0 });

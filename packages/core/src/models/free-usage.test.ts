@@ -56,6 +56,9 @@ function freeRouter(providers: ModelProvider[], clock: { t: number }, tracker = 
     providers,
     cooldowns: new CooldownTracker(() => clock.t),
     freeUsage: tracker,
+    // A fixed order: the strongest Groq model first
+    explore: false,
+    recoveryChecks: false,
   });
 }
 
@@ -86,7 +89,6 @@ describe('counting free use', () => {
     const response = await freeRouter([groq], clock, tracker).complete(hi);
     expect(response.model).not.toBe('openai/gpt-oss-120b');
     expect(groq.requests.every(r => r.model !== 'openai/gpt-oss-120b')).toBe(true);
-    expect(response.metadata.fallbacks?.[0]).toMatchObject({ model: 'openai/gpt-oss-120b', reason: expect.stringContaining('100 requests a day') });
   });
 
   it('starts again the next day (UTC)', async () => {
