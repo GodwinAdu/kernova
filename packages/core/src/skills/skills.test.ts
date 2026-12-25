@@ -120,6 +120,18 @@ describe('SkillLibrary', () => {
     await expect(tools[2].execute({ skill: 'pdf-forms', script: 'reference/fields.md' })).rejects.toThrow(/can be run/);
   });
 
+  it("lets an agent load only its own skills", async () => {
+    const [load, read] = createSkillTools(SkillLibrary.fromDirectories(root));
+    const caller = { agentId: 'a1', agentName: 'Writer', skills: ['brand-voice'] };
+
+    expect(await load.execute({ name: 'brand-voice' }, caller)).toContain('# Skill: brand-voice');
+    await expect(load.execute({ name: 'pdf-forms' }, caller)).rejects.toThrow(/isn't one of Writer's skills\. Its skills: brand-voice/);
+    await expect(read.execute({ skill: 'pdf-forms', path: 'reference/fields.md' }, caller)).rejects.toThrow(/isn't one of/);
+    await expect(load.execute({ name: 'pdf-forms' }, { ...caller, skills: [] })).rejects.toThrow(/Its skills: none/);
+    // Called directly (not by an agent), every skill is allowed
+    expect(await load.execute({ name: 'pdf-forms' })).toContain('# Skill: pdf-forms');
+  });
+
   it('adds the catalog to an agent defined with skills', () => {
     const library = SkillLibrary.fromDirectories(root);
     const { definition } = defineAgent({
@@ -130,5 +142,6 @@ describe('SkillLibrary', () => {
     expect(definition.instructions).toMatch(/^Be kind\.\n\nSKILLS\n/);
     expect(definition.instructions).toContain('- brand-voice: Write in the brand voice.');
     expect(definition.instructions).not.toContain('pdf-forms');
+    expect(definition.metadata.skills).toEqual(['brand-voice']);
   });
 });

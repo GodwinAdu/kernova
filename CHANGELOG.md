@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+
+- **An agent can only load its own Agent Skills.** Before, each agent's prompt listed only its skills, but the skill tools would open any skill in the app if the model asked for it by name. Now they refuse a skill that isn't in the calling agent's `skills`, and tell the model which skills it has
+  - To make that possible, tools now get the calling agent as an optional second argument, `execute(params, caller)`, where `caller` holds `{ agentId, agentName, skills }` (`ToolCaller`). It's set when an agent calls the tool and absent when a tool is called directly, as from a workflow. Existing tools are unaffected
+
+### Added
+
+- **`kernova skill`** creates and checks Agent Skills: `kernova skill new <name> [--description "..."]` writes `skills/<name>/SKILL.md`, `kernova skill list` shows each skill and its description, and `kernova skill validate [folder]` checks them with the framework's own rules, exiting 1 on errors. It also warns about a placeholder description, a name that differs from its folder, and files a `SKILL.md` mentions that aren't in its folder. The CLI now needs `@kernova/core` 2.3.0 or later
+- **`kernova skill add <source>`** installs Agent Skills from a folder, a git URL (`#path` for a folder inside it) or a GitHub folder link, such as `https://github.com/anthropics/skills/tree/main/skills/pdf`. Before installing it shows each skill's whole `SKILL.md`, every file with its size, which files are scripts and every web address the skill mentions, and asks for a yes; `--yes` skips the question and is required when there's no terminal. `--only a,b` picks skills, `--force` replaces installed ones (never replaced otherwise), and links aren't copied. Git is cloned without a shell
+- **New projects start with an Agent Skill.** `create-kernova-app` adds `skills/clear-writing/` (a `SKILL.md` and a reference file) and gives it to the generated agents, and requires `@kernova/framework` and `@kernova/core` 2.3.0 or later, the first versions that load `SKILL.md` folders
+
 ## [2.4.0] — 2026-12-17
 
 Releases: `@kernova/types` 1.3.0, `@kernova/core` 2.4.0, `@kernova/sdk` 2.2.0, `@kernova/framework` 2.4.0, `@kernova/cli` 1.6.0, `create-kernova-app` 1.4.1.
