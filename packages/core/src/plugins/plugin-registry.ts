@@ -34,8 +34,16 @@ export interface ToolDefinition {
   /** Input parameters schema (JSON Schema) */
   parameters: Record<string, unknown>;
 
-  /** The function to execute */
-  execute: (params: Record<string, unknown>) => Promise<unknown>;
+  /** The function to execute. `caller` is set when an agent calls the tool. */
+  execute: (params: Record<string, unknown>, caller?: ToolCaller) => Promise<unknown>;
+}
+
+/** The agent calling a tool, given to the tool's execute() as its second argument */
+export interface ToolCaller {
+  agentId: string;
+  agentName: string;
+  /** The Agent Skills this agent may load (its `skills`); an empty list means none */
+  skills: string[];
 }
 
 /** Middleware hook — intercepts the intent pipeline */
@@ -252,7 +260,7 @@ export class PluginRegistry {
   /**
    * Execute a tool
    */
-  async executeTool(toolId: string, params: Record<string, unknown>): Promise<unknown> {
+  async executeTool(toolId: string, params: Record<string, unknown>, caller?: ToolCaller): Promise<unknown> {
     const tool = this.getTool(toolId);
     if (!tool) {
       throw new Error(`Tool "${toolId}" not found. Available: ${Array.from(this.tools.keys()).join(', ')}`);
@@ -261,7 +269,7 @@ export class PluginRegistry {
     const startTime = Date.now();
 
     try {
-      const result = await tool.execute(params);
+      const result = await (caller ? tool.execute(params, caller) : tool.execute(params));
 
       this.eventBus.publish({
         id: generateId('evt'),

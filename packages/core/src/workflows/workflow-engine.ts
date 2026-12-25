@@ -10,6 +10,11 @@
  * - Compensation (undo on failure)
  * - Long-running process support
  * - Timeout and retry policies
+ *
+ * With a run store (the kernel's kernova.db), runs survive a restart: each is saved after every
+ * top-level step, and on start (or when its workflow is defined again) an unfinished run carries
+ * on from the step it was in. Steps already done aren't run again; the step under way is (at least
+ * once), and an approval that was waiting is asked for again.
  */
 
 import type {
@@ -25,6 +30,7 @@ import { EventBus } from '../events/event-bus.js';
 import { AgentRegistry } from '../agents/agent-registry.js';
 import { PluginRegistry } from '../plugins/plugin-registry.js';
 import { generateId, now } from '../utils.js';
+import { InMemoryWorkflowRunStore, type WorkflowRunStore } from './workflow-store.js';
 
 export interface WorkflowEngineConfig {
   /** Maximum concurrent workflows */
@@ -32,6 +38,12 @@ export interface WorkflowEngineConfig {
 
   /** Default step timeout in ms */
   defaultStepTimeoutMs?: number;
+
+  /** Where runs are kept (default: in memory, lost on restart) */
+  store?: WorkflowRunStore;
+
+  /** Finished runs are forgotten after this many days (default 30) */
+  retentionDays?: number;
 }
 
 /** Approval callback for human-in-the-loop */
@@ -48,8 +60,15 @@ export class WorkflowEngine {
   private eventBus: EventBus;
   private agents: AgentRegistry;
   private plugins: PluginRegistry;
-  private config: Required<WorkflowEngineConfig>;
+  private config: { maxConcurrent: number; defaultStepTimeoutMs: number; retentionDays: number };
   private approvalHandler: ApprovalHandler | null = null;
+  private store: WorkflowRunStore;
+  /** start() was called: unfinished runs carry on as their workflows are defined */
+  private started = false;
+  /** stop() was called: nothing more is saved */
+  private stopped = false;
+  /** Unfinished runs from before a restart, waiting for their workflow's definition */
+  private interrupted = new Map<KernovaId, WorkflowInstance>();
 
   constructor(
     eventBus: EventBus,
@@ -63,7 +82,42 @@ export class WorkflowEngine {
     this.config = {
       maxConcurrent: config.maxConcurrent || 10,
       defaultStepTimeoutMs: config.defaultStepTimeoutMs || 60000,
+      retentionDays: config.retentionDays ?? 30,
     };
+    this.store = config.store ?? new InMemoryWorkflowRunStore();
+  }
+
+  /**
+   * Picks up the runs a restart interrupted (`store` replaces the one closed by an earlier stop()): each carries on once its workflow is defined (now, for
+   * those already defined). Finished runs older than the retention are forgotten.
+   */
+  start(store?: WorkflowRunStore): void {
+    if (this.started) return;
+    if (store) this.store = store;
+    this.started = true;
+    this.stopped = false;
+    if (this.config.retentionDays > 0) this.store.prune(new Date(Date.now() - this.config.retentionDays * 86_400_000).toISOString());
+    for (const run of this.store.unfinished()) {
+      if (this.instances.has(run.id)) continue;
+      if (run.workflowStatus === 'compensating') {
+        // Undoing is not resumed: the run ends failed, saying so
+        run.workflowStatus = 'failed';
+        run.updatedAt = now();
+        run.error = { code: 'INTERRUPTED', message: `${run.error?.message ?? 'The run failed'}; it was stopped while undoing its steps` };
+        this.store.save(run);
+        continue;
+      }
+      this.interrupted.set(run.id, run);
+    }
+    for (const definition of this.definitions.values()) this.resumeFor(definition);
+  }
+
+  /** Stops saving runs (the kernel is stopping): those still going carry on after the next start */
+  stop(): void {
+    this.stopped = true;
+    this.started = false;
+    this.interrupted.clear();
+    this.store.close();
   }
 
   /**
@@ -77,6 +131,28 @@ export class WorkflowEngine {
       name: definition.name,
       steps: definition.steps.length,
     });
+
+    if (this.started) this.resumeFor(definition);
+  }
+
+  /** Carries on the interrupted runs of this workflow, in the background */
+  private resumeFor(definition: WorkflowDefinition): void {
+    for (const run of [...this.interrupted.values()]) {
+      if (run.definitionId !== definition.id) continue;
+      this.interrupted.delete(run.id);
+      const from = typeof run.metadata?.nextStep === 'number' ? run.metadata.nextStep : 0;
+      run.workflowStatus = 'running';
+      run.updatedAt = now();
+      this.instances.set(run.id, run);
+      this.save(run);
+      this.emitEvent('workflow.resumed', { workflowId: run.id, definitionId: definition.id, fromStep: from });
+      void this.run(run, definition, from);
+    }
+  }
+
+  /** Saves a run, unless the engine was stopped */
+  private save(instance: WorkflowInstance): void {
+    if (!this.stopped) this.store.save(instance);
   }
 
   /**
@@ -121,6 +197,7 @@ export class WorkflowEngine {
     };
 
     this.instances.set(instance.id, instance);
+    this.save(instance);
 
     this.emitEvent('workflow.started', {
       workflowId: instance.id,
@@ -128,9 +205,13 @@ export class WorkflowEngine {
       name: definition.name,
     });
 
-    // Execute steps
+    return this.run(instance, definition, 0);
+  }
+
+  /** Runs a workflow's top-level steps from `from` to the end, then saves how it ended */
+  private async run(instance: WorkflowInstance, definition: WorkflowDefinition, from: number): Promise<WorkflowInstance> {
     try {
-      await this.executeSteps(instance, definition.steps);
+      await this.executeSteps(instance, definition.steps, from, true);
 
       instance.workflowStatus = 'completed';
       instance.completedAt = now();
@@ -154,10 +235,15 @@ export class WorkflowEngine {
         error: (error as Error).message,
       });
 
-      // Run compensation for completed steps (reverse order)
+      // Run compensation for completed steps (reverse order), then the run ends failed
+      instance.workflowStatus = 'compensating';
+      this.save(instance);
       await this.compensate(instance, definition.steps);
+      instance.workflowStatus = 'failed';
+      instance.updatedAt = now();
     }
 
+    this.save(instance);
     return instance;
   }
 
@@ -199,7 +285,7 @@ export class WorkflowEngine {
    * Get a workflow instance
    */
   getInstance(id: KernovaId): WorkflowInstance | undefined {
-    return this.instances.get(id);
+    return this.instances.get(id) ?? this.interrupted.get(id) ?? (this.stopped ? undefined : this.store.load(id));
   }
 
   /**
@@ -219,10 +305,17 @@ export class WorkflowEngine {
   /**
    * Execute a sequence of steps
    */
-  private async executeSteps(instance: WorkflowInstance, steps: WorkflowStep[]): Promise<void> {
-    for (let i = 0; i < steps.length; i++) {
+  private async executeSteps(instance: WorkflowInstance, steps: WorkflowStep[], from = 0, top = false): Promise<void> {
+    // A top-level step is saved as done before the next one starts: a restart carries on from there
+    const done = (next: number) => {
+      if (!top) return;
+      instance.metadata = { ...instance.metadata, nextStep: next };
+      instance.updatedAt = now();
+      this.save(instance);
+    };
+    for (let i = from; i < steps.length; i++) {
       const step = steps[i];
-      instance.currentStep = i;
+      if (top) instance.currentStep = i;
       instance.updatedAt = now();
 
       // Check condition
@@ -232,6 +325,7 @@ export class WorkflowEngine {
           status: 'skipped',
           durationMs: 0,
         });
+        done(i + 1);
         continue;
       }
 
@@ -245,6 +339,7 @@ export class WorkflowEngine {
           case 'stop':
             throw new Error(`Step "${step.name}" failed: ${result.error}`);
           case 'continue':
+            done(i + 1);
             continue;
           case 'retry':
             // Simple retry (once)
@@ -258,6 +353,7 @@ export class WorkflowEngine {
             throw new Error(`Step "${step.name}" failed, triggering compensation: ${result.error}`);
         }
       }
+      done(i + 1);
     }
   }
 
@@ -292,7 +388,7 @@ export class WorkflowEngine {
           case 'condition':
             return await this.executeConditionStep(instance, step);
           case 'wait':
-            return await this.executeWaitStep(step);
+            return await this.executeWaitStep(instance, step);
           case 'transform':
             return this.executeTransformStep(instance, step);
           default:
@@ -300,12 +396,17 @@ export class WorkflowEngine {
         }
       })();
 
-      // Apply timeout
+      // Apply timeout (cleared when the step ends, so it doesn't hold the process open)
+      let timer: ReturnType<typeof setTimeout> | undefined;
       const timeoutPromise = new Promise<never>((_, reject) => {
-        setTimeout(() => reject(new Error(`Step "${step.name}" timed out after ${timeoutMs}ms`)), timeoutMs);
+        timer = setTimeout(() => reject(new Error(`Step "${step.name}" timed out after ${timeoutMs}ms`)), timeoutMs);
       });
 
-      output = await Promise.race([executionPromise, timeoutPromise]);
+      try {
+        output = await Promise.race([executionPromise, timeoutPromise]);
+      } finally {
+        clearTimeout(timer);
+      }
 
       const durationMs = Date.now() - startTime;
 
@@ -395,6 +496,7 @@ export class WorkflowEngine {
   private async executeApprovalStep(instance: WorkflowInstance, step: WorkflowStep): Promise<unknown> {
     instance.workflowStatus = 'waiting_approval';
     instance.updatedAt = now();
+    this.save(instance);
 
     this.emitEvent('workflow.approval.requested', {
       workflowId: instance.id,
@@ -417,6 +519,7 @@ export class WorkflowEngine {
 
     instance.workflowStatus = 'running';
     instance.updatedAt = now();
+    this.save(instance);
 
     if (!result.approved) {
       throw new Error(`Approval denied: ${result.reason || 'No reason given'}`);
@@ -455,10 +558,16 @@ export class WorkflowEngine {
     return { branch: 'none', executed: false };
   }
 
-  private async executeWaitStep(step: WorkflowStep): Promise<unknown> {
+  private async executeWaitStep(instance: WorkflowInstance, step: WorkflowStep): Promise<unknown> {
     const durationMs = step.config.waitFor?.durationMs || 0;
     if (durationMs > 0) {
-      await new Promise(resolve => setTimeout(resolve, durationMs));
+      // The deadline is saved with the run: after a restart, only the time left is waited
+      const deadlines = { ...((instance.metadata?.waitUntil as Record<string, number> | undefined) ?? {}) };
+      deadlines[step.id] ??= Date.now() + durationMs;
+      instance.metadata = { ...instance.metadata, waitUntil: deadlines };
+      this.save(instance);
+      const left = deadlines[step.id] - Date.now();
+      if (left > 0) await new Promise(resolve => setTimeout(resolve, left));
     }
     return { waited: durationMs };
   }
@@ -493,7 +602,6 @@ export class WorkflowEngine {
       }
     }
 
-    instance.workflowStatus = 'compensating';
     instance.updatedAt = now();
   }
 

@@ -7,6 +7,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **Budgets hold** (R1 of `docs/runtime-plan.md`).
+  - **Survive a restart:** usage is kept in `<dataDir>/kernova.db` (`SqliteBudgetStore`). An ephemeral kernel keeps it in memory, as before.
+  - **Reset by the clock:** hourly and daily limits start again on their own each hour and day (UTC). Before, nothing called `resetHourly()` or `resetDaily()`, so a reached limit stayed reached until a restart.
+  - **No overrun:** an intent reserves its likely cost before it starts (`budget.reserve()`), so two intents at once can't both take the last of a budget. It is stopped between model calls once it reaches a limit (`budget.guard()`). Before, the budget was checked once before the intent, and a tool loop could use many times the limit.
+  - **Failures are charged:** an intent that fails after using tokens is charged them (`budget.settle()`). Before, only successful intents were charged.
+  - A budget stop fails the intent with `Budget exceeded: <reason>` (`BudgetExceededError`) and is never retried.
+  - `ModelRouter.measureUsage(fn, { usage, beforeCall })` takes the totals to add to and a check run before each model call.
+- **Workflow runs survive a restart.** Before, runs and pending approvals lived only in memory, so a restart lost them. The kernel now saves each run to `kernova.db` after every top-level step and on every approval wait, and `kernel.start()` carries unfinished runs on once their workflow is defined:
+  - steps already done aren't run again; the step under way is run again (at least once);
+  - an approval that was waiting is asked for again and can be answered with `resolveApproval()` as before;
+  - a `wait` step waits only for the time left;
+  - `getInstance()` finds runs from before the restart; finished runs are kept 30 days.
+  - A resumed run publishes `workflow.resumed`. Definitions need a fixed `id` for their runs to carry on.
+  - New exports: `WorkflowRunStore`, `SqliteWorkflowRunStore`, `InMemoryWorkflowRunStore`; `WorkflowEngineConfig.store` and `retentionDays`; `WorkflowEngine.start()` and `stop()`.
+- **A run that undid its steps ends `failed`.** It used to stay `compensating` for ever.
+- **Step timeouts are cleared** when the step ends, so a finished workflow no longer keeps the process alive for up to a minute.
+- **`kernel.durable`**: the `DurableExecutor` is now wired into the kernel, with its checkpoints in `kernova.db` (none are kept when `ephemeral`). Before, it was exported but nothing created it with a database.
+
 ## [2.4.1] — 2026-12-21
 
 Releases: `@kernova/core` 2.4.1, `@kernova/framework` 2.4.1, `@kernova/sdk` 2.2.1.

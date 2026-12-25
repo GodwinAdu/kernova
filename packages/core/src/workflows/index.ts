@@ -7,3 +7,5 @@
 
 export { WorkflowEngine } from './workflow-engine.js';
 export type { WorkflowEngineConfig, ApprovalHandler } from './workflow-engine.js';
+export { InMemoryWorkflowRunStore, SqliteWorkflowRunStore } from './workflow-store.js';
+export type { WorkflowRunStore } from './workflow-store.js';

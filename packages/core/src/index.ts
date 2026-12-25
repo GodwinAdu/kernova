@@ -125,6 +125,7 @@ export type {
   KernovaPlugin,
   NexusPlugin, // deprecated alias of KernovaPlugin
   ToolDefinition,
+  ToolCaller,
   MiddlewareHook,
   MiddlewareContext,
   PluginContext,
@@ -133,6 +134,8 @@ export type {
 
 export { WorkflowEngine } from './workflows/workflow-engine.js';
 export type { WorkflowEngineConfig, ApprovalHandler } from './workflows/workflow-engine.js';
+export { InMemoryWorkflowRunStore, SqliteWorkflowRunStore } from './workflows/workflow-store.js';
+export type { WorkflowRunStore } from './workflows/workflow-store.js';
 
 export { AgentPlanner } from './planning/index.js';
 export type { AgentPlannerConfig } from './planning/index.js';
@@ -348,8 +351,8 @@ export type { PermissionCheck, PermissionResult, Role } from './identity/permiss
 export { SessionManager } from './identity/session-manager.js';
 export type { Session, CreateSessionOptions } from './identity/session-manager.js';
 
-export { BudgetManager } from './governance/budget-manager.js';
-export type { BudgetConfig, IdentityBudget, UsageRecord, BudgetCheckResult } from './governance/budget-manager.js';
+export { BudgetManager, BudgetExceededError, InMemoryBudgetStore, SqliteBudgetStore } from './governance/budget-manager.js';
+export type { BudgetConfig, IdentityBudget, UsageRecord, BudgetCheckResult, BudgetReservation, BudgetStore, BudgetTotals, BudgetManagerOptions } from './governance/budget-manager.js';
 
 export * from './utils.js';
 export { ValidationError, QueueFullError, ConnectorError } from './errors.js';

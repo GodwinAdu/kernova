@@ -42,6 +42,9 @@ export function printHelp(): void {
     dev                 Start frontend + agents with hot reload
                           --free: also run FreeLLMAPI in Docker as a free-model backup
                           --lan:  let phones on this Wi-Fi reach the agents (mobile apps)
+    skill new <name>    Create an Agent Skill (skills/<name>/SKILL.md)
+    skill list|validate List the project's skills, or check them against the standard
+    skill add <source>  Install skills from a folder, git URL or GitHub link, after review
     doctor              Test every configured AI provider
     connect freellmapi  Use free models from a running FreeLLMAPI (desktop app or server)
 

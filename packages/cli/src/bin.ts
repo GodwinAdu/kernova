@@ -13,6 +13,7 @@ import { handleBuild } from './commands/build.js';
 import { handleStart } from './commands/start.js';
 import { handleLogin, handleLogout } from './commands/login.js';
 import { handleAgent } from './commands/agent.js';
+import { handleSkill } from './commands/skill.js';
 import { handleStatus } from './commands/status.js';
 import { handleDeploy } from './commands/deploy.js';
 import { handleServe } from './commands/serve.js';
@@ -34,6 +35,8 @@ const commands: Record<string, (args: string[]) => Promise<void>> = {
   login: handleLogin,
   logout: handleLogout,
   agent: handleAgent,
+  skill: handleSkill,
+  skills: handleSkill,
   status: handleStatus,
   deploy: handleDeploy,
   serve: handleServe,

@@ -24,7 +24,7 @@ For simple one-shot tasks, just use `app.ask()`. Workflows are for complex orche
 import { generateId, now } from '@kernova/core';
 
 kernel.workflows.define({
-  id: generateId('wf_def'),
+  id: 'content-pipeline', // a fixed id, so runs carry on after a restart
   type: 'workflow_definition',
   version: '1.0.0',
   owner: 'system',
@@ -91,6 +91,20 @@ const instance = await kernel.workflows.execute(
 console.log(instance.workflowStatus); // 'completed' or 'failed'
 console.log(instance.stepResults);    // Results from each step
 ```
+
+## Runs survive a restart
+
+Each run is saved to the kernel's database (`<dataDir>/kernova.db`) after every top-level step, and whenever it starts or stops waiting for an approval. When the process restarts, `kernel.start()` picks the unfinished runs up again; each carries on as soon as its workflow is defined (at once, for a workflow defined before `start()`).
+
+- **Steps already done are not run again.** Their results are kept in `stepResults`.
+- **The step that was under way is run again**, from its start. A step can therefore run more than once, so make steps whose effects matter (a payment, an email) safe to repeat, for example by passing an idempotency key.
+- **An approval that was waiting is asked for again.** `getPendingApprovals()` lists it, and `resolveApproval()` answers it as before, with the same workflow and step ids. A handler set with `onApproval()` is called again.
+- **A `wait` step waits only for the time left.** Its deadline is saved with the run.
+- **A run stopped while undoing its steps** isn't undone again: it ends `failed`, with an `INTERRUPTED` error that says so.
+
+Give each definition a **fixed `id`** (not `generateId()`): a run is matched to its workflow by that id, and a run whose workflow is never defined again just waits. Steps inside a `parallel` or `condition` step are saved with the step that holds them, so the whole group runs again.
+
+`kernel.workflows.getInstance(id)` also finds runs from before the restart, finished ones included. Finished runs are forgotten after 30 days. With `ephemeral: true`, runs are kept in memory only. A resumed run publishes `workflow.resumed` with `fromStep`.
 
 ## Human Approval
 
@@ -221,7 +235,9 @@ Limit how many workflows run simultaneously:
 const engine = new WorkflowEngine(eventBus, agents, plugins, {
   maxConcurrent: 5,           // Max 5 workflows at once
   defaultStepTimeoutMs: 60000, // 60s default per step
+  store: new SqliteWorkflowRunStore('./data/runs.db'), // where runs are kept (default: memory)
 });
+engine.start(); // carry on the runs a restart interrupted
 ```
 
 ## Events
@@ -229,6 +245,7 @@ const engine = new WorkflowEngine(eventBus, agents, plugins, {
 Workflows emit events at every stage:
 - `workflow.defined` — New definition registered
 - `workflow.started` — Execution began
+- `workflow.resumed` — A run carried on after a restart
 - `workflow.step.started` / `workflow.step.completed` / `workflow.step.failed`
 - `workflow.approval.requested` — Waiting for human
 - `workflow.completed` / `workflow.failed`

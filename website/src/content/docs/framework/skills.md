@@ -51,6 +51,17 @@ Frontmatter fields:
 
 Keep `SKILL.md` under 500 lines and move detail into reference files: the model reads them only when it needs them. A folder that breaks the rules is skipped with a warning at startup.
 
+The CLI creates and checks skills for you:
+
+```bash
+kernova skill new brand-voice --description "Write in the Acme brand voice. Use for any marketing copy."
+kernova skill list        # every skill in skills/, with its description
+kernova skill validate    # check them against the standard (exits 1 on errors)
+kernova skill add https://github.com/anthropics/skills/tree/main/skills/pdf   # install one, after review
+```
+
+`validate` uses the same checks as the framework, so a skill that passes is one your agents will load. It also warns when a description is still the placeholder, when a name differs from its folder, and when `SKILL.md` mentions a file (such as `reference/banned-words.md`) that isn't in the folder. New projects from `create-kernova-app` start with an example skill, `skills/clear-writing`.
+
 ## Using Skills in Agents
 
 List skill folder names in the agent's `skills`:
@@ -78,6 +89,8 @@ You have skills: folders of instructions, reference files and scripts ...
 
 A skill can also be an npm package with a `SKILL.md` at its root: `skills: ['@acme/skill-brand-voice']`.
 
+An agent can only load the skills in its own `skills` list. If the model asks for another skill in the project by name, the skill tools refuse and tell it which skills it has.
+
 ## Running Skill Scripts
 
 Scripts (`.js`, `.mjs`, `.cjs`, `.py`, `.sh`) can be read but not run unless you turn it on in `kernova.config.ts`:
@@ -93,7 +106,7 @@ export default defineConfig({
 Scripts start in `kernova-data/workspace`, run without a shell, and get only the environment a process needs to start (PATH, TEMP, HOME...), so your API keys stay hidden. They still run with your app's permissions: enable scripts only for skills you wrote or have read. See [`skills` in the config reference](/framework/config-reference#skills).
 
 :::caution
-Treat a skill from someone else like code from someone else. Read its `SKILL.md` and its scripts before you install it: a malicious skill can tell the model to send your data elsewhere.
+Treat a skill from someone else like code from someone else. Read its `SKILL.md` and its scripts before you install it: a malicious skill can tell the model to send your data elsewhere. `kernova skill add` shows you all of it, with the scripts and web addresses marked, before it installs anything.
 :::
 
 ## Skills with the SDK

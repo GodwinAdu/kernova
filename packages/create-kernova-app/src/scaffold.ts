@@ -25,6 +25,7 @@ export function scaffoldProject(options: ScaffoldOptions): void {
     '',
     'agents',
     'agents/tools',
+    'skills/clear-writing/reference',
     'memory',
     'middleware',
     'public',
@@ -67,6 +68,10 @@ export function scaffoldProject(options: ScaffoldOptions): void {
     writeFileSync(join(directory, 'agents', 'assistant.agent.ts'), assistantAgentTemplate());
     writeFileSync(join(directory, 'agents', 'tools', 'web-search.ts'), webSearchToolTemplate());
   }
+
+  // An Agent Skill: only its name and description are in the agents' prompts until a request needs it
+  writeFileSync(join(directory, 'skills', 'clear-writing', 'SKILL.md'), clearWritingSkillTemplate());
+  writeFileSync(join(directory, 'skills', 'clear-writing', 'reference', 'plain-words.md'), plainWordsTemplate());
 
   // Memory
   writeFileSync(join(directory, 'memory', 'conversations.ts'), memoryTemplate());
@@ -154,8 +159,9 @@ export default defineConfig({
 
 function packageJsonTemplate(name: string, framework: string): string {
   const deps: Record<string, string> = {
-    '@kernova/framework': '^2.1.0',
-    '@kernova/core': '^2.1.0',
+    // 2.3.0: Agent Skills (the skills/ folder)
+    '@kernova/framework': '^2.3.0',
+    '@kernova/core': '^2.3.0',
     '@kernova/cli': '^1.3.0',
     'pg': '^8.22.0',
   };
@@ -269,6 +275,43 @@ mobile/.env.local
 
 // ─── Agent Templates ─────────────────────────────────────────────────────────
 
+function clearWritingSkillTemplate(): string {
+  return `---
+name: clear-writing
+description: Write clear, plain answers and messages. Use when the user asks you to write, rewrite, shorten or explain something, or to draft an email or post.
+---
+
+# Clear writing
+
+1. Start with the answer or the main point, in one sentence.
+2. Use short sentences and everyday words. One idea per sentence.
+3. Address the reader as "you". Prefer active verbs ("we fixed it", not "it was fixed").
+4. Cut words that add nothing ("very", "really", "in order to", "it is important to note").
+5. Use a short list only for steps or several separate items.
+6. Before you answer, read reference/plain-words.md and swap any hard word you used for its plain one.
+
+This is an Agent Skill (agentskills.io). Edit it, or add your own with "kernova skill new <name>".
+`;
+}
+
+function plainWordsTemplate(): string {
+  return `# Plain words
+
+| Instead of | Write |
+|---|---|
+| utilize | use |
+| commence | start |
+| facilitate | help |
+| in order to | to |
+| at this point in time | now |
+| prior to | before |
+| subsequently | later |
+| a large number of | many |
+| ascertain | find out |
+| endeavour | try |
+`;
+}
+
 function assistantAgentTemplate(): string {
   return `import { defineAgent } from '@kernova/framework';
 
@@ -282,6 +325,8 @@ export default defineAgent({
     Use your tools when needed to provide better answers.
   \`,
   tools: ['web-search'],
+  // Agent Skills in skills/: the agent loads one when a request needs it
+  skills: ['clear-writing'],
   memory: {
     type: 'conversational',
     ttl: '7d',
@@ -303,6 +348,8 @@ export default defineAgent({
     If you cannot resolve the issue, offer to escalate.
   \`,
   tools: ['search-kb'],
+  // Agent Skills in skills/: the agent loads one when a request needs it
+  skills: ['clear-writing'],
   memory: {
     type: 'conversational',
     ttl: '30d',

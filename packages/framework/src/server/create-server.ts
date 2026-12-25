@@ -280,6 +280,8 @@ export async function createServer(options: ServerOptions = {}) {
   // SKILL.md skills of every agent: one library behind the skill tools, registered once below.
   // Each agent's instructions list only its own skills.
   const skillLibrary = new SkillLibrary();
+  // Route → its SKILL.md skills; the skill tools refuse an agent any skill not in its list
+  const agentSkillNames = new Map<string, string[]>();
   const skillScripts = config.skills?.scripts?.enabled
     ? { ...config.skills.scripts, workDir: config.skills.scripts.workDir ?? (config.builtInTools?.sandboxDir || `${projectRoot}/kernova-data/workspace`) }
     : undefined;
@@ -295,6 +297,7 @@ export async function createServer(options: ServerOptions = {}) {
       if (skills.standard.length) {
         skillLibrary.addSkills(skills.standard);
         extraTools.push(...skillToolNames);
+        agentSkillNames.set(agent.route, skills.standard.map(s => s.name));
       }
       for (const tool of skills.tools) {
         await kernel.plugins.register({
@@ -353,7 +356,10 @@ export async function createServer(options: ServerOptions = {}) {
       owner: 'system',
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
-      metadata: def.reflection ? { reflection: def.reflection } : {},
+      metadata: {
+        ...(def.reflection && { reflection: def.reflection }),
+        ...(agentSkillNames.has(agent.route) && { skills: agentSkillNames.get(agent.route) }),
+      },
       name: def.name,
       description: def.description || `Agent: ${def.name}`,
       capabilities: (def.capabilities || []).map((cap: string) => ({
