@@ -87,6 +87,12 @@ Two choices were made before this plan, on 25 December 2026:
 - **Fixes per provider:** reasoning formats, unsupported options dropped, the models that need a nudge to call tools.
 - **Exact-match cache**, opt-in (`models.cache: true`): an identical request with a low temperature is answered from memory without spending quota.
 - **Proof:** the rescue tests; Aura's agent loop runs on `model: 'free'` with only free keys (the 8 December test, without FreeLLMAPI).
+- **Built so far (PR `feat/free-models-f4`):**
+  - **The rescue:** all six of FreeLLMAPI's formats, with a test for each.
+  - **Applies to every model,** not only free ones: a call must name a tool the request offered, so it's safe.
+  - **Broken calls:** a tool call that can't be read moves the request to the next model.
+  - **Still to do:** the per-provider fixes, and the cache (which comes later in the plan's order).
+  - **Aura run:** needs real free keys, so it waits for the owner.
 
 ### F5. The rest of FreeLLMAPI's providers
 
