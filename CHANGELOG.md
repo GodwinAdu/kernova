@@ -16,6 +16,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - **Requests fit their model:** tool requests go only to models that call tools, images only to models that see, and long prompts only to models with room. When no free model fits, `NoFreeModelError` says which keys to get.
   - **Several keys per provider:** `GROQ_API_KEYS=key1,key2` (the key variable plus `S`, for any provider) makes the keys take turns (`KeyPoolProvider`). A rate-limited or refused key rests while the others answer. The keys must be your own.
   - **`kernova models free`** shows the project's free chain, its limits, and where to get more keys.
+- **The free model list updates itself** (F7 of `docs/free-models-plan.md`).
+  - **Fetching:** Kernova Cloud serves a newer list as a signed file. `FreeModelList` fetches it when an app first uses `free`, then twice a day, and puts it in use only when the signature checks against `FREE_LIST_KEYS` (Ed25519) and the list is newer.
+  - **Refused lists:** a changed, unknown-key, wrongly formatted or future-dated list is refused (`model.free_list_refused`), and the list in use stays.
+  - **Saved copy:** the last good list is kept in `kernova-data/free-models.json` and read at start.
+  - **Unknown providers:** models of providers that this version can't call are left out.
+  - **Turning it off:** `KERNOVA_FREE_MODELS_UPDATE=off` keeps the built-in list, and `KERNOVA_FREE_MODELS_URL` points elsewhere.
+  - **`kernova models free`** shows which list is in use.
 - **Choosing free models well** (F3 of `docs/free-models-plan.md`; scoring ported from FreeLLMAPI, MIT).
   - **Scores:** each free model is scored by reliability (a Beta posterior over its recent results, sampled to explore), speed (measured tokens per second, until then its speed rank) and strength, weighted per profile. The score is cut as the model nears its tightest free limit and while it keeps hitting rate limits.
   - **Order:** trials still come after lasting free tiers. A new model starts as mostly reliable, so a new app begins with the strongest models.

@@ -30,6 +30,7 @@ import { AgentRegistry } from "./agents/agent-registry.js";
 import { ContextEngine } from "./context/context-engine.js";
 import { ModelRouter } from "./models/model-router.js";
 import { FreeUsageTracker, SqliteFreeUsageStore } from "./models/free-usage.js";
+import { FREE_LIST_URL, FreeModelList } from "./models/free-list.js";
 import type { ModelProvider } from "./models/provider.js";
 import { detectProvidersFromCatalog, resolveProviderAlias } from "./models/adapter-registry.js";
 import { PluginRegistry } from "./plugins/plugin-registry.js";
@@ -201,6 +202,8 @@ export class KernovaKernel {
   private readonly budgetStore?: SqliteBudgetStore;
   /** Free models' use against their free limits (in kernova.db unless ephemeral) */
   private readonly freeUsage: FreeUsageTracker;
+  /** The free model list in use (built in, or a newer signed one from Kernova Cloud) */
+  readonly freeList: FreeModelList;
 
   // Autonomy modules
   private readonly _scheduler: Scheduler;
@@ -278,11 +281,34 @@ export class KernovaKernel {
     this.freeUsage = new FreeUsageTracker({
       store: config.ephemeral ? undefined : new SqliteFreeUsageStore(`${dataDir}/kernova.db`),
     });
+    // Newer free model lists come signed from Kernova Cloud; KERNOVA_FREE_MODELS_UPDATE=off keeps the built-in one
+    const freeListEvent = (eventType: string, data: Record<string, unknown>) =>
+      this.eventBus.publish({
+        id: generateId("evt"),
+        eventType,
+        category: "model",
+        severity: eventType.endsWith("refused") ? "warn" : "info",
+        timestamp: now(),
+        subjectId: "free-model-list",
+        subjectType: "model",
+        actorId: "free-model-list",
+        correlationId: generateId("cor"),
+        data,
+        metadata: { schemaVersion: "1.0.0", source: "free-model-list", environment: "development" },
+      });
+    const updates = !config.ephemeral && process.env.KERNOVA_FREE_MODELS_UPDATE !== "off";
+    this.freeList = new FreeModelList({
+      url: updates ? process.env.KERNOVA_FREE_MODELS_URL || FREE_LIST_URL : false,
+      cachePath: config.ephemeral ? undefined : `${dataDir}/free-models.json`,
+      onUpdate: info => freeListEvent("model.free_list_updated", { ...info }),
+      onRefused: reason => freeListEvent("model.free_list_refused", { reason }),
+    });
     this.modelRouter = new ModelRouter({
       routing,
       providers,
       eventBus: this.eventBus,
       freeUsage: this.freeUsage,
+      freeList: this.freeList,
     });
 
     // Memory engine (uses model router for embeddings)

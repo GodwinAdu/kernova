@@ -326,7 +326,7 @@ Bedrock isn't auto-detected from plain AWS credentials; when doctor finds some, 
 
 ## `kernova models free`
 
-Shows the chain `model: { provider: 'free' }` (or `KERNOVA_MODEL=free`) builds from the keys in your environment and `.env` files: each model in the order it's tried, what it can do, and its free limits, then where to get keys for the free providers you haven't set up. It sends no requests.
+Shows the chain `model: { provider: 'free' }` (or `KERNOVA_MODEL=free`) builds from the keys in your environment and `.env` files: each model in the order it's tried, what it can do, and its free limits, then where to get keys for the free providers you haven't set up. It uses the newer list your app saved from Kernova Cloud, when there is one, and says which list it is. It sends no requests.
 
 ```bash
 kernova models free [--profile smart|fast|tools] [--json]
