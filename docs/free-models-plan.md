@@ -113,6 +113,8 @@ Each part is a PR in `kernova`, released as a minor version of the packages it t
 
 ## Decisions
 
+All eight were approved on 25 December 2026, each as recommended. Decision 3's allowance per plan is still to be set by the owner before F6 is built.
+
 1. **Naming:** `model: 'free'`, with the profiles `free:fast`, `free:smart` and `free:tools`. *Recommended.*
 2. **Unofficial gateways:** included (decided 25 December), and *recommended*:
    - each off until the app names it;
