@@ -7,16 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Security
+### Fixed
 
-- **An agent can only load its own Agent Skills.** Before, each agent's prompt listed only its skills, but the skill tools would open any skill in the app if the model asked for it by name. Now they refuse a skill that isn't in the calling agent's `skills`, and tell the model which skills it has
-  - To make that possible, tools now get the calling agent as an optional second argument, `execute(params, caller)`, where `caller` holds `{ agentId, agentName, skills }` (`ToolCaller`). It's set when an agent calls the tool and absent when a tool is called directly, as from a workflow. Existing tools are unaffected
-
-### Added
-
-- **`kernova skill`** creates and checks Agent Skills: `kernova skill new <name> [--description "..."]` writes `skills/<name>/SKILL.md`, `kernova skill list` shows each skill and its description, and `kernova skill validate [folder]` checks them with the framework's own rules, exiting 1 on errors. It also warns about a placeholder description, a name that differs from its folder, and files a `SKILL.md` mentions that aren't in its folder. The CLI now needs `@kernova/core` 2.3.0 or later
-- **`kernova skill add <source>`** installs Agent Skills from a folder, a git URL (`#path` for a folder inside it) or a GitHub folder link, such as `https://github.com/anthropics/skills/tree/main/skills/pdf`. Before installing it shows each skill's whole `SKILL.md`, every file with its size, which files are scripts and every web address the skill mentions, and asks for a yes; `--yes` skips the question and is required when there's no terminal. `--only a,b` picks skills, `--force` replaces installed ones (never replaced otherwise), and links aren't copied. Git is cloned without a shell
-- **New projects start with an Agent Skill.** `create-kernova-app` adds `skills/clear-writing/` (a `SKILL.md` and a reference file) and gives it to the generated agents, and requires `@kernova/framework` and `@kernova/core` 2.3.0 or later, the first versions that load `SKILL.md` folders
+- **Budgets hold** (R1 of `docs/runtime-plan.md`).
+  - **Survive a restart:** usage is kept in `<dataDir>/kernova.db` (`SqliteBudgetStore`). An ephemeral kernel keeps it in memory, as before.
+  - **Reset by the clock:** hourly and daily limits start again on their own each hour and day (UTC). Before, nothing called `resetHourly()` or `resetDaily()`, so a reached limit stayed reached until a restart.
+  - **No overrun:** an intent reserves its likely cost before it starts (`budget.reserve()`), so two intents at once can't both take the last of a budget. It is stopped between model calls once it reaches a limit (`budget.guard()`). Before, the budget was checked once before the intent, and a tool loop could use many times the limit.
+  - **Failures are charged:** an intent that fails after using tokens is charged them (`budget.settle()`). Before, only successful intents were charged.
+  - A budget stop fails the intent with `Budget exceeded: <reason>` (`BudgetExceededError`) and is never retried.
+  - `ModelRouter.measureUsage(fn, { usage, beforeCall })` takes the totals to add to and a check run before each model call.
 
 ## [2.4.0] — 2026-12-17
 
