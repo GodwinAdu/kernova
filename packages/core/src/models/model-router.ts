@@ -34,7 +34,13 @@ import {
   type FailoverAttempt,
   type ModelTarget,
 } from './failover.js';
-import { FREE_PROVIDER, freeTargets, needsOf, NoFreeModelError, parseFreeProfile, FREE_MODELS } from './free-catalog.js';
+import { FREE_PROVIDER, freeChain, needsOf, NoFreeModelError, parseFreeProfile, FREE_MODELS, type FreeModel } from './free-catalog.js';
+import { FreeUsageTracker } from './free-usage.js';
+import { KeyPoolProvider } from './key-pool.js';
+import { responseHeaders } from './http.js';
+
+/** A model to try; `free` when it came from a `free` target, so its free allowance is counted */
+type Candidate = ModelTarget & { free?: FreeModel; promptTokens?: number };
 
 /** A ModelRouter.measureUsage() scope: its usage totals, and what it checks before each model call */
 interface UsageScope {
@@ -60,6 +66,11 @@ export interface ModelRouterConfig {
   eventBus?: EventBus;
   /** Pause bookkeeping for failover (default: a new tracker; pass one to share or to test) */
   cooldowns?: CooldownTracker;
+  /**
+   * Counts free models' use against their free limits, so used-up ones are skipped (default: in
+   * memory; the kernel keeps it in kernova.db)
+   */
+  freeUsage?: FreeUsageTracker;
 }
 
 /** Any model without its own chain */
@@ -76,6 +87,9 @@ export class ModelRouter {
   /** Models and providers paused after failures */
   readonly cooldowns: CooldownTracker;
 
+  /** Free models' use against their free limits */
+  readonly freeUsage: FreeUsageTracker;
+
   /** Cumulative token usage across all requests */
   private totalUsage: TokenUsage = {
     promptTokens: 0,
@@ -91,6 +105,7 @@ export class ModelRouter {
     this.routing = config.routing;
     this.eventBus = config.eventBus;
     this.cooldowns = config.cooldowns ?? new CooldownTracker();
+    this.freeUsage = config.freeUsage ?? new FreeUsageTracker();
 
     for (const provider of config.providers) {
       this.providers.set(provider.id, provider);
@@ -133,8 +148,9 @@ export class ModelRouter {
     this.beforeCall();
     const candidates = this.candidatesFor(request, purpose);
 
-    // One model: no failover, and the same errors as always
-    if (candidates.length === 1) {
+    // One model: no failover, and the same errors as always (a free model goes the long way, to
+    // be counted and skipped when its allowance is used up)
+    if (candidates.length === 1 && !candidates[0].free) {
       const [only] = candidates;
       const provider = this.requireProvider(only.provider);
       try {
@@ -152,7 +168,8 @@ export class ModelRouter {
     for (const target of this.tryOrder(candidates, attempts)) {
       const provider = this.providers.get(target.provider)!;
       try {
-        const response = await provider.complete(this.requestFor(request, target));
+        const response = await this.countedFree(target, () => provider.complete(this.requestFor(request, target)));
+        if (target.free) this.freeUsage.recordTokens(target.free, response.usage.totalTokens);
         this.cooldowns.succeeded(target);
         this.trackUsage(response, purpose);
         if (attempts.length) {
@@ -181,7 +198,7 @@ export class ModelRouter {
     this.beforeCall();
     const candidates = this.candidatesFor(request, purpose);
 
-    if (candidates.length === 1) {
+    if (candidates.length === 1 && !candidates[0].free) {
       const [only] = candidates;
       const provider = this.providers.get(only.provider);
       if (!provider) throw new Error(`Model provider "${only.provider}" not registered.`);
@@ -200,7 +217,8 @@ export class ModelRouter {
       const provider = this.providers.get(target.provider)!;
       let started = false;
       try {
-        for await (const chunk of this.streamFrom(provider, this.requestFor(request, target), purpose)) {
+        const chunks = this.streamFrom(provider, this.requestFor(request, target), purpose);
+        for await (const chunk of target.free ? this.countedFreeStream(target, chunks) : chunks) {
           if (!started) {
             started = true;
             if (attempts.length) this.emitFallback(attempts, target);
@@ -278,17 +296,17 @@ export class ModelRouter {
    * (`{ provider: 'free', model: 'fast' }`) stands for the free models this app has keys for that
    * can take the request, best first (free-catalog.ts).
    */
-  private candidatesFor(request: CompletionRequest, purpose?: ModelPurpose): ModelTarget[] {
+  private candidatesFor(request: CompletionRequest, purpose?: ModelPurpose): Candidate[] {
     const target = this.resolveTarget(purpose, request.provider);
     const primary = { provider: target.provider, model: request.model || target.model || this.defaultModelOf(target.provider) };
     const chain = request.fallbacks ?? this.getFallbacks(primary);
     const seen = new Set<string>();
-    const candidates: ModelTarget[] = [];
+    const candidates: Candidate[] = [];
     const wantsFree = [primary, ...chain].some(t => t.provider === FREE_PROVIDER);
     const needs = wantsFree ? needsOf(request) : undefined;
-    const expanded = [primary, ...chain].flatMap(t => (t.provider === FREE_PROVIDER ? this.freeCandidates(t.model, needs!) : [t]));
+    const expanded: Candidate[] = [primary, ...chain].flatMap(t => (t.provider === FREE_PROVIDER ? this.freeCandidates(t.model, needs!) : [t]));
     for (const t of expanded) {
-      const resolved = { provider: t.provider, model: t.model || this.defaultModelOf(t.provider) };
+      const resolved: Candidate = { ...t, provider: t.provider, model: t.model || this.defaultModelOf(t.provider) };
       const key = `${resolved.provider}/${resolved.model}`;
       if (seen.has(key)) continue;
       seen.add(key);
@@ -302,34 +320,73 @@ export class ModelRouter {
   }
 
   /** The free models for a profile ("", "smart", "fast", "tools") that this app can use */
-  private freeCandidates(profileName: string, needs: ReturnType<typeof needsOf>): ModelTarget[] {
+  private freeCandidates(profileName: string, needs: ReturnType<typeof needsOf>): Candidate[] {
     const profile = parseFreeProfile(profileName);
     if (!profile) throw new Error(`Unknown free model profile "${profileName}". Use free, free:smart, free:fast, or free:tools.`);
-    return freeTargets({ profile, needs, available: id => Boolean(this.providers.get(id)?.isAvailable()) });
+    return freeChain({ profile, needs, available: id => Boolean(this.providers.get(id)?.isAvailable()) })
+      .map(m => ({ provider: m.provider, model: m.model, free: m, promptTokens: needs.promptTokens }));
+  }
+
+  /** Runs one call to a free model: counts the request and learns the provider's limit headers */
+  private async countedFree<T>(target: Candidate, call: () => Promise<T>): Promise<T> {
+    const free = target.free;
+    if (!free) return call();
+    this.freeUsage.recordRequest(free);
+    return responseHeaders.run(headers => this.freeUsage.learn(free, headers), call);
+  }
+
+  /** A free model's stream, counted like countedFree(), with its tokens from the final chunk */
+  private async *countedFreeStream(target: Candidate, chunks: AsyncGenerator<StreamChunk>): AsyncGenerator<StreamChunk> {
+    const free = target.free!;
+    this.freeUsage.recordRequest(free);
+    const learn = (headers: Headers) => this.freeUsage.learn(free, headers);
+    while (true) {
+      // Each step runs where the headers listener can hear the provider's response
+      const step = await responseHeaders.run(learn, () => chunks.next());
+      if (step.done) return;
+      if (step.value.done && step.value.usage) this.freeUsage.recordTokens(free, step.value.usage.totalTokens);
+      yield step.value;
+    }
   }
 
   /**
    * Candidates worth trying, in order. Providers that aren't registered or set up, and models
    * paused for lasting reasons, are recorded in `attempts` as skipped.
    */
-  private tryOrder(candidates: ModelTarget[], attempts: FailoverAttempt[]): ModelTarget[] {
-    const usable: ModelTarget[] = [];
+  private tryOrder(candidates: Candidate[], attempts: FailoverAttempt[]): Candidate[] {
+    const usable: Candidate[] = [];
     for (const target of candidates) {
       const provider = this.providers.get(target.provider);
       if (!provider || !provider.isAvailable()) {
         attempts.push({
-          ...target,
+          provider: target.provider,
+          model: target.model,
           kind: 'unavailable',
           skipped: true,
           message: provider ? `${provider.name} isn't set up` : `provider "${target.provider}" isn't registered`,
         });
         continue;
       }
+      if (target.free) {
+        const keys = provider instanceof KeyPoolProvider ? provider.size : 1;
+        const reached = this.freeUsage.check(target.free, { keys, promptTokens: target.promptTokens });
+        if (reached) {
+          attempts.push({
+            provider: target.provider,
+            model: target.model,
+            kind: 'quota',
+            skipped: true,
+            message: reached.reason,
+            pausedForMs: Math.max(0, reached.untilMs - Date.now()),
+          });
+          continue;
+        }
+      }
       usable.push(target);
     }
     const { tryOrder, skipped } = this.cooldowns.order(usable);
     for (const { target, pause } of skipped) {
-      attempts.push({ ...target, kind: pause.kind, skipped: true, message: pause.reason, pausedForMs: Math.max(0, pause.untilMs - Date.now()) });
+      attempts.push({ provider: target.provider, model: target.model, kind: pause.kind, skipped: true, message: pause.reason, pausedForMs: Math.max(0, pause.untilMs - Date.now()) });
     }
     return tryOrder;
   }
@@ -346,7 +403,8 @@ export class ModelRouter {
       pausedForMs,
     });
     return {
-      ...target,
+      provider: target.provider,
+      model: target.model,
       kind: failure.kind,
       message: failure.message,
       ...(failure.status !== undefined && { status: failure.status }),

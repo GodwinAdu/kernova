@@ -68,6 +68,10 @@ Two choices were made before this plan, on 25 December 2026:
 - **Proof:**
   - with a model limited to 2 requests a minute, the third request in a minute goes to the next model without a call to the first;
   - counts survive a restart.
+- **Built (PR `feat/free-models-f2`), and how it differs:**
+  - **Windows:** counts use fixed minute, day and month windows that end when the provider's allowance starts again (UTC midnight, Pacific midnight for Gemini), rather than sliding ones.
+  - **Keys:** counts are per model, or per provider where its limits are shared. A pool of keys gets each key's allowance, rather than a count per key.
+  - **Headers:** when a provider's headers say nothing is left, the model is skipped until the reset they give. Otherwise the list's numbers stay, so one unusual header can't raise a limit.
 
 ### F3. Choosing well and recovering
 

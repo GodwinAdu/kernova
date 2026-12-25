@@ -2,6 +2,7 @@
  * HTTP helpers shared by the model providers.
  */
 
+import { AsyncLocalStorage } from "node:async_hooks";
 import type { CompletionRequest, ContentPart, ModelMessage, ReasoningEffort, ResponseFormat } from "@kernova/types";
 
 /** Statuses worth retrying: timeouts, rate limits, and transient server errors (529 = Anthropic overloaded) */
@@ -16,6 +17,12 @@ const MAX_RETRY_AFTER_MS = 30_000;
  * Aborting `init.signal` stops both the request and any wait between attempts.
  * After the last attempt the final response is returned as-is for the caller to report.
  */
+/**
+ * Who hears each provider response's headers, for the model call running now: the router sets
+ * one for free models, to learn their x-ratelimit-* headers (free-usage.ts)
+ */
+export const responseHeaders = new AsyncLocalStorage<(headers: Headers) => void>();
+
 export async function fetchWithRetry(
   url: string,
   init: RequestInit,
@@ -32,8 +39,14 @@ export async function fetchWithRetry(
       continue;
     }
 
-    if (!RETRYABLE_STATUS.has(response.status) || attempt >= maxRetries)
+    if (!RETRYABLE_STATUS.has(response.status) || attempt >= maxRetries) {
+      try {
+        responseHeaders.getStore()?.(response.headers);
+      } catch {
+        // A listener's failure never fails the request
+      }
       return response;
+    }
 
     const delay = retryAfterMs(response) ?? backoffMs(attempt);
     if (delay > MAX_RETRY_AFTER_MS) return response;

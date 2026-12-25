@@ -71,6 +71,8 @@ export {
 } from './free-catalog.js';
 export type { FreeModel, FreeLimits, FreeProfile, FreeReset, FreeNeeds, FreeChainOptions, FreeProviderInfo } from './free-catalog.js';
 export { KeyPoolProvider } from './key-pool.js';
+export { FreeUsageTracker, InMemoryFreeUsageStore, SqliteFreeUsageStore, parseRateLimitHeaders } from './free-usage.js';
+export type { FreeUsageStore, FreeLimitReached, LearnedLimits, UsageCount, FreeUsageTrackerOptions } from './free-usage.js';
 
 // Convenience functions
 export {

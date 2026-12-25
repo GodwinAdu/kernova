@@ -85,6 +85,8 @@ kernova models free
 kernova models free --profile tools
 ```
 
+**Limits are counted before sending.** Kernova counts each free model's requests and tokens per minute, day and month, in `kernova-data/kernova.db`, so the counts survive a restart. A model whose allowance is used up is skipped until it starts again, rather than being sent a request the provider will refuse. Kernova also reads what providers say in their `x-ratelimit-*` headers. When a provider says no requests are left, Kernova waits until the reset time it gave. A model with several keys gets each key's allowance. `kernova models free` shows each model's use today. Paid models are never counted.
+
 **Several keys.** `GROQ_API_KEYS=key1,key2` (any provider: the key variable plus `S`) gives a provider several keys that take turns; one that's rate-limited rests while the others answer. They must be your own keys, used as the provider allows; pooling other people's keys breaks most providers' terms.
 
 **Privacy.** Free tiers may keep prompts: on Gemini's free tier Google may use them to improve its products, and people may read them; some OpenRouter free models' hosts log prompts. Don't send private data to free models; use a paid model with your own key for that.
