@@ -125,10 +125,7 @@ kernova dev
 ### Output
 
 ```
-  ╔══════════════════════════════════════╗
-  ║   ◆  K E R N O V A                   ║
-  ║      Intelligent Systems Runtime     ║
-  ╚══════════════════════════════════════╝
+  ◆ K E R N O V A  v1.8.0  ·  dev
 
   → Starting kernova runtime for "my-app"...
 
