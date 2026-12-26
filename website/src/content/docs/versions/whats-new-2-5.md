@@ -90,6 +90,16 @@ kernova skill add https://github.com/anthropics/skills/tree/main/skills/pdf
 
 New projects get an example skill, `skills/clear-writing`.
 
+## A new installer, for every package manager
+
+`create-kernova-app` asks its questions with arrow-key menus, shows your choices to review before it writes anything, installs with the install output in a live panel, and ends with the commands to run:
+
+```bash
+npx create-kernova-app my-app
+```
+
+It installs with the package manager that runs it (npm, pnpm, Yarn or Bun, or the one given with `--pm`) and prints that one's commands. Projects made with pnpm, Yarn 1 and Yarn 4 now install and run: pnpm's install scripts are approved, Yarn uses better-sqlite3's ready-made binaries instead of compiling it, and `kernova dev` finds its own tools whatever the package manager. `--yes` skips the questions. See [Create a Project](/framework/create-project/).
+
 ## Things that now hold
 
 - **Budgets survive a restart,** reset by the clock, and can't be overrun by intents running at once. See [Budgets](/guides/budgets/).

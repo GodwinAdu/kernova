@@ -24,20 +24,6 @@ This page is built from [`CHANGELOG.md`](https://github.com/GodwinAdu/kernova/bl
 | [`create-kernova-app`](https://www.npmjs.com/package/create-kernova-app) | 1.5.0 | Create a full-stack Kernova AI agent app |
 | [`kernova`](https://www.npmjs.com/package/kernova) | 1.0.1 | The Kernova CLI: run `npx kernova` to create, develop, and deploy AI agent apps |
 
-## [Unreleased]
-
-### Fixed
-
-- **`kernova dev` with pnpm** (`@kernova/cli`): the agent backend didn't start ("'tsx' is not recognized"). The CLI ran `npx tsx` through a shell, and pnpm doesn't put a dependency's dependency in the project's `node_modules/.bin`. It now runs its own tsx with Node, and the project's own Next.js the same way, with no shell, so the `DEP0190` warning is gone too. `kernova build` checks `kernova.config.ts` the same way.
-- **`pnpm create kernova-app`** (`create-kernova-app`): the install stopped on pnpm 11 and later (`ERR_PNPM_IGNORED_BUILDS`: esbuild's install script wasn't approved), so `pnpm dev` had nothing to run. A pnpm project now gets a `pnpm-workspace.yaml` approving the install scripts it needs (better-sqlite3, esbuild, sharp, unrs-resolver), in both pnpm 10's and pnpm 11's forms.
-
-- **`yarn create kernova-app`** (Yarn 1 and Yarn 4): the install failed on a computer without a C++ compiler (Windows without Visual Studio). Yarn ignores better-sqlite3's `"gypfile": false` and compiled it from source instead of using its ready-made binaries. A Yarn project now has `.yarnrc` (`ignore-scripts true`, Yarn 1) and `dependenciesMeta` (`built: false`, Yarn 2+), plus `.yarnrc.yml` with `nodeLinker: node-modules` and its own `yarn.lock`. The installer also starts Yarn 2+ on Windows, whose own program is a shim Windows can't run directly.
-- **Slow answers in a Next.js project**: the development proxy gave up after 30 seconds ("socket hang up") while a free model was still answering. New projects set `experimental.proxyTimeout` to 2 minutes.
-
-### Changed
-
-- **A new look for `create-kernova-app`:** the KERNOVA wordmark (shaded in terminals with 24-bit colour), arrow-key menus with a hint for each choice, a package-manager choice with the detected one first, a review of the choices before anything is written, the install's output in a live panel (kept on screen if it fails), and a "ready" box with numbered next steps. It installs with the package manager that runs it (npm, pnpm, Yarn or Bun), or the one given with `--pm`, and prints that one's commands (`pnpm dev`, `pnpm run deploy`). `--yes` skips the questions; with no terminal (CI) it uses the defaults. A name that isn't a valid package name, or a folder that isn't empty, is caught before anything is made. It no longer downloads `@kernova/framework` just to start.
-
 ## [2.5.0] — 2026-12-26
 
 Releases: `@kernova/types` 1.4.0, `@kernova/core` 2.5.0, `@kernova/sdk` 2.3.0, `@kernova/framework` 2.5.0, `@kernova/cli` 1.7.0, `create-kernova-app` 1.5.0, `kernova` 1.0.1, `@kernova/client` 0.1.1, `@kernova/expo` 0.1.1.
@@ -140,6 +126,7 @@ Free models are built in: `free` answers with the free tiers of the providers yo
 
 ### Changed
 
+- **A new look for `create-kernova-app`:** the KERNOVA wordmark (shaded in terminals with 24-bit colour), arrow-key menus with a hint for each choice, a package-manager choice with the detected one first, a review of the choices before anything is written, the install's output in a live panel (kept on screen if it fails), and a "ready" box with numbered next steps. It installs with the package manager that runs it (npm, pnpm, Yarn or Bun), or the one given with `--pm`, and prints that one's commands (`pnpm dev`, `pnpm run deploy`). `--yes` skips the questions; with no terminal (CI) it uses the defaults. A name that isn't a valid package name, or a folder that isn't empty, is caught before anything is made. It no longer downloads `@kernova/framework` just to start.
 - **New projects start on free models.** `create-kernova-app` and `kernova create` set `model: { provider: 'free', model: 'smart' }` instead of OpenAI's `gpt-4o`, and the generated agents use the project's model. `.env.local` no longer has an `OPENAI_API_KEY` placeholder, which made OpenAI look set up with a fake key; it lists free keys to add, in comments. A new project answers with no key while you develop, and `kernova models free` shows which keys give better models. `kernova init`'s `kernova.json` says `free` too. Existing projects don't change.
 - **The docs moved to [docs-app.kernova.site](https://docs-app.kernova.site).** Every package's homepage and README, the CLI's links and the new-project landing page point there, and the SDKs for other languages link to it. The website's own docs now name Kernova Cloud's address, www.kernovacloud.com.
 - `@kernova/client` and `@kernova/expo` are now published by the release workflow, after the other packages.
@@ -149,6 +136,10 @@ Free models are built in: `free` answers with the free tiers of the providers yo
 
 ### Fixed
 
+- **`kernova dev` with pnpm** (`@kernova/cli`): the agent backend didn't start ("'tsx' is not recognized"). The CLI ran `npx tsx` through a shell, and pnpm doesn't put a dependency's dependency in the project's `node_modules/.bin`. It now runs its own tsx with Node, and the project's own Next.js the same way, with no shell, so the `DEP0190` warning is gone too. `kernova build` checks `kernova.config.ts` the same way.
+- **`pnpm create kernova-app`** (`create-kernova-app`): the install stopped on pnpm 11 and later (`ERR_PNPM_IGNORED_BUILDS`: esbuild's install script wasn't approved), so `pnpm dev` had nothing to run. A pnpm project now gets a `pnpm-workspace.yaml` approving the install scripts it needs (better-sqlite3, esbuild, sharp, unrs-resolver), in both pnpm 10's and pnpm 11's forms.
+- **`yarn create kernova-app`** (Yarn 1 and Yarn 4): the install failed on a computer without a C++ compiler (Windows without Visual Studio). Yarn ignores better-sqlite3's `"gypfile": false` and compiled it from source instead of using its ready-made binaries. A Yarn project now has `.yarnrc` (`ignore-scripts true`, Yarn 1) and `dependenciesMeta` (`built: false`, Yarn 2+), plus `.yarnrc.yml` with `nodeLinker: node-modules` and its own `yarn.lock`. The installer also starts Yarn 2+ on Windows, whose own program is a shim Windows can't run directly.
+- **Slow answers in a Next.js project**: the development proxy gave up after 30 seconds ("socket hang up") while a free model was still answering. New projects set `experimental.proxyTimeout` to 2 minutes.
 - **The `kernova`, `create-kernova-app` and `create-kernova` commands are kept when published.** npm 11 removed bin paths written as `./dist/...` from the package it published ("script name … was invalid and removed"), so installing the package could leave no command. The paths are now written as `dist/...`.
 - **Budgets hold** (R1 of `docs/runtime-plan.md`).
   - **Survive a restart:** usage is kept in `<dataDir>/kernova.db` (`SqliteBudgetStore`). An ephemeral kernel keeps it in memory, as before.
