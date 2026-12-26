@@ -295,7 +295,7 @@ export class KernovaKernel {
     this.freeNotice = !restrictedInUse.length
       ? undefined
       : production
-        ? `[Kernova] Free models may use ${restrictedInUse.map((p) => p.name).join(" and ")} (KERNOVA_FREE_ALLOW). Their terms don't clearly allow production use, and strangers may read prompts sent to AI Horde.`
+        ? `[Kernova] Free models may use ${restrictedInUse.map((p) => p.name).join(", ")} in production (KERNOVA_FREE_ALLOW). Their terms don't clearly allow production use${restrictedInUse.some((p) => p.provider === "aihorde") ? ", and strangers may read prompts sent to AI Horde" : ""}.`
         : !firstAvailable
           ? `[Kernova] No AI keys set: using keyless free models (${restrictedInUse.map((p) => p.name).join(", ")}) while developing. They're weak and not private; get a free key with \`kernova models free\`. In production they're off unless named in KERNOVA_FREE_ALLOW.`
           : undefined;

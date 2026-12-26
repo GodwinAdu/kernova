@@ -21,7 +21,7 @@ export const FREE_LIST_KEYS: Readonly<Record<string, string>> = {
 /** Kernova Cloud's own address (www. redirects to it, which would cost every fetch a hop) */
 export const FREE_LIST_URL = 'https://kernovacloud.com/api/free-models';
 /** When FREE_MODELS was written: a hosted list must be newer to replace it */
-export const BUILT_IN_ISSUED_AT = '2026-12-26T00:30:00.000Z';
+export const BUILT_IN_ISSUED_AT = '2026-12-26T01:30:00.000Z';
 /** The list format this version reads */
 export const FREE_LIST_FORMAT = 1;
 
