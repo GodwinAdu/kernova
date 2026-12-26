@@ -84,6 +84,8 @@ export type { ScoreWeights, ScoreParts, ScoreOptions, FreeScorerOptions } from '
 export type { RescueResult } from './models/tool-call-rescue.js';
 export { FreeUsageTracker, InMemoryFreeUsageStore, SqliteFreeUsageStore, parseRateLimitHeaders } from './models/free-usage.js';
 export { InMemoryEmbeddingChoiceStore, SqliteEmbeddingChoiceStore } from './models/embedding-choice.js';
+export { ResponseCache, CACHE_MAX_TEMPERATURE, isCacheable } from './models/response-cache.js';
+export type { ResponseCacheOptions, ResponseCacheStats } from './models/response-cache.js';
 export type { EmbeddingChoice, EmbeddingChoiceStore } from './models/embedding-choice.js';
 export type { FreeUsageStore, FreeLimitReached, LearnedLimits, UsageCount, FreeUsageTrackerOptions } from './models/free-usage.js';
 export type { ModelProvider, MediaFeature, TranscriptionRequest, Transcription, SpeechRequest, SpeechAudio, ImageRequest, GeneratedImage } from './models/provider.js';

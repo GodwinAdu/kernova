@@ -359,6 +359,27 @@ await kernel.models.complete({ messages, tools, cache: true });
 
 `cache: true` marks the stable start of the prompt (tools, system prompt, and the conversation so far) as cacheable. Claude and Bedrock need it; OpenAI, Azure, Gemini, and DeepSeek cache automatically. Cache hits show up in `usage.cachedTokens`, and Claude and Bedrock also report `usage.cacheWriteTokens`.
 
+### Response Cache
+
+Prompt caching makes a repeated prompt cheaper. The response cache skips the call entirely: an identical request is answered from memory. It's off by default. Turn it on in `kernova.config.ts`, or set `KERNOVA_MODEL_CACHE=on` (`off` turns it off whatever the config says):
+
+```typescript
+models: {
+  default: { provider: 'free', model: '' },
+  cache: true,                                  // or { maxEntries: 1000, ttlMs: 10 * 60_000 }
+},
+```
+
+**What it keeps:**
+- **Temperature:** only requests with `temperature` set to 0.2 or less. Higher temperatures, or none set, ask for variety, so those are always sent.
+- **Finished answers:** finish reason `stop` or a tool call; never ones cut short or failed.
+- **Streams too:** a streamed answer is kept, and a streamed request and a plain one answer each other.
+- **Size and time:** `true` keeps 500 answers for an hour, least recently used first out. It's in memory, so a restart empties it.
+
+**Identical** means the same messages, tools, model, temperature and other settings. The agent and thread IDs don't count. A cached answer has `metadata.cached: true` and zero usage: no tokens, cost or free quota were spent, and budgets aren't charged. `kernel.models.responseCacheStats()` gives the hits, misses and entries.
+
+Leave it off when the same request should get a fresh answer each time, for example a prompt that asks for the current time but doesn't include it.
+
 ### Images, Audio, and Files
 
 ```typescript

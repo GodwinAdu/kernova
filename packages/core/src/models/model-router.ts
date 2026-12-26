@@ -50,6 +50,7 @@ import { FreeUsageTracker } from './free-usage.js';
 import { FreeScorer } from './free-scoring.js';
 import { KeyPoolProvider } from './key-pool.js';
 import { InMemoryEmbeddingChoiceStore, type EmbeddingChoiceStore } from './embedding-choice.js';
+import { assembleStream, cacheKey, isCacheable, replayAsStream, ResponseCache, type ResponseCacheStats } from './response-cache.js';
 import { responseHeaders } from './http.js';
 import {
   BrokenToolCallError,
@@ -184,6 +185,8 @@ export class ModelRouter {
   private readonly embedding: Required<Omit<EmbeddingConfig, 'provider'>> & Pick<EmbeddingConfig, 'provider'>;
   /** The provider that embeds for the rest of this process, once one has */
   private embedder?: ModelProvider;
+  /** Answers kept for identical low-temperature requests (routing.cache), when on */
+  private readonly responseCache?: ResponseCache;
   /** The first embedding while it chooses the provider: others wait for it, so only one is chosen */
   private choosingEmbedder?: Promise<unknown>;
 
@@ -207,6 +210,8 @@ export class ModelRouter {
     this.freeAllowed = config.freeAllowed ?? (() => true);
     this.freeScorer = config.freeScorer ?? new FreeScorer();
     this.recoveryChecks = config.recoveryChecks !== false;
+    const cache = config.routing.cache;
+    if (cache) this.responseCache = new ResponseCache(cache === true ? {} : cache);
     this.embedding = {
       provider: config.embedding?.provider,
       store: config.embedding?.store ?? new InMemoryEmbeddingChoiceStore(),
@@ -253,6 +258,30 @@ export class ModelRouter {
     purpose?: ModelPurpose,
   ): Promise<CompletionResponse> {
     purpose ??= request.metadata?.purpose as ModelPurpose | undefined;
+    const key = this.responseCacheKey(request, purpose);
+    if (key) {
+      // A kept answer costs nothing, so no budget check either
+      const kept = this.responseCache!.get(key);
+      if (kept) return kept;
+    }
+    const response = await this.completeFromModels(request, purpose);
+    if (key) this.responseCache!.set(key, response);
+    return response;
+  }
+
+  /** The response cache's counts, when it is on (routing.cache) */
+  responseCacheStats(): ResponseCacheStats | undefined {
+    return this.responseCache?.stats();
+  }
+
+  /** The request's cache key, when the cache is on and the request may use it */
+  private responseCacheKey(request: CompletionRequest, purpose: ModelPurpose | undefined): string | undefined {
+    if (!this.responseCache || !isCacheable(request)) return undefined;
+    const { cache: _cache, ...routing } = this.routing;
+    return cacheKey(request, { purpose, routing });
+  }
+
+  private async completeFromModels(request: CompletionRequest, purpose: ModelPurpose | undefined): Promise<CompletionResponse> {
     this.beforeCall();
     const candidates = this.candidatesFor(request, purpose);
 
@@ -306,6 +335,26 @@ export class ModelRouter {
     purpose?: ModelPurpose,
   ): AsyncGenerator<StreamChunk> {
     purpose ??= request.metadata?.purpose as ModelPurpose | undefined;
+    const key = this.responseCacheKey(request, purpose);
+    if (!key) {
+      yield* this.streamFromModels(request, purpose);
+      return;
+    }
+    const kept = this.responseCache!.get(key);
+    if (kept) {
+      yield* replayAsStream(kept);
+      return;
+    }
+    const chunks: StreamChunk[] = [];
+    for await (const chunk of this.streamFromModels(request, purpose)) {
+      chunks.push(chunk);
+      yield chunk;
+    }
+    const response = assembleStream(chunks);
+    if (response) this.responseCache!.set(key, response);
+  }
+
+  private async *streamFromModels(request: CompletionRequest, purpose: ModelPurpose | undefined): AsyncGenerator<StreamChunk> {
     this.beforeCall();
     const candidates = this.candidatesFor(request, purpose);
 

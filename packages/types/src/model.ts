@@ -301,6 +301,9 @@ export interface CompletionResponse {
 
     /** Models that failed (or were skipped) before this one answered, when failover happened */
     fallbacks?: Array<{ provider: string; model: string; reason: string }>;
+
+    /** Answered from the response cache (models.cache): no model was called, and nothing spent */
+    cached?: boolean;
   };
 }
 
@@ -403,4 +406,10 @@ export interface ModelRoutingConfig {
     provider: ModelProviderId;
     model: string;
   }>>;
+  /**
+   * Exact-match response cache: an identical request with temperature 0.2 or less is answered
+   * from memory, without a model call. `true` keeps 500 answers for an hour. Off by default;
+   * KERNOVA_MODEL_CACHE=on turns it on too
+   */
+  cache?: boolean | { maxEntries?: number; ttlMs?: number };
 }
