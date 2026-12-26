@@ -151,6 +151,9 @@ Two choices were made before this plan, on 25 December 2026:
 
 - **Fusion:** several models answer and a judge model merges them. Useful only where quality matters more than speed and quota.
 - **Other API shapes on a Kernova app's gateway:** Anthropic `/v1/messages`, Gemini `/v1beta`, Ollama. They let tools like Claude Code use a Kernova app's free models.
+  - **Built, 26 December:** the model API under `/models` on the gateway, off until `gateway.models` turns it on, since it spends the app's keys and quota.
+    - **Formats:** OpenAI, Anthropic (Claude Code: `ANTHROPIC_BASE_URL=<app>/models`), Gemini and Ollama, with streaming, tools and images in each.
+    - **Model names:** `free`, `free:fast` and `groq:<model>` name the app's models; any other name is the app's default model.
 
 ## Order
 

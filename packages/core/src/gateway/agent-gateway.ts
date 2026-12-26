@@ -19,6 +19,7 @@ import type { KernovaId, KernovaEvent } from '@kernova/types';
 import type { EventBus } from '../events/event-bus.js';
 import type { KernovaKernel } from '../kernel.js';
 import { generateId, now } from '../utils.js';
+import { isModelApiPath, MODEL_API_PREFIX, ModelApi, type ModelApiOptions } from './model-api/index.js';
 
 export interface GatewayAuthConfig {
   /** Bearer tokens that grant access (default: KERNOVA_API_KEY from the environment, if set) */
@@ -39,6 +40,12 @@ export interface GatewayConfig {
   cors?: boolean | string[];     // default: false
   /** Request body size limit in bytes */
   maxBodyBytes?: number;         // default: 1MB
+  /**
+   * The model API under /models: the app's models in OpenAI, Anthropic, Gemini and Ollama
+   * formats, so tools like Claude Code can use them. Off by default: it spends the app's model
+   * keys and free quota, for anyone with a gateway token
+   */
+  models?: boolean | ModelApiOptions;
 }
 
 const DEFAULT_CONFIG: Required<GatewayConfig> = {
@@ -47,6 +54,7 @@ const DEFAULT_CONFIG: Required<GatewayConfig> = {
   auth: {},
   cors: false,
   maxBodyBytes: 1_048_576,
+  models: false,
 };
 
 export class AgentGateway {
@@ -127,7 +135,7 @@ export class AgentGateway {
         res.setHeader('Access-Control-Allow-Origin', this.config.cors === true ? '*' : origin);
         res.setHeader('Vary', 'Origin');
         res.setHeader('Access-Control-Allow-Methods', 'GET, POST, DELETE, OPTIONS');
-        res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+        res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, x-api-key, x-goog-api-key, anthropic-version, anthropic-beta');
       }
       if (method === 'OPTIONS') { res.writeHead(204); res.end(); return; }
     }
@@ -144,7 +152,7 @@ export class AgentGateway {
         this.sendJson(res, 403, { error: 'Origin not allowed' });
         return;
       }
-      if (!this.authenticate(req)) {
+      if (!this.authenticate(req, isModelApiPath(pathname))) {
         this.sendJson(res, 401, { error: 'Unauthorized' });
         return;
       }
@@ -153,7 +161,10 @@ export class AgentGateway {
     try {
       const query = new URLSearchParams(queryString || '');
 
-      if (pathname === '/health' && method === 'GET') {
+      const modelApi = this.modelApi();
+      if (modelApi && isModelApiPath(pathname)) {
+        await this.handleModelApi(modelApi, req, res, method, pathname, query);
+      } else if (pathname === '/health' && method === 'GET') {
         await this.handleHealth(res);
       } else if (pathname === '/v1/intents' && method === 'POST') {
         await this.handleIntentSubmit(req, res);
@@ -278,6 +289,37 @@ export class AgentGateway {
         total_tokens: 0,
       },
     });
+  }
+
+  private _modelApi?: { options: GatewayConfig['models']; api: ModelApi };
+
+  /** The model API, when the `models` option turns it on */
+  private modelApi(): ModelApi | undefined {
+    const options = this.config.models;
+    if (!options) return undefined;
+    if (this._modelApi?.options !== options) {
+      this._modelApi = { options, api: new ModelApi(this.kernel.models, options === true ? {} : options) };
+    }
+    return this._modelApi.api;
+  }
+
+  private async handleModelApi(api: ModelApi, req: IncomingMessage, res: ServerResponse, method: string, pathname: string, query: URLSearchParams): Promise<void> {
+    let body: Record<string, unknown> | null = null;
+    if (method === 'POST') {
+      const raw = await this.readRawBody(req, api.maxBodyBytes);
+      if (raw === null) {
+        this.sendJson(res, 413, { error: 'Request body too large' });
+        return;
+      }
+      try {
+        const parsed = JSON.parse(raw);
+        body = parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : null;
+      } catch {
+        body = null;
+      }
+    }
+    const handled = await api.handle({ method, path: pathname.slice(MODEL_API_PREFIX.length), query, body, headers: req.headers }, res);
+    if (!handled) this.sendJson(res, 404, { error: 'Not found' });
   }
 
   private async handleWebhook(req: IncomingMessage, res: ServerResponse, path: string): Promise<void> {
@@ -694,13 +736,21 @@ export class AgentGateway {
     return cors === true || (Array.isArray(cors) && cors.includes(origin));
   }
 
-  private authenticate(req: IncomingMessage): boolean {
+  /** `keyHeaders`: also take the token from x-api-key or x-goog-api-key (Anthropic and Gemini clients send it there) */
+  private authenticate(req: IncomingMessage, keyHeaders = false): boolean {
     if (this.config.auth.allowAnonymous) return true;
 
     const authHeader = req.headers.authorization;
-    if (!authHeader?.startsWith('Bearer ')) return false;
+    const fromHeader = (name: string) => {
+      const value = req.headers[name];
+      return typeof value === 'string' && value ? value : undefined;
+    };
+    const given = authHeader?.startsWith('Bearer ')
+      ? authHeader.slice(7)
+      : keyHeaders ? fromHeader('x-api-key') ?? fromHeader('x-goog-api-key') : undefined;
+    if (!given) return false;
 
-    const token = Buffer.from(authHeader.slice(7));
+    const token = Buffer.from(given);
     return this.tokens().some((t) => {
       const expected = Buffer.from(t);
       return expected.length === token.length && timingSafeEqual(expected, token);
@@ -717,14 +767,14 @@ export class AgentGateway {
     }
   }
 
-  private async readRawBody(req: IncomingMessage): Promise<string | null> {
+  private async readRawBody(req: IncomingMessage, limit = this.config.maxBodyBytes): Promise<string | null> {
     return new Promise((resolve) => {
       const chunks: Buffer[] = [];
       let size = 0;
 
       req.on('data', (chunk: Buffer) => {
         size += chunk.length;
-        if (size > this.config.maxBodyBytes) {
+        if (size > limit) {
           resolve(null);
           return;
         }
