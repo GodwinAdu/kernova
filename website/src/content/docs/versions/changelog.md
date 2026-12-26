@@ -33,7 +33,7 @@ This page is built from [`CHANGELOG.md`](https://github.com/GodwinAdu/kernova/bl
 
 ### Changed
 
-- **A new look for `create-kernova-app`:** arrow-key menus, a spinner with the time spent installing, and a "Next steps" box. It installs with the package manager that runs it (npm, pnpm, Yarn or Bun), or the one given with `--pm`, and prints that one's commands (`pnpm dev`, `pnpm run deploy`). `--yes` skips the questions; with no terminal (CI) it uses the defaults. A name that isn't a valid package name, or a folder that isn't empty, is caught before anything is made. It no longer downloads `@kernova/framework` just to start.
+- **A new look for `create-kernova-app`:** the KERNOVA wordmark (shaded in terminals with 24-bit colour), arrow-key menus with a hint for each choice, a package-manager choice with the detected one first, a review of the choices before anything is written, the install's output in a live panel (kept on screen if it fails), and a "ready" box with numbered next steps. It installs with the package manager that runs it (npm, pnpm, Yarn or Bun), or the one given with `--pm`, and prints that one's commands (`pnpm dev`, `pnpm run deploy`). `--yes` skips the questions; with no terminal (CI) it uses the defaults. A name that isn't a valid package name, or a folder that isn't empty, is caught before anything is made. It no longer downloads `@kernova/framework` just to start.
 
 ## [2.5.0] — 2026-12-26
 

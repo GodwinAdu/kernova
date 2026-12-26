@@ -59,11 +59,11 @@ export function pnpmWorkspaceYaml(): string {
 }
 
 /**
- * Runs the install in `cwd`, output kept (shown when it fails). When pnpm, Yarn or Bun started
+ * Runs the install in `cwd`, output kept (shown when it fails) and each line given to `onLine`. When pnpm, Yarn or Bun started
  * create-kernova-app, npm_execpath is its own program: that one runs, so a package manager that
  * isn't on PATH (Corepack, `pnpm dlx`) still works.
  */
-export function install(pm: PackageManager, cwd: string, extraArgs: string[] = [], env: NodeJS.ProcessEnv = process.env): Promise<{ ok: boolean; output: string }> {
+export function install(pm: PackageManager, cwd: string, extraArgs: string[] = [], env: NodeJS.ProcessEnv = process.env, onLine?: (line: string) => void): Promise<{ ok: boolean; output: string }> {
   const args = pm === 'yarn' ? [...extraArgs] : ['install', ...extraArgs];
   const execPath = env.npm_execpath;
   const own = execPath && existsSync(execPath) && detectPackageManager(env) === pm ? execPath : undefined;
@@ -76,8 +76,14 @@ export function install(pm: PackageManager, cwd: string, extraArgs: string[] = [
   return new Promise(resolve => {
     let output = '';
     const child = spawn(command as string, commandArgs as string[], { cwd, shell: shell as boolean, env, windowsHide: true });
-    child.stdout?.on('data', d => { output += d; });
-    child.stderr?.on('data', d => { output += d; });
+    const take = (d: Buffer) => {
+      const text = d.toString();
+      output += text;
+      // Each line as it comes (progress lines end in \r), for the installer's live log
+      if (onLine) for (const line of text.split(/\r?\n|\r/)) if (line.trim()) onLine(line.trimEnd());
+    };
+    child.stdout?.on('data', take);
+    child.stderr?.on('data', take);
     child.on('error', err => resolve({ ok: false, output: `${output}${err.message}` }));
     child.on('close', code => resolve({ ok: code === 0, output }));
   });
