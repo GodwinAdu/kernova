@@ -3,8 +3,6 @@ title: "Step 3: Build the Analyzer"
 description: "Create an agent that extracts insights and patterns from research."
 ---
 
-# Step 3: Build the Analyzer Agent
-
 The Analyzer takes raw research and turns it into **actionable insights**. It's the bridge between "here are facts" and "here's what they mean."
 
 ## Create the Agent

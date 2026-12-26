@@ -3,8 +3,6 @@ title: "Advanced Intelligence"
 description: "Make Aura truly intelligent — learning from corrections, cross-context reasoning, and connecting dots across your life."
 ---
 
-# Part 11: Advanced Intelligence
-
 This is what separates a chatbot from a personal AI. Aura doesn't just respond — she **learns**, **connects**, and **improves** permanently.
 
 ## What You'll Build

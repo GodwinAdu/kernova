@@ -1,8 +1,8 @@
 /**
  * Kernova versions for the version menu and the Versions pages.
  *
- * The current version is read from @kernova/core's package.json at build time, so the menu
- * follows each release on its own. When you release a new minor or major version, add the one it
+ * The current version is in src/data/release.json, which scripts/changelog-page.mjs writes from
+ * @kernova/core's package.json, so the menu follows each release on its own. When you release a new minor or major version, add the one it
  * replaces to OLDER_DOCS (its last tag), so its docs stay one click away.
  */
 import { readFileSync } from 'node:fs';
@@ -20,12 +20,11 @@ export const OLDER_DOCS = [
 /** The docs of a tag, as Markdown on GitHub */
 export const docsAtTag = tag => `${REPO}/tree/${tag}/website/src/content/docs`;
 
-/** @kernova/core's version in this checkout, e.g. "2.5.0" */
+/** The latest version, e.g. "2.5.0": src/data/release.json, written from @kernova/core's package.json */
 export function currentVersion() {
   try {
     // Builds run in website/; this file is bundled elsewhere, so not relative to it
-    const path = join(process.cwd(), '..', 'packages', 'core', 'package.json');
-    return JSON.parse(readFileSync(path, 'utf8')).version;
+    return JSON.parse(readFileSync(join(process.cwd(), 'src', 'data', 'release.json'), 'utf8')).version ?? undefined;
   } catch {
     return undefined;
   }

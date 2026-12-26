@@ -3,8 +3,6 @@ title: "Multi-Agent Teams: Introduction"
 description: "Build a team of AI agents that collaborate like a real development team."
 ---
 
-# Tutorial: Build a Multi-Agent Coding Team
-
 In this tutorial, you'll build a team of AI agents that work together like a real software development team:
 
 - **Senior Developer** (Lead) — Decomposes tasks, assigns work, reviews code

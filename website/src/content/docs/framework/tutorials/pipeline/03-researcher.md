@@ -3,8 +3,6 @@ title: "Step 2: Build the Researcher"
 description: "Create an agent that searches the web and compiles findings."
 ---
 
-# Step 2: Build the Researcher Agent
-
 The Researcher is the first agent in our pipeline. Its job: find accurate, current information on any topic.
 
 ## Create the Agent

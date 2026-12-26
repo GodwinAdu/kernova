@@ -3,8 +3,6 @@ title: "DevOps Agent — Introduction"
 description: "Build an autonomous agent that monitors infrastructure and responds to incidents."
 ---
 
-# Build an Autonomous DevOps Agent
-
 **Difficulty:** Advanced  
 **Time:** 45-60 minutes  
 **Prerequisites:** Complete the Personal Assistant and Research Pipeline tutorials

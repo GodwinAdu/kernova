@@ -3,8 +3,6 @@ title: Protocol Overview
 description: The Kernova Protocol — an open standard for intelligent systems.
 ---
 
-# Kernova Protocol
-
 The Kernova Protocol (NP) is an open specification for building, operating, and governing intelligent systems. It defines how intents, agents, memory, events, tools, and identity communicate and interoperate.
 
 ## Documents

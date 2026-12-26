@@ -3,8 +3,6 @@ title: "Temporal Intelligence & Adaptive Style"
 description: "Make Aura understand time patterns, predict user needs, adapt communication style, and generate smart summaries."
 ---
 
-# Part 12: Temporal Intelligence, Adaptive Style & Smart Summaries
-
 This part covers the final three intelligence systems that make Aura feel truly personal — she understands your rhythms, mirrors your style, and produces actionable reports.
 
 ## What You'll Build

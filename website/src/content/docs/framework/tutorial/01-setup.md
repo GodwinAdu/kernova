@@ -3,8 +3,6 @@ title: "Tutorial: Build a Support Bot"
 description: "Step 1 — Set up your project and understand the file structure."
 ---
 
-# Build a Support Bot with Kernova
-
 In this tutorial, you'll build a **customer support bot** from scratch — a real application with:
 
 - A chat interface where users ask questions

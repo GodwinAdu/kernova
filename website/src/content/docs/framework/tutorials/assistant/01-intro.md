@@ -3,8 +3,6 @@ title: "Personal AI Assistant — Introduction"
 description: "What we're building and why this tutorial matters."
 ---
 
-# Build a Personal AI Assistant
-
 In this tutorial, you'll build **Nova** — a personal AI assistant that:
 
 - Remembers your name, preferences, and past conversations
