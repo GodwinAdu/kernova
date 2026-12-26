@@ -332,6 +332,7 @@ export class AnthropicProvider implements ModelProvider {
       provider: 'anthropic',
       model,
       finishReason: mapStopReason(stopReason),
+      ...(!stopReason && { unfinished: true }),
       usage: mapUsage(usage),
       toolCalls: toolBlocks.size > 0
         ? [...toolBlocks.values()].map(b => ({ id: b.id, name: b.name, arguments: parseToolArguments(b.json) }))

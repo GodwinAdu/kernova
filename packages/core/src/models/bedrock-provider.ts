@@ -382,6 +382,7 @@ export class BedrockProvider implements ModelProvider {
       provider: this.id,
       model,
       finishReason: viaTool ? 'stop' : mapStopReason(stopReason),
+      ...(!stopReason && { unfinished: true }),
       usage,
       toolCalls: toolCalls.length > 0 ? toolCalls : undefined,
       ...(toolCalls.length > 0 && replay.length > 0 && { providerData: { [this.id]: { reasoning: replay } } }),

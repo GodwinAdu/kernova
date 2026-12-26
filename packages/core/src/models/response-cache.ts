@@ -9,6 +9,7 @@
 
 import { createHash } from 'node:crypto';
 import type { CompletionRequest, CompletionResponse, StreamChunk } from '@kernova/types';
+import { jsonFormatOf, parseJsonContent } from './http.js';
 
 /** Requests above this temperature vary from call to call, so their answers aren't kept */
 export const CACHE_MAX_TEMPERATURE = 0.2;
@@ -101,14 +102,20 @@ export class ResponseCache {
   }
 }
 
-/** A streamed answer as one response (for the cache) */
-export function assembleStream(chunks: StreamChunk[]): CompletionResponse | undefined {
+/**
+ * A streamed answer as one response (for the cache), as complete() would have given it: with
+ * `parsed` for JSON requests. None for a stream that stopped early, or ended without the provider
+ * saying why (it may have been cut off)
+ */
+export function assembleStream(chunks: StreamChunk[], request: CompletionRequest): CompletionResponse | undefined {
   const last = chunks.at(-1);
-  if (!last?.done) return undefined;
+  if (!last?.done || last.unfinished) return undefined;
   const reasoning = chunks.map(c => c.reasoning ?? '').join('');
   const withModel = [...chunks].reverse().find(c => c.provider || c.model);
+  const content = chunks.map(c => c.content).join('');
   return {
-    content: chunks.map(c => c.content).join(''),
+    content,
+    ...(jsonFormatOf(request) && { parsed: parseJsonContent(content) }),
     provider: withModel?.provider ?? '',
     model: withModel?.model ?? '',
     usage: last.usage ?? { promptTokens: 0, completionTokens: 0, totalTokens: 0 },

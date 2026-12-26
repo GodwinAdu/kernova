@@ -31,6 +31,12 @@ export interface StreamChunk {
   /** Finish reason (only in final chunk) */
   finishReason?: 'stop' | 'length' | 'error' | 'tool_call';
 
+  /**
+   * The stream ended without the provider saying why (only in final chunk): it may have been cut
+   * off, so `finishReason` is a guess. Such answers aren't kept by the response cache
+   */
+  unfinished?: boolean;
+
   /** Reasoning text in this chunk, when the provider streams it */
   reasoning?: string;
 

@@ -285,13 +285,14 @@ export class OllamaProvider implements ModelProvider {
       reader.releaseLock();
     }
 
-    // Final chunk if not already sent
+    // Final chunk if not already sent: the stream ended without Ollama's own done line
     yield {
       content: '',
       done: true,
       provider: 'ollama',
       model,
       finishReason: toolCalls.length ? 'tool_call' : 'stop',
+      unfinished: true,
       toolCalls: toolCalls.length ? toolCalls : undefined,
     };
   }
