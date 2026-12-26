@@ -59,6 +59,29 @@ export function pnpmWorkspaceYaml(): string {
 }
 
 /**
+ * .yarnrc for Yarn 1: no install scripts. Yarn 1 ignores `"gypfile": false` and compiles
+ * better-sqlite3 from source (node-gyp, which needs Visual Studio on Windows and a compiler
+ * elsewhere), although it ships ready-made binaries for every platform; npm, pnpm, Bun and Yarn 2+
+ * use those. The other packages work without their scripts (esbuild and sharp come as platform
+ * packages). Yarn 2+ doesn't read this file.
+ */
+export function yarnrc(): string {
+  return [
+    '# Yarn 1 would compile better-sqlite3 from source (it ignores "gypfile": false); its ready-made binaries are used instead',
+    'ignore-scripts true',
+    '',
+  ].join('\n');
+}
+
+/**
+ * .yarnrc.yml for Yarn 2+: a node_modules folder (Plug'n'Play's default doesn't work with Next.js
+ * and the CLI's tools). Yarn 1 doesn't read this file.
+ */
+export function yarnrcYml(): string {
+  return 'nodeLinker: node-modules\n';
+}
+
+/**
  * Runs the install in `cwd`, output kept (shown when it fails) and each line given to `onLine`. When pnpm, Yarn or Bun started
  * create-kernova-app, npm_execpath is its own program: that one runs, so a package manager that
  * isn't on PATH (Corepack, `pnpm dlx`) still works.
@@ -67,7 +90,11 @@ export function install(pm: PackageManager, cwd: string, extraArgs: string[] = [
   const args = pm === 'yarn' ? [...extraArgs] : ['install', ...extraArgs];
   const execPath = env.npm_execpath;
   const own = execPath && existsSync(execPath) && detectPackageManager(env) === pm ? execPath : undefined;
-  const [command, commandArgs, shell] = own
+  // Yarn 2+ gives a shim without an extension (yarn, with yarn.cmd beside it), which Windows can't start
+  const ownCmd = own && process.platform === 'win32' && !/\.(exe|[cm]?js)$/i.test(own) && existsSync(`${own}.cmd`) ? `${own}.cmd` : undefined;
+  const [command, commandArgs, shell] = ownCmd
+    ? [[`"${ownCmd}"`, ...args].join(' '), [], true]
+    : own
     ? /\.[cm]?js$/.test(own)
       ? [process.execPath, [own, ...args], false]
       : [own, args, false]

@@ -13,7 +13,16 @@ npm run dev
 
 It asks what you want (the name, the frontend, a starting point, the package manager, whether to install and to make a Git repository; arrow keys to choose, Enter to confirm), shows your choices to review, then creates the project, installs its dependencies with the installer's output in a live panel, and makes a Git repository with a first commit. It ends with the commands to run. Open http://localhost:3000: the chat answers with free models, no API key needed.
 
-Pick your package manager with the menu above a command block: the project is made with the one that runs `create-kernova-app`. With pnpm, Yarn or Bun it installs with that one, and the commands it prints are its own (`pnpm dev`). A pnpm project also gets a `pnpm-workspace.yaml` that approves the install scripts it needs (esbuild, better-sqlite3, sharp): pnpm 10 and later run none they weren't told about, and pnpm 11 and later stop the install.
+Pick your package manager with the menu above a command block: the project is made with the one that runs `create-kernova-app`. With pnpm, Yarn or Bun it installs with that one, and the commands it prints are its own (`pnpm dev`). Each gets the settings it needs:
+
+| Package manager | Added to the project | Why |
+|---|---|---|
+| npm | nothing | |
+| pnpm | `pnpm-workspace.yaml` approving esbuild, better-sqlite3, sharp and unrs-resolver | pnpm 10 and later run no install script they weren't told about, and pnpm 11 and later stop the install |
+| Yarn | `.yarnrc`, `.yarnrc.yml` (`nodeLinker: node-modules`), `dependenciesMeta` in package.json, an empty `yarn.lock` | Yarn compiles better-sqlite3 from source, which needs a C++ compiler, instead of using its ready-made binaries; Plug'n'Play doesn't work with Next.js |
+| Bun | nothing | |
+
+Tried with npm 11, pnpm 12, Yarn 1.22, Yarn 4.9 and Bun 1.5 on Windows: each installs, and `dev` starts the app and the agents.
 
 ## Options
 
