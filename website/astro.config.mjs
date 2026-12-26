@@ -1,9 +1,15 @@
 import { defineConfig } from 'astro/config';
 import starlight from '@astrojs/starlight';
+import { remarkPackageManagers } from './src/plugins/package-managers.mjs';
 
 export default defineConfig({
   // The docs' address: canonical links and the sitemap use it
   site: 'https://docs.kernova.site',
+  // Commands written for npm also get pnpm, Yarn and Bun versions
+  markdown: { remarkPlugins: [remarkPackageManagers] },
+  redirects: {
+    '/framework/contributing/': '/community/contribution-guide/',
+  },
   integrations: [
     starlight({
       title: 'Kernova',
@@ -15,6 +21,16 @@ export default defineConfig({
         baseUrl: 'https://github.com/GodwinAdu/kernova/edit/main/website/',
       },
       customCss: ['./src/styles/custom.css'],
+      // The header's version, package-manager and theme menus
+      components: { ThemeSelect: './src/components/HeaderControls.astro' },
+      head: [
+        {
+          // The reader's package manager, set before the page paints (src/package-manager-choice.ts)
+          tag: 'script',
+          content:
+            "try{var p=localStorage.getItem('kernova-pm');document.documentElement.dataset.pm=['npm','pnpm','yarn','bun'].includes(p)?p:'npm'}catch(e){document.documentElement.dataset.pm='npm'}",
+        },
+      ],
       sidebar: [
         { label: 'Getting Started', items: [{ autogenerate: { directory: 'getting-started' } }] },
         { label: 'Core Concepts', items: [{ autogenerate: { directory: 'concepts' } }] },
@@ -45,7 +61,6 @@ export default defineConfig({
             { label: 'Troubleshooting', slug: 'framework/troubleshooting' },
             { label: 'Cloud Dashboard', slug: 'framework/cloud-dashboard' },
             { label: 'Migration Guide', slug: 'framework/migration' },
-            { label: 'Contributing', slug: 'framework/contributing' },
           ],
         },
         {
@@ -167,6 +182,25 @@ export default defineConfig({
           ],
         },
         { label: 'Protocol', items: [{ autogenerate: { directory: 'protocol' } }] },
+        {
+          label: 'Versions',
+          items: [
+            { label: 'Versions and Support', slug: 'versions' },
+            { label: "What's New in 2.5", slug: 'versions/whats-new-2-5' },
+            { label: 'Upgrading', slug: 'versions/upgrading' },
+            { label: 'Changelog', slug: 'versions/changelog' },
+          ],
+        },
+        {
+          label: 'Community',
+          items: [
+            { label: 'Community', slug: 'community' },
+            { label: 'Contribution Guide', slug: 'community/contribution-guide' },
+            { label: 'Docs Contribution Guide', slug: 'community/docs-contribution-guide' },
+            { label: 'Code of Conduct', slug: 'community/code-of-conduct' },
+            { label: 'Governance', slug: 'community/governance' },
+          ],
+        },
       ],
     }),
   ],

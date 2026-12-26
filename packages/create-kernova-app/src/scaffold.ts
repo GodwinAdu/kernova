@@ -159,7 +159,7 @@ export default defineConfig({
 
 function packageJsonTemplate(name: string, framework: string): string {
   const deps: Record<string, string> = {
-    // 2.5.0: free models (a new project answers with no AI key while developing); 2.3.0: Agent Skills
+    // 2.5.0: free models (`model: 'free'`); 2.3.0: Agent Skills (the skills/ folder)
     '@kernova/framework': '^2.5.0',
     '@kernova/core': '^2.5.0',
     '@kernova/cli': '^1.7.0',

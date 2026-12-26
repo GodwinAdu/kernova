@@ -3,6 +3,9 @@ title: Kernova
 description: The Intelligent Systems Runtime
 sidebar:
   hidden: true
+banner:
+  content: |
+    Kernova 2.5 is out: free models built in, the model API, fusion and more. <a href="/versions/whats-new-2-5/">See what's new</a>
 ---
 
 # Kernova — The Intelligent Systems Runtime

@@ -10,3 +10,49 @@
   --sl-color-accent: #818cf8;
   --sl-color-accent-high: #e0e7ff;
 }
+
+/* ── Package-manager variants (src/plugins/package-managers.mjs) ───────────────
+   Each block of npm commands has a version per package manager. <html data-pm> holds
+   the reader's choice; without it (no JavaScript) npm shows. */
+.pm-group {
+  margin-top: 1rem;
+}
+.pm-group .pm-variant {
+  display: none;
+  margin-top: 0;
+}
+:root:not([data-pm]) .pm-variant[data-pm='npm'],
+:root[data-pm='npm'] .pm-variant[data-pm='npm'],
+:root[data-pm='pnpm'] .pm-variant[data-pm='pnpm'],
+:root[data-pm='yarn'] .pm-variant[data-pm='yarn'],
+:root[data-pm='bun'] .pm-variant[data-pm='bun'] {
+  display: block;
+}
+.pm-tabs {
+  display: flex;
+  gap: 0.25rem;
+  margin-bottom: 0.25rem;
+}
+.pm-tabs .pm-tab {
+  margin: 0;
+  padding: 0.125rem 0.625rem;
+  border: 1px solid transparent;
+  border-radius: 0.375rem;
+  background: transparent;
+  color: var(--sl-color-gray-3);
+  font-family: var(--sl-font-system-mono);
+  font-size: var(--sl-text-xs);
+  cursor: pointer;
+}
+.pm-tabs .pm-tab:hover {
+  color: var(--sl-color-white);
+}
+:root:not([data-pm]) .pm-tab[data-pm-choice='npm'],
+:root[data-pm='npm'] .pm-tab[data-pm-choice='npm'],
+:root[data-pm='pnpm'] .pm-tab[data-pm-choice='pnpm'],
+:root[data-pm='yarn'] .pm-tab[data-pm-choice='yarn'],
+:root[data-pm='bun'] .pm-tab[data-pm-choice='bun'] {
+  border-color: var(--sl-color-gray-5);
+  background: var(--sl-color-gray-6);
+  color: var(--sl-color-white);
+}

@@ -11,7 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 Releases: `@kernova/types` 1.4.0, `@kernova/core` 2.5.0, `@kernova/sdk` 2.3.0, `@kernova/framework` 2.5.0, `@kernova/cli` 1.7.0, `create-kernova-app` 1.5.0, `kernova` 1.0.1, `@kernova/client` 0.1.1, `@kernova/expo` 0.1.1.
 
-Free models are built in: an app answers with the free tiers of the providers you have keys for, and with no key at all while you develop. Kernova pays for no models.
+Free models are built in: `free` answers with the free tiers of the providers you have keys for, and an app that sets no model answers with no key at all while you develop. Kernova pays for no models.
 
 2.4.0 and 2.4.1 were never published to npm, so this release also brings their changes (below) to npm.
 
@@ -28,7 +28,7 @@ Free models are built in: an app answers with the free tiers of the providers yo
   - `list` shows each skill and its description.
   - `validate [folder]` checks skills with core's own parser, so a skill that passes is one the framework loads.
   - `add <source>` installs skills from a folder, a git URL (`#path` for a folder in it) or a GitHub folder link. Before installing, it shows each skill's whole `SKILL.md`, every file with its size, its scripts, its links and the web addresses its files mention, then asks. `--yes` skips the question, `--only` picks skills, and `--force` replaces an installed skill. Links, `node_modules` and `.git` aren't copied.
-- **New projects get an example skill,** `skills/clear-writing`, given to the generated agents. They also need framework and core 2.5.0, so they answer with no AI key while you develop.
+- **New projects get an example skill,** `skills/clear-writing`, given to the generated agents, and depend on framework and core 2.5.0, so `model: 'free'` and the other 2.5.0 features work in them.
 - **Fusion, `free:fusion`** (F8): up to three free models, from different providers where possible, answer at once, and the free chain merges their answers.
   - **Cost:** about four times the quota.
   - **Metadata:** `metadata.fusion` names the models; usage adds up every call.
@@ -111,6 +111,8 @@ Free models are built in: an app answers with the free tiers of the providers yo
 
 - **The docs moved to [docs.kernova.site](https://docs.kernova.site).** Every package's homepage and README, the CLI's links and the new-project landing page point there, and the SDKs for other languages link to it. The website's own docs now name Kernova Cloud's address, www.kernovacloud.com.
 - `@kernova/client` and `@kernova/expo` are now published by the release workflow, after the other packages.
+- **The docs show commands for npm, pnpm, Yarn and Bun.** A menu in the header (and tabs above each block) picks the package manager, and the choice is remembered. Blocks are written for npm and translated when the site is built.
+- **New docs sections:** *Versions* (versioning and support, What's new in 2.5, Upgrading, and a Changelog page built from `CHANGELOG.md` on every publish, with the current package versions) and *Community* (where to get help, the contribution guides for code and docs, the Code of Conduct and governance). A version menu in the header links to earlier versions' docs. The contributing page moved to `/community/contribution-guide/`.
 - **The docs website runs on Astro 7 and Starlight 0.43** (needs Node 22.23.4 or later). On Windows machines that block Astro's native compiler (Device Guard), `npm run dev` and `npm run build` install its WebAssembly build first.
 
 ### Fixed

@@ -1,0 +1,99 @@
+---
+/**
+ * Replaces Starlight's ThemeSelect (in the header and the mobile menu) with three menus:
+ * the docs version, the package manager the commands are shown for, and the theme.
+ */
+import Select from '@astrojs/starlight/components/Select.astro';
+import { Icon } from '@astrojs/starlight/components';
+import ThemeSelect from '@astrojs/starlight/components/ThemeSelect.astro';
+import { OLDER_DOCS, currentVersion, docsAtTag, minorOf } from '../versions.mjs';
+
+const current = currentVersion();
+const versionOptions = [
+  { label: current ? `v${minorOf(current)} (latest)` : 'Latest', value: '', selected: true },
+  ...OLDER_DOCS.map(({ version, tag }) => ({ label: `v${version} ↗`, value: docsAtTag(tag), selected: false })),
+  { label: 'All releases', value: '/versions/', selected: false },
+];
+
+const managers = [
+  { value: 'npm', label: 'npm' },
+  { value: 'pnpm', label: 'pnpm' },
+  { value: 'yarn', label: 'Yarn' },
+  { value: 'bun', label: 'Bun' },
+];
+---
+
+<kernova-version-select class="kernova-control" title="Docs version">
+  <Select label="Docs version" icon="information" options={versionOptions} width="7.5em" />
+</kernova-version-select>
+
+<kernova-pm-select class="kernova-control" title="Show commands for">
+  <Select
+    label="Package manager"
+    options={managers.map(m => ({ ...m, selected: m.value === 'npm' }))}
+    width="4.5em"
+  >
+    <Fragment slot="icon">
+      <Icon name="npm" class="pm-icon pm-icon-npm" />
+      <Icon name="pnpm" class="pm-icon pm-icon-pnpm" />
+      <Icon name="puzzle" class="pm-icon pm-icon-yarn" />
+      <Icon name="bun" class="pm-icon pm-icon-bun" />
+    </Fragment>
+  </Select>
+</kernova-pm-select>
+
+<ThemeSelect />
+
+<script>
+  import { PM_STORAGE_KEY, readPackageManager, setPackageManager } from '../package-manager-choice';
+
+  class VersionSelect extends HTMLElement {
+    connectedCallback() {
+      const select = this.querySelector('select');
+      select?.addEventListener('change', () => {
+        const target = select.value;
+        select.value = '';
+        if (!target) return;
+        if (target.startsWith('http')) window.open(target, '_blank', 'noopener');
+        else window.location.href = target;
+      });
+    }
+  }
+
+  class PackageManagerSelect extends HTMLElement {
+    connectedCallback() {
+      const select = this.querySelector('select');
+      if (!select) return;
+      select.value = readPackageManager();
+      select.addEventListener('change', () => setPackageManager(select.value));
+    }
+  }
+
+  customElements.define('kernova-version-select', VersionSelect);
+  customElements.define('kernova-pm-select', PackageManagerSelect);
+
+  // The tabs above each block of commands
+  document.addEventListener('click', event => {
+    const tab = (event.target as Element | null)?.closest?.('.pm-tab');
+    const choice = tab?.getAttribute('data-pm-choice');
+    if (choice) setPackageManager(choice);
+  });
+
+  // Another tab changed the choice
+  window.addEventListener('storage', event => {
+    if (event.key === PM_STORAGE_KEY && event.newValue) setPackageManager(event.newValue, { store: false });
+  });
+</script>
+
+<style>
+  .kernova-control {
+    display: contents;
+  }
+  /* Show only the selected package manager's icon */
+  kernova-pm-select:has([value='npm']:not(:checked)) :global(.pm-icon-npm),
+  kernova-pm-select:has([value='pnpm']:not(:checked)) :global(.pm-icon-pnpm),
+  kernova-pm-select:has([value='yarn']:not(:checked)) :global(.pm-icon-yarn),
+  kernova-pm-select:has([value='bun']:not(:checked)) :global(.pm-icon-bun) {
+    display: none;
+  }
+</style>
