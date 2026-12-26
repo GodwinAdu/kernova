@@ -64,10 +64,15 @@ npx create-kernova-app my-app --template multi-agent --next
 | `--template, -t <name>` | `default`, `minimal`, or `multi-agent` |
 | `--next` | Next.js frontend (default) |
 | `--react` | Vite + React frontend |
+| `--expo` | An Expo app (iOS and Android) with agents on a Kernova server |
 | `--no-frontend` | Agents only, no UI |
-| `--no-install` | Skip `npm install` |
+| `--pm <name>` | `npm`, `pnpm`, `yarn` or `bun` (default: the one running `create-kernova-app`) |
+| `-y, --yes` | No questions: the defaults for anything not given |
+| `--no-install` | Skip installing dependencies |
 | `--no-git` | Skip `git init` |
 | `-h, --help` | Show help |
+
+`pnpm create kernova-app`, `yarn create kernova-app` and `bun create kernova-app` make the project with that package manager: it installs with it and prints its commands (`pnpm dev`). A pnpm project gets a `pnpm-workspace.yaml` that approves the install scripts it needs, so pnpm 10 and later run them.
 
 ### Templates
 

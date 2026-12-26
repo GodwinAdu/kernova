@@ -42,11 +42,12 @@
     "clean": "node ../../scripts/clean.mjs dist",
     "prepublishOnly": "npm run build"
   },
-  "dependencies": {
-    "@kernova/framework": "^2.1.0"
-  },
   "devDependencies": {
     "@types/node": "^22.0.0",
     "typescript": "^6.0.3"
+  },
+  "dependencies": {
+    "@clack/prompts": "^1.9.0",
+    "picocolors": "^1.1.1"
   }
 }

@@ -17,7 +17,9 @@
 
 import { existsSync, readFileSync, mkdirSync, writeFileSync } from 'node:fs';
 import { resolve, join } from 'node:path';
+import { createRequire } from 'node:module';
 import { spawn } from 'node:child_process';
+import { tsxCli } from '../tsx.js';
 import type { ChildProcess } from 'node:child_process';
 import { networkInterfaces } from 'node:os';
 import { printBanner, success, info, warn, error } from '../ui.js';
@@ -171,10 +173,9 @@ async function runFullStackDev(
   // 1. Start agent backend (port 4555)
   if (!appOnly) {
     info('Starting agent backend...');
-    const agentProcess = spawn('npx', tsxWatchArgs(resolveAgentEntry(projectRoot)), {
+    const agentProcess = spawn(process.execPath, tsxWatchArgs(resolveAgentEntry(projectRoot)), {
       cwd: projectRoot,
       stdio: 'pipe',
-      shell: true,
       env: {
         ...process.env,
         ...freeModels.env,
@@ -210,10 +211,11 @@ async function runFullStackDev(
 
   // 2. Start Next.js frontend (port 3000) — this is what the user sees
   info('Starting frontend...');
-  const nextProcess = spawn('npx', ['next', 'dev', '--port', String(port)], {
+  const next = nextDevCommand(projectRoot, port);
+  const nextProcess = spawn(next.command, next.args, {
     cwd: projectRoot,
     stdio: 'pipe',
-    shell: true,
+    shell: next.shell,
     env: {
       ...process.env,
       KERNOVA_URL: `http://localhost:${agentPort}`,
@@ -279,10 +281,9 @@ async function runAgentsDev(projectRoot: string, port: number, freeModels: FreeM
 
   const entryFile = resolveAgentEntry(projectRoot);
 
-  const agentProcess = spawn('npx', tsxWatchArgs(entryFile), {
+  const agentProcess = spawn(process.execPath, tsxWatchArgs(entryFile), {
     cwd: projectRoot,
     stdio: 'inherit',
-    shell: true,
     env: {
       ...process.env,
       ...freeModels.env,
@@ -449,10 +450,25 @@ function getAgentPort(args: string[]): number | null {
 /**
  * tsx in watch mode, skipping folders the server writes to (kernova-data) or that change on
  * their own (.next, node_modules); watching them restarts the server in a loop.
- * `tsx --watch` would hand the flags to Node, which rejects them.
+ * `tsx --watch` would hand the flags to Node, which rejects them. tsx is the CLI's own dependency,
+ * run with this Node: with pnpm it isn't in the project's node_modules/.bin, so `npx tsx` (through
+ * a shell) found nothing and the agent backend never started.
  */
-function tsxWatchArgs(entry: string): string[] {
-  return ['tsx', 'watch', '--exclude', 'kernova-data/**', '--exclude', '.next/**', '--exclude', 'node_modules/**', entry];
+export function tsxWatchArgs(entry: string): string[] {
+  return [tsxCli(), 'watch', '--exclude', 'kernova-data/**', '--exclude', '.next/**', '--exclude', 'node_modules/**', entry];
+}
+
+/**
+ * `next dev` from the project's own Next.js, run with this Node (no shell, so no DEP0190 warning,
+ * and Ctrl+C reaches it). Without Next.js installed, `npx next dev` says what's missing.
+ */
+export function nextDevCommand(projectRoot: string, port: number): { command: string; args: string[]; shell: boolean } {
+  try {
+    const bin = createRequire(join(projectRoot, 'package.json')).resolve('next/dist/bin/next');
+    return { command: process.execPath, args: [bin, 'dev', '--port', String(port)], shell: false };
+  } catch {
+    return { command: `npx next dev --port ${port}`, args: [], shell: true };
+  }
 }
 
 /** Waits until the agent server answers /health, its process exits, or the timeout passes */

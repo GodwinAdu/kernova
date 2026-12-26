@@ -69,7 +69,7 @@ EXPO_PUBLIC_KERNOVA_TOKEN=${token}
 `;
 }
 
-export function expoApp(name: string): string {
+export function expoApp(name: string, devCommand = 'npm run dev'): string {
   return `import { StatusBar } from 'expo-status-bar';
 import { useRef, useState } from 'react';
 import {
@@ -133,7 +133,7 @@ function Chat() {
         ListEmptyComponent={
           <Text style={styles.empty}>
             {status === 'offline'
-              ? "Can't reach your agents. Start them with: npm run dev"
+              ? "Can't reach your agents. Start them with: ${devCommand}"
               : 'Ask your assistant anything.'}
           </Text>
         }
