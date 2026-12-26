@@ -3,6 +3,8 @@ import type { CompletionRequest, CompletionResponse, StreamChunk } from '@kernov
 import type { ModelProvider } from './provider.js';
 import { ModelRouter } from './model-router.js';
 import { cacheKey, ResponseCache } from './response-cache.js';
+import { OpenAICompatibleProvider } from './openai-compatible-provider.js';
+import { fakeServer } from '../__tests__/fake-server.js';
 
 /** A provider that answers "answer N" for its Nth call, and streams it in two pieces */
 function counting(id = 'groq') {
@@ -145,5 +147,65 @@ describe('response cache', () => {
     const b = { messages: [{ content: 'x', role: 'user' }], temperature: 0, model: 'm' } as CompletionRequest;
     expect(cacheKey(a, { s: 1 })).toBe(cacheKey(b, { s: 1 }));
     expect(cacheKey(a, { s: 1 })).not.toBe(cacheKey(a, { s: 2 }));
+  });
+
+  it("doesn't keep a stream that ended without the provider saying why", async () => {
+    const p = counting();
+    p.stream = async function* (request: CompletionRequest): AsyncGenerator<StreamChunk> {
+      p.calls++;
+      yield { content: 'cut', done: false, provider: 'groq', model: request.model || 'm' };
+      yield { content: '', done: true, finishReason: 'stop', unfinished: true };
+    };
+    const r = router(p);
+    await collect(r.stream(ask('hi')));
+    await collect(r.stream(ask('hi')));
+    expect(p.calls).toBe(2);
+  });
+
+  it('keeps parsed JSON for streamed JSON answers, as complete() gives it', async () => {
+    const p = counting();
+    p.stream = async function* (request: CompletionRequest): AsyncGenerator<StreamChunk> {
+      p.calls++;
+      yield { content: '{"ok":', done: false, provider: 'groq', model: request.model || 'm' };
+      yield { content: 'true}', done: false };
+      yield { content: '', done: true, finishReason: 'stop' };
+    };
+    const r = router(p);
+    const json = { ...ask('hi'), jsonMode: true };
+    await collect(r.stream(json));
+    await expect(r.complete(json)).resolves.toMatchObject({ content: '{"ok":true}', parsed: { ok: true }, metadata: { cached: true } });
+  });
+
+  it('keeps what the model sent, even if the caller changes the chunks it gets', async () => {
+    const p = counting();
+    const r = router(p);
+    for await (const chunk of r.stream(ask('hi'))) chunk.content = 'changed';
+    await expect(r.complete(ask('hi'))).resolves.toMatchObject({ content: 'answer 1' });
+  });
+
+  it("doesn't reuse answers once the failover chains change", async () => {
+    const p = counting();
+    const r = router(p);
+    await r.complete(ask('hi'));
+    r.setFallbacks({ provider: 'groq', model: 'm' }, [{ provider: 'groq', model: 'other' }]);
+    await r.complete(ask('hi'));
+    expect(p.calls).toBe(2);
+  });
+});
+
+describe('streams that end without a finish reason', () => {
+  it('are marked unfinished by the OpenAI-compatible adapter', async () => {
+    const sse = (data: unknown) => new TextEncoder().encode(`data: ${JSON.stringify(data)}\n\n`);
+    const api = await fakeServer(() => ({
+      headers: { 'content-type': 'text/event-stream' },
+      body: [sse({ choices: [{ delta: { content: 'part' }, finish_reason: null }] })],
+    }));
+    try {
+      const provider = new OpenAICompatibleProvider({ id: 'x', name: 'X', baseUrl: api.url, apiKey: 'k' });
+      const chunks = await collect(provider.stream!({ model: 'm', messages: [{ role: 'user', content: 'hi' }] }));
+      expect(chunks.at(-1)).toMatchObject({ done: true, finishReason: 'stop', unfinished: true });
+    } finally {
+      await api.close();
+    }
   });
 });

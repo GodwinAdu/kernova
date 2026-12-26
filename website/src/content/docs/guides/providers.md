@@ -372,18 +372,20 @@ await kernel.models.complete({ messages, tools, cache: true });
 
 ### Response Cache
 
-Prompt caching makes a repeated prompt cheaper. The response cache skips the call entirely: an identical request is answered from memory. It's off by default. Turn it on in `kernova.config.ts`, or set `KERNOVA_MODEL_CACHE=on` (`off` turns it off whatever the config says):
+Prompt caching makes a repeated prompt cheaper. The response cache skips the call entirely: an identical request is answered from memory. It's off by default. In a project, turn it on with `KERNOVA_MODEL_CACHE=on` in `.env` (`off` turns it off whatever the code says). On a kernel you create yourself, set it with the models:
 
 ```typescript
-models: {
-  default: { provider: 'free', model: '' },
-  cache: true,                                  // or { maxEntries: 1000, ttlMs: 10 * 60_000 }
-},
+const kernel = new KernovaKernel({
+  models: {
+    default: { provider: 'free', model: '' },
+    cache: true,                                // or { maxEntries: 1000, ttlMs: 10 * 60_000 }
+  },
+});
 ```
 
 **What it keeps:**
 - **Temperature:** only requests with `temperature` set to 0.2 or less. Higher temperatures, or none set, ask for variety, so those are always sent.
-- **Finished answers:** finish reason `stop` or a tool call; never ones cut short or failed.
+- **Finished answers:** finish reason `stop` or a tool call; never ones cut short or failed, and never a stream that ended without the provider saying why.
 - **Streams too:** a streamed answer is kept, and a streamed request and a plain one answer each other.
 - **Size and time:** `true` keeps 500 answers for an hour, least recently used first out. It's in memory, so a restart empties it.
 

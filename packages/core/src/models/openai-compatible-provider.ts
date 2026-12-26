@@ -458,6 +458,7 @@ export class OpenAICompatibleProvider implements ModelProvider {
       provider: this.id,
       model,
       finishReason: mapFinishReason(finishReason),
+      ...(!finishReason && { unfinished: true }),
       usage,
       toolCalls: toolCalls.size > 0
         ? [...toolCalls.values()].map(tc => ({ id: tc.id, name: tc.name, arguments: parseToolArguments(tc.args) }))

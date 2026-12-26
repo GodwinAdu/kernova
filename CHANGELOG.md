@@ -20,10 +20,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - **What's passed through:** streaming, tools, images and JSON output, each in its own format.
   - **Model names:** `free`, `free:fast` and `groq:<model>` pick the app's models; any other name means the app's default model.
   - **Auth:** the gateway token, which Anthropic and Gemini clients may also send as `x-api-key` or `x-goog-api-key`.
-- **Response cache** (F4, opt-in): with `models.cache: true` or `KERNOVA_MODEL_CACHE=on`, an identical request with `temperature` 0.2 or less is answered from memory.
+- **Response cache** (F4, opt-in): with `KERNOVA_MODEL_CACHE=on` (or the kernel's `models.cache: true`), an identical request with `temperature` 0.2 or less is answered from memory.
   - **No spend:** no model call, tokens, cost or free quota, and budgets aren't charged. Cached answers carry `metadata.cached: true` and zero usage.
   - **What's kept:** finished answers only. Streamed and plain requests share entries.
   - **Size:** 500 answers for an hour by default, in memory. `ModelRouter.responseCacheStats()` gives the counts.
+  - **Fixes after review:**
+    - A stream that ended without a finish reason isn't kept. `StreamChunk.unfinished` marks it, in the OpenAI-compatible, Gemini, Anthropic, Bedrock and Ollama adapters.
+    - Streamed JSON answers keep `parsed`.
+    - The kept copy can't be changed by the caller.
+    - Changing failover chains (`setFallbacks`) stops old answers being reused.
 - **Speech, transcription and images** (F5 batch 4, part 2): `kernel.models.transcribe()`, `speak()` and `generateImage()`.
   - **Routing:** each call goes to the first provider set up for it, the default provider first. Failed providers are paused as in chat failover. `provider` in the request picks one.
   - **Free:** Groq Whisper and Cloudflare Workers AI Whisper for transcription, Gemini TTS for speech (free of charge on its free tier), and Cloudflare FLUX.1 schnell for images.

@@ -224,6 +224,8 @@ export class ModelRouter {
   private readonly embedding: Required<Omit<EmbeddingConfig, 'provider'>> & Pick<EmbeddingConfig, 'provider'>;
   /** The provider that embeds for the rest of this process, once one has */
   private embedder?: ModelProvider;
+  /** Advanced when failover chains change (setFallbacks), so the response cache doesn't reuse answers from the old ones */
+  private chainsGeneration = 0;
   /** Answers kept for identical low-temperature requests (routing.cache), when on */
   private readonly responseCache?: ResponseCache;
   /** The first embedding while it chooses the provider: others wait for it, so only one is chosen */
@@ -274,6 +276,8 @@ export class ModelRouter {
    * own chain. An empty chain removes it.
    */
   setFallbacks(primary: ModelTarget | typeof ANY_MODEL, chain: ModelTarget[]): void {
+    // Cached answers from the old chains aren't reused
+    this.chainsGeneration++;
     const key = primary === ANY_MODEL ? ANY_MODEL : `${primary.provider}/${primary.model || this.defaultModelOf(primary.provider)}`;
     if (chain.length) this.chains.set(key, chain.map(t => ({ provider: t.provider, model: t.model })));
     else this.chains.delete(key);
@@ -371,7 +375,8 @@ export class ModelRouter {
   private responseCacheKey(request: CompletionRequest, purpose: ModelPurpose | undefined): string | undefined {
     if (!this.responseCache || !isCacheable(request)) return undefined;
     const { cache: _cache, ...routing } = this.routing;
-    return cacheKey(request, { purpose, routing });
+    // The key is made before the call, so an answer from an older chain is kept under the old generation
+    return cacheKey(request, { purpose, routing, chains: this.chainsGeneration });
   }
 
   private async completeFromModels(request: CompletionRequest, purpose: ModelPurpose | undefined): Promise<CompletionResponse> {
@@ -441,10 +446,11 @@ export class ModelRouter {
     }
     const chunks: StreamChunk[] = [];
     for await (const chunk of this.streamFromModels(request, purpose)) {
-      chunks.push(chunk);
+      // A copy: the caller may change the chunk it gets
+      chunks.push(structuredClone(chunk));
       yield chunk;
     }
-    const response = assembleStream(chunks);
+    const response = assembleStream(chunks, request);
     if (response) this.responseCache!.set(key, response);
   }
 

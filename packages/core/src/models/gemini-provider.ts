@@ -282,6 +282,7 @@ export class GeminiProvider implements ModelProvider {
       provider: this.id,
       model,
       finishReason: toolCalls.length > 0 ? 'tool_call' : mapFinishReason(finishReason),
+      ...(!finishReason && { unfinished: true }),
       usage,
       toolCalls: toolCalls.length > 0 ? toolCalls : undefined,
     };
