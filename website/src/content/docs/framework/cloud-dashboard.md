@@ -5,12 +5,16 @@ description: Navigate the Kernova Cloud dashboard — projects, deployments, mon
 
 # Cloud Dashboard Guide
 
-The Kernova Cloud dashboard at [www.kernovacloud.com](https://www.kernovacloud.com) is where you manage your deployed projects, monitor health, configure secrets, and handle billing.
+The [Kernova Cloud dashboard](https://kernovacloud.com/dashboard) is where you manage your deployed projects, monitor health, configure secrets, and handle billing.
+
+:::tip[Looking for Cloud documentation?]
+The full Kernova Cloud documentation is at [kernovacloud.com/docs](https://kernovacloud.com/docs). This page covers the essentials for Kernova Framework users.
+:::
 
 ## Signing Up
 
-1. Go to [www.kernovacloud.com](https://www.kernovacloud.com)
-2. Click **"Sign Up"**
+1. Go to [kernovacloud.com](https://kernovacloud.com)
+2. Click **"Get started"**
 3. Create an account with email or OAuth (Google, GitHub)
 4. You're automatically redirected to the dashboard
 

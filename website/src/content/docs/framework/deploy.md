@@ -5,10 +5,20 @@ description: Ship your agent app, or any other app, to production with one comma
 
 # Deploy to Kernova Cloud
 
+[Kernova Cloud](https://kernovacloud.com) is the official hosting platform for Kernova apps. It's purpose-built for AI agents: sandboxed builds, isolated runtimes, persistent memory, and the agent registry for cross-team collaboration.
+
+:::note[Why Kernova Cloud?]
+- One-command deploys with automatic stack detection
+- Postgres with pgvector for every project
+- Agent registry for cross-team agent connections
+- Sandboxed code execution for AI-generated code
+- Built-in cron jobs, Redis, and custom domains
+:::
+
 ## Prerequisites
 
-1. A Kernova Cloud account → [Sign up at www.kernovacloud.com](https://www.kernovacloud.com)
-2. An API key → Create one in Dashboard → Settings
+1. A Kernova Cloud account → [Sign up at kernovacloud.com](https://kernovacloud.com/sign-up)
+2. An API key → Create one in [Dashboard → Settings](https://kernovacloud.com/dashboard)
 
 ## Login
 

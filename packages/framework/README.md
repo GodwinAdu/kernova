@@ -277,7 +277,7 @@ Set `KERNOVA_API_KEY` to require `Authorization: Bearer <key>` on requests.
 
 | Variable | Purpose |
 |----------|---------|
-| `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GEMINI_API_KEY`, `DEEPSEEK_API_KEY`, ... | Model provider keys (set at least one) |
+| `GROQ_API_KEY`, `GEMINI_API_KEY`, `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, ... | Model provider keys. With `model: { provider: 'free' }`, none is needed while you develop |
 | `OPENAI_BASE_URL` | Use any OpenAI-compatible endpoint |
 | `KERNOVA_PORT` | Agent server port (default `4555`) |
 | `KERNOVA_URL` | Agent server URL used by the Next.js rewrite and on the server side |

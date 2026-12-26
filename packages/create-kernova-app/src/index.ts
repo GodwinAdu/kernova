@@ -105,7 +105,8 @@ function printSuccess(name: string, framework: string): void {
     console.log('     npm run dev        # the agents, reachable from your phone on this Wi-Fi');
     console.log('     npm run mobile     # in a second terminal: Expo; scan the QR code with Expo Go');
     console.log('');
-    console.log('  Add an AI key to .env.local first (OPENAI_API_KEY, or free models: kernova connect freellmapi).');
+    console.log('  No AI key needed to start: free models answer while you develop. For better ones and');
+    console.log('  for production, add a free key to .env.local (`kernova models free` lists them).');
     console.log('  The app signs in with a development token; replace it with your own sign-in before');
     console.log('  you ship (guide: "Mobile Apps (Expo)").');
     console.log('');
@@ -124,6 +125,9 @@ function printSuccess(name: string, framework: string): void {
     console.log('     • Agent API at http://localhost:4555');
     console.log('     • Health: http://localhost:4555/health');
   }
+  console.log('');
+  console.log('  No AI key needed to start: free models answer while you develop. For better ones and');
+  console.log('  for production, add a free key to .env.local (`kernova models free` lists them).');
   console.log('');
   console.log('  When ready to deploy:');
   console.log('     kernova deploy');

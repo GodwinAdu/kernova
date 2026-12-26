@@ -23,13 +23,13 @@ npx create-kernova-app my-app
 cd my-app
 ```
 
-Add your model provider key to `.env.local`:
+No AI key is needed to start: new projects use free models (`model: { provider: 'free' }`), and keyless ones answer while you develop. For better answers, and for production, add a free key to `.env.local`:
 
 ```bash
-OPENAI_API_KEY=sk-...
+GROQ_API_KEY=gsk_...   # free from console.groq.com
 ```
 
-Then start it:
+`npx kernova models free` lists the other free providers. Then start it:
 
 ```bash
 npm run dev

@@ -90,15 +90,15 @@ support-bot/
 
 They communicate via HTTP. The `next.config.ts` has rewrites that proxy `/api/agents/*` to the agent server, so from the browser's perspective, everything is on the same domain.
 
-## Step 3: Add Your OpenAI Key
+## Step 3: Add a Model Key (Optional)
 
-Open `.env.local` and add your API key:
+New projects use free models (`model: { provider: 'free' }` in `kernova.config.ts`), so the app answers with no key while you develop. For better answers, add a free key to `.env.local`:
 
 ```
-OPENAI_API_KEY=sk-proj-your-key-here
+GROQ_API_KEY=gsk_...
 ```
 
-This is the only configuration needed to start.
+Get one free at [console.groq.com](https://console.groq.com); `kernova models free` lists the other free providers. To use OpenAI instead, add `OPENAI_API_KEY` and set `model: { provider: 'openai', model: 'gpt-4o' }` in `kernova.config.ts`.
 
 ## Step 4: Start the Dev Server
 

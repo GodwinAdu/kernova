@@ -33,7 +33,7 @@ npm install -g @kernova/cli
 kernova --help
 ```
 
-Requirements: Node.js **22+** and an API key for at least one model provider (for example `OPENAI_API_KEY`).
+Requirements: Node.js **22+**. New projects use free models, so no AI key is needed while you develop; add one (a free `GROQ_API_KEY`, or `OPENAI_API_KEY`) for better answers and for production.
 
 ## Commands at a glance
 

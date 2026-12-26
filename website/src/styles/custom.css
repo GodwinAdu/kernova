@@ -56,3 +56,49 @@
   background: var(--sl-color-gray-6);
   color: var(--sl-color-white);
 }
+
+/* ── Link cards and pills (home page, framework introduction) ─────────────── */
+.kn-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+  gap: 1rem;
+  margin-block: 2rem;
+}
+.kn-cards a {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  padding: 1rem;
+  border: 1px solid var(--sl-color-gray-5);
+  border-radius: 0.5rem;
+  color: var(--sl-color-white);
+  text-decoration: none;
+  transition: border-color 0.15s;
+}
+.kn-cards a:hover {
+  border-color: var(--sl-color-accent);
+}
+.kn-cards .kn-card-icon {
+  font-size: 1.5rem;
+}
+.kn-cards a span:last-child {
+  color: var(--sl-color-gray-3);
+  font-size: var(--sl-text-sm);
+}
+.kn-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-block: 1.5rem;
+}
+.kn-pills a {
+  padding: 0.375rem 0.875rem;
+  border: 1px solid var(--sl-color-gray-5);
+  border-radius: 999px;
+  color: var(--sl-color-white);
+  font-size: var(--sl-text-sm);
+  text-decoration: none;
+}
+.kn-pills a:hover {
+  border-color: var(--sl-color-accent);
+}

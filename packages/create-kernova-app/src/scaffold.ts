@@ -116,9 +116,12 @@ function configTemplate(name: string, framework: string): string {
 
 export default defineConfig({
   name: '${name}',${auth}
+  // Free models: the free tiers of the providers you have keys for (GROQ_API_KEY,
+  // GEMINI_API_KEY, …), and keyless ones while you develop. \`kernova models free\` lists them.
+  // For a paid model: { provider: 'openai', model: 'gpt-4o' } and OPENAI_API_KEY in .env.local
   model: {
-    provider: 'openai',
-    model: 'gpt-4o',
+    provider: 'free',
+    model: 'smart', // or 'fast', or 'tools'
   },
   memory: {
     version: 2,
@@ -241,12 +244,16 @@ function envTemplate(devToken?: string): string {
 # The mobile app signs in with this during development (mobile/.env.local has the same value)
 KERNOVA_DEV_TOKEN=${devToken}
 ` : '';
-  return `# AI Model Configuration
-OPENAI_API_KEY=your-openai-key-here
-
-# No paid key? Use free models through FreeLLMAPI (https://github.com/tashfeenahmed/freellmapi):
-# start the app, then paste its unified key here and use provider 'freellmapi', model 'auto'
-# FREELLMAPI_API_KEY=freellmapi-...
+  return `# AI models
+# None needed to start: the app uses free models (model: 'free' in kernova.config.ts).
+# With no key, keyless free models answer while you develop. They're weak and not private,
+# and they're off in production, so add a free key (\`kernova models free\` lists them):
+# GROQ_API_KEY=
+# GEMINI_API_KEY=
+# OPENROUTER_API_KEY=
+#
+# A paid model: add its key, and set model in kernova.config.ts
+# OPENAI_API_KEY=
 
 # Database (Memory v2 — supports PostgreSQL + pgvector or SQLite)
 # Uncomment for PostgreSQL (recommended for production):
@@ -318,7 +325,6 @@ function assistantAgentTemplate(): string {
 export default defineAgent({
   name: 'Assistant',
   description: 'A helpful AI assistant',
-  model: 'gpt-4o',
   instructions: \`
     You are a helpful AI assistant powered by Kernova.
     Be concise, friendly, and accurate in your responses.
@@ -341,7 +347,6 @@ function supportAgentTemplate(): string {
 export default defineAgent({
   name: 'Support Agent',
   description: 'Handles customer support inquiries',
-  model: 'gpt-4o',
   instructions: \`
     You are a customer support agent. Help users resolve their issues.
     Search the knowledge base before answering.
@@ -364,7 +369,6 @@ function researcherAgentTemplate(): string {
 export default defineAgent({
   name: 'Researcher',
   description: 'Researches topics and provides summaries',
-  model: 'gpt-4o',
   instructions: \`
     You are a research assistant. When given a topic, search the web
     for current information and provide a clear, sourced summary.

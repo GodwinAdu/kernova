@@ -12,6 +12,29 @@ banner:
 
 **Stop rebuilding AI infrastructure from scratch.** Kernova gives you everything you need to build intelligent applications — memory, agents, tools, events, auth, and orchestration — in one cohesive runtime.
 
+<div class="not-content kn-cards">
+  <a href="/framework/introduction/">
+    <span class="kn-card-icon">🏗️</span>
+    <strong>Framework</strong>
+    <span>Full-stack AI apps with Next.js</span>
+  </a>
+  <a href="https://kernovacloud.com">
+    <span class="kn-card-icon">☁️</span>
+    <strong>Kernova Cloud</strong>
+    <span>Deploy agents in one command</span>
+  </a>
+  <a href="https://kernovacloud.com/docs">
+    <span class="kn-card-icon">📚</span>
+    <strong>Cloud Docs</strong>
+    <span>Platform guides & references</span>
+  </a>
+  <a href="/api/core/">
+    <span class="kn-card-icon">📖</span>
+    <strong>API Reference</strong>
+    <span>Complete API documentation</span>
+  </a>
+</div>
+
 ## The Problem
 
 Every team building AI-powered applications ends up rebuilding the same things:

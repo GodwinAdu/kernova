@@ -109,6 +109,7 @@ Free models are built in: `free` answers with the free tiers of the providers yo
 
 ### Changed
 
+- **New projects start on free models.** `create-kernova-app` and `kernova create` set `model: { provider: 'free', model: 'smart' }` instead of OpenAI's `gpt-4o`, and the generated agents use the project's model. `.env.local` no longer has an `OPENAI_API_KEY` placeholder, which made OpenAI look set up with a fake key; it lists free keys to add, in comments. A new project answers with no key while you develop, and `kernova models free` shows which keys give better models. `kernova init`'s `kernova.json` says `free` too. Existing projects don't change.
 - **The docs moved to [docs.kernova.site](https://docs.kernova.site).** Every package's homepage and README, the CLI's links and the new-project landing page point there, and the SDKs for other languages link to it. The website's own docs now name Kernova Cloud's address, www.kernovacloud.com.
 - `@kernova/client` and `@kernova/expo` are now published by the release workflow, after the other packages.
 - **The docs show commands for npm, pnpm, Yarn and Bun.** A menu in the header (and tabs above each block) picks the package manager, and the choice is remembered. Blocks are written for npm and translated when the site is built.

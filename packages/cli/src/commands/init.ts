@@ -27,8 +27,8 @@ const kernova_CONFIG_TEMPLATE = `{
   },
   "models": {
     "default": {
-      "provider": "openai",
-      "model": "gpt-4o"
+      "provider": "free",
+      "model": "smart"
     }
   }
 }
@@ -144,7 +144,7 @@ const AGENT_YAML_TEMPLATE = `name: my-assistant
 instructions: |
   You are a helpful assistant powered by Kernova.
   Help users with their tasks and answer questions clearly.
-# model: gpt-4o   # optional; default: the model of the first provider with an API key
+# model: free     # optional; default: the first provider with an API key, else free models
 tools:
   - http-fetch
   - date-time

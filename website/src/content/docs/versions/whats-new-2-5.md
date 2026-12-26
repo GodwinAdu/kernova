@@ -25,7 +25,8 @@ export KERNOVA_MODEL=free
 - **Requests fit their model:** tool calls go to models that call tools, images to models that see, long prompts to models with room.
 - **Several keys per provider:** `GROQ_API_KEYS=key1,key2` makes your keys take turns.
 - **The list stays current:** Kernova Cloud publishes a signed list of free models and their limits, and apps fetch it twice a day.
-- **No key at all?** While developing, an app that sets no model still answers, using keyless providers. They're off in production.
+- **No key at all?** While developing, an app on `free` (or that sets no model) still answers, using keyless providers. They're off in production.
+- **New projects start on free models:** `create-kernova-app` sets `model: { provider: 'free' }`, so a new project answers before you add any key.
 
 `kernova models free` shows your free chain, what you've used today, and which free keys to get next. The [providers guide](/guides/providers/#free-models-built-in) has the details.
 
