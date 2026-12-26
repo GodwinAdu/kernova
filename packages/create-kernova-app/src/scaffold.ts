@@ -9,16 +9,20 @@ import { join } from 'node:path';
 import { globalsCss } from './templates/globals-css.js';
 import { landingPage } from './templates/landing-page.js';
 import { chatPage } from './templates/chat-page.js';
+import { pnpmWorkspaceYaml, runScript, runScriptIn, type PackageManager } from './package-manager.js';
 
 export interface ScaffoldOptions {
   name: string;
   directory: string;
   template: 'default' | 'minimal' | 'multi-agent';
   framework: 'next' | 'react' | 'expo' | 'none';
+  /** The package manager the project is made with (scripts, messages, pnpm's settings); npm by default */
+  packageManager?: PackageManager;
 }
 
 export function scaffoldProject(options: ScaffoldOptions): void {
   const { name, directory, template, framework } = options;
+  const pm = options.packageManager ?? 'npm';
 
   // Create directories
   const dirs = [
@@ -52,7 +56,8 @@ export function scaffoldProject(options: ScaffoldOptions): void {
 
   // Core files
   writeFileSync(join(directory, 'kernova.config.ts'), configTemplate(name, framework));
-  writeFileSync(join(directory, 'package.json'), packageJsonTemplate(name, framework));
+  writeFileSync(join(directory, 'package.json'), packageJsonTemplate(name, framework, pm));
+  if (pm === 'pnpm') writeFileSync(join(directory, 'pnpm-workspace.yaml'), pnpmWorkspaceYaml());
   writeFileSync(join(directory, 'tsconfig.json'), tsconfigTemplate(framework));
   writeFileSync(join(directory, '.env.local'), envTemplate(devToken));
   writeFileSync(join(directory, '.gitignore'), gitignoreTemplate());
@@ -90,7 +95,7 @@ export function scaffoldProject(options: ScaffoldOptions): void {
     writeFileSync(join(directory, 'mobile', 'app.json'), expoAppJson(name));
     writeFileSync(join(directory, 'mobile', 'tsconfig.json'), expoTsconfig());
     writeFileSync(join(directory, 'mobile', 'index.ts'), expoIndex());
-    writeFileSync(join(directory, 'mobile', 'App.tsx'), expoApp(name));
+    writeFileSync(join(directory, 'mobile', 'App.tsx'), expoApp(name, runScript(pm, 'dev')));
     writeFileSync(join(directory, 'mobile', '.env.local'), expoEnv(devToken!));
   } else if (framework === 'react') {
     writeFileSync(join(directory, 'index.html'), reactIndexHtml(name));
@@ -160,7 +165,7 @@ export default defineConfig({
 `;
 }
 
-function packageJsonTemplate(name: string, framework: string): string {
+function packageJsonTemplate(name: string, framework: string, pm: PackageManager): string {
   const deps: Record<string, string> = {
     // 2.5.0: free models (`model: 'free'`); 2.3.0: Agent Skills (the skills/ folder)
     '@kernova/framework': '^2.5.0',
@@ -198,7 +203,7 @@ function packageJsonTemplate(name: string, framework: string): string {
     ? { dev: 'kernova dev', build: 'vite build', start: 'kernova start', deploy: 'kernova deploy' }
     : framework === 'expo'
       // The phone reaches the agents over Wi-Fi (--lan); the app is in mobile/
-      ? { dev: 'kernova dev --agents-only --lan', mobile: 'npm --prefix mobile start', build: 'kernova build', start: 'kernova start', deploy: 'kernova deploy' }
+      ? { dev: 'kernova dev --agents-only --lan', mobile: runScriptIn(pm, 'mobile', 'start'), build: 'kernova build', start: 'kernova start', deploy: 'kernova deploy' }
       : { dev: 'kernova dev', build: 'kernova build', start: 'kernova start', deploy: 'kernova deploy' };
 
   return JSON.stringify({

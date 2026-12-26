@@ -6,10 +6,10 @@ import { scaffoldProject, type ScaffoldOptions } from './scaffold.js';
 
 const dirs: string[] = [];
 
-function scaffold(template: ScaffoldOptions['template'], framework: ScaffoldOptions['framework'] = 'next') {
+function scaffold(template: ScaffoldOptions['template'], framework: ScaffoldOptions['framework'] = 'next', packageManager?: ScaffoldOptions['packageManager']) {
   const directory = join(mkdtempSync(join(tmpdir(), 'kernova-scaffold-')), 'app');
   dirs.push(directory);
-  scaffoldProject({ name: 'my-app', directory, template, framework });
+  scaffoldProject({ name: 'my-app', directory, template, framework, packageManager });
   const read = (path: string) => readFileSync(join(directory, path), 'utf8');
   return { directory, read };
 }
@@ -46,5 +46,21 @@ describe('new projects start on free models', () => {
     const pkg = JSON.parse(scaffold('default').read('package.json'));
     expect(pkg.dependencies['@kernova/framework']).toBe('^2.5.0');
     expect(pkg.dependencies['@kernova/core']).toBe('^2.5.0');
+  });
+});
+
+describe('the package manager the project is made with', () => {
+  it('pnpm: approves the install scripts, so pnpm 11+ finishes the install', () => {
+    const { directory, read } = scaffold('default', 'next', 'pnpm');
+    expect(read('pnpm-workspace.yaml')).toContain('esbuild: true');
+    expect(readdirSync(directory)).toContain('pnpm-workspace.yaml');
+  });
+
+  it('npm: no pnpm settings; Expo: the mobile script and the app say the right commands', () => {
+    expect(readdirSync(scaffold('default').directory)).not.toContain('pnpm-workspace.yaml');
+    const { read } = scaffold('default', 'expo', 'pnpm');
+    expect(JSON.parse(read('package.json')).scripts.mobile).toBe('cd mobile && pnpm start');
+    expect(read('mobile/App.tsx')).toContain('Start them with: pnpm dev');
+    expect(JSON.parse(scaffold('default', 'expo').read('package.json')).scripts.mobile).toBe('npm --prefix mobile start');
   });
 });

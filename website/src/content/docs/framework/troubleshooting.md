@@ -24,6 +24,22 @@ On Windows, run your terminal as Administrator.
 
 ---
 
+### pnpm: `pnpm dev` starts and stops, or "'tsx' is not recognized"
+
+**Cause:** two problems in projects made with an older `create-kernova-app` and `@kernova/cli`:
+- pnpm 11 and later stop the install when a dependency's install script isn't approved (`ERR_PNPM_IGNORED_BUILDS`, for esbuild), so the project is half installed.
+- Older CLIs ran `npx tsx`, which pnpm doesn't put in the project's `node_modules/.bin`, so the agent backend never started.
+
+**Fix:** update the CLI, then approve the install scripts and install again:
+```bash
+pnpm add @kernova/cli@latest
+pnpm approve-builds esbuild better-sqlite3 sharp
+pnpm install
+pnpm dev
+```
+
+---
+
 ### `kernova: command not found`
 
 **Cause:** The CLI isn't installed globally or not in PATH.

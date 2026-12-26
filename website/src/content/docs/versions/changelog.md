@@ -24,6 +24,17 @@ This page is built from [`CHANGELOG.md`](https://github.com/GodwinAdu/kernova/bl
 | [`create-kernova-app`](https://www.npmjs.com/package/create-kernova-app) | 1.5.0 | Create a full-stack Kernova AI agent app |
 | [`kernova`](https://www.npmjs.com/package/kernova) | 1.0.1 | The Kernova CLI: run `npx kernova` to create, develop, and deploy AI agent apps |
 
+## [Unreleased]
+
+### Fixed
+
+- **`kernova dev` with pnpm** (`@kernova/cli`): the agent backend didn't start ("'tsx' is not recognized"). The CLI ran `npx tsx` through a shell, and pnpm doesn't put a dependency's dependency in the project's `node_modules/.bin`. It now runs its own tsx with Node, and the project's own Next.js the same way, with no shell, so the `DEP0190` warning is gone too. `kernova build` checks `kernova.config.ts` the same way.
+- **`pnpm create kernova-app`** (`create-kernova-app`): the install stopped on pnpm 11 and later (`ERR_PNPM_IGNORED_BUILDS`: esbuild's install script wasn't approved), so `pnpm dev` had nothing to run. A pnpm project now gets a `pnpm-workspace.yaml` approving the install scripts it needs (better-sqlite3, esbuild, sharp, unrs-resolver), in both pnpm 10's and pnpm 11's forms.
+
+### Changed
+
+- **A new look for `create-kernova-app`:** arrow-key menus, a spinner with the time spent installing, and a "Next steps" box. It installs with the package manager that runs it (npm, pnpm, Yarn or Bun), or the one given with `--pm`, and prints that one's commands (`pnpm dev`, `pnpm run deploy`). `--yes` skips the questions; with no terminal (CI) it uses the defaults. A name that isn't a valid package name, or a folder that isn't empty, is caught before anything is made. It no longer downloads `@kernova/framework` just to start.
+
 ## [2.5.0] — 2026-12-26
 
 Releases: `@kernova/types` 1.4.0, `@kernova/core` 2.5.0, `@kernova/sdk` 2.3.0, `@kernova/framework` 2.5.0, `@kernova/cli` 1.7.0, `create-kernova-app` 1.5.0, `kernova` 1.0.1, `@kernova/client` 0.1.1, `@kernova/expo` 0.1.1.

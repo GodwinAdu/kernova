@@ -15,7 +15,8 @@
 
 import { existsSync, writeFileSync, mkdirSync, readFileSync } from 'node:fs';
 import { resolve, join } from 'node:path';
-import { execSync } from 'node:child_process';
+import { execFileSync, execSync } from 'node:child_process';
+import { tsxCli } from '../tsx.js';
 import { printBanner, success, info, error, warn } from '../ui.js';
 
 interface BuildOptions {
@@ -69,7 +70,7 @@ export async function handleBuild(args: string[]): Promise<void> {
   info('[1/4] Validating configuration...');
   if (hasConfigTs) {
     try {
-      execSync('npx tsx --eval "import(\'./kernova.config.ts\')"', {
+      execFileSync(process.execPath, [tsxCli(), '--eval', "import('./kernova.config.ts')"], {
         cwd: projectRoot,
         stdio: options.verbose ? 'inherit' : 'pipe',
       });

@@ -8,10 +8,12 @@ description: Scaffold a new full-stack Kernova project in seconds.
 ```bash
 npx create-kernova-app my-app
 cd my-app
-kernova dev
+npm run dev
 ```
 
-This scaffolds a complete project with a Next.js frontend and agent backend.
+It asks a few questions (arrow keys to choose, Enter to confirm), then creates the project, installs its dependencies and makes a Git repository. Open http://localhost:3000: the chat answers with free models, no API key needed.
+
+Pick your package manager with the menu above a command block: the project is made with the one that runs `create-kernova-app`. With pnpm, Yarn or Bun it installs with that one, and the commands it prints are its own (`pnpm dev`). A pnpm project also gets a `pnpm-workspace.yaml` that approves the install scripts it needs (esbuild, better-sqlite3, sharp): pnpm 10 and later run none they weren't told about, and pnpm 11 and later stop the install.
 
 ## Options
 
@@ -22,11 +24,19 @@ npx create-kernova-app my-app
 # Multi-agent template (support + researcher agents)
 npx create-kernova-app my-app --template multi-agent
 
-# Agents only (no frontend)
+# React with Vite, an Expo mobile app, or agents only
+npx create-kernova-app my-app --react
+npx create-kernova-app my-app --expo
 npx create-kernova-app my-app --no-frontend
 
-# Skip npm install
-npx create-kernova-app my-app --no-install
+# No questions: the defaults for anything not given (also when there's no terminal, as in CI)
+npx create-kernova-app my-app --yes
+
+# Another package manager than the one running it
+npx create-kernova-app my-app --pm pnpm
+
+# Skip installing dependencies, or the Git repository
+npx create-kernova-app my-app --no-install --no-git
 ```
 
 ## Using the CLI
