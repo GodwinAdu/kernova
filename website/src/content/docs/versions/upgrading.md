@@ -7,6 +7,13 @@ Upgrade the `@kernova` packages together, then read the section for the version 
 
 ## Upgrade the packages
 
+See what you have, and what's out:
+
+```bash
+npm ls @kernova/framework @kernova/core @kernova/cli
+npm view @kernova/core version
+```
+
 For a framework project (made with `create-kernova-app`):
 
 ```bash
@@ -20,6 +27,34 @@ npm install @kernova/sdk@latest @kernova/core@latest @kernova/types@latest
 ```
 
 Then build and run your tests.
+
+### With pnpm: new versions wait a day
+
+pnpm 11 and later don't install a version until it has been on npm for 24 hours (the `minimumReleaseAge` setting, there to keep a hijacked release out of your project). For a day after a Kernova release, `pnpm add …@latest`, `pnpm update` and `pnpm install` keep the version before it, with no message. `pnpm create kernova-app` does the same.
+
+To get a release on its first day, name the versions (the [Changelog](/versions/changelog/) lists them under *Current versions*):
+
+```bash
+pnpm add @kernova/framework@2.5.0 @kernova/core@2.5.0 @kernova/cli@1.7.0
+pnpm create kernova-app@1.5.0 my-app
+```
+
+pnpm installs a version you name and notes it under `minimumReleaseAgeExclude` in `pnpm-workspace.yaml`. Otherwise, wait a day and use the commands above. To take Kernova's releases on day one every time, add them to that list yourself:
+
+```yaml
+# pnpm-workspace.yaml
+minimumReleaseAgeExclude:
+  - '@kernova/*'
+```
+
+A project made before 2.5 may also stop with `ERR_PNPM_IGNORED_BUILDS`: approve the install scripts it needs once, then install again:
+
+```bash
+pnpm approve-builds esbuild better-sqlite3 sharp
+pnpm install
+```
+
+Check what you got with `pnpm list @kernova/core @kernova/cli`.
 
 ## From 2.3 or 2.4 to 2.5
 

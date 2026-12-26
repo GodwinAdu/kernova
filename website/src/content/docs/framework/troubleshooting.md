@@ -24,6 +24,14 @@ On Windows, run your terminal as Administrator.
 
 ---
 
+### pnpm installs an older version than the one released
+
+**Cause:** pnpm 11 and later wait 24 hours before installing a newly published version (`minimumReleaseAge`). In that day, `@latest`, `pnpm update` and `pnpm create kernova-app` give the version before it.
+
+**Fix:** name the version, for example `pnpm add @kernova/core@2.5.0` or `pnpm create kernova-app@1.5.0`, or wait a day. See [Upgrading](/versions/upgrading/#with-pnpm-new-versions-wait-a-day).
+
+---
+
 ### pnpm: `pnpm dev` starts and stops, or "'tsx' is not recognized"
 
 **Cause:** two problems in projects made with an older `create-kernova-app` and `@kernova/cli`:
