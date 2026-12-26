@@ -22,7 +22,9 @@
  */
 
 // Core interface
-export type { ModelProvider, ProviderRegistration } from './provider.js';
+export type { ModelProvider, MediaFeature, TranscriptionRequest, Transcription, SpeechRequest, SpeechAudio, ImageRequest, GeneratedImage, ProviderRegistration } from './provider.js';
+export { CloudflareAIProvider, CLOUDFLARE_TRANSCRIPTION_MODEL, CLOUDFLARE_IMAGE_MODEL } from './cloudflare-provider.js';
+export type { CloudflareAIConfig } from './cloudflare-provider.js';
 
 // Adapter registry (config-driven provider creation)
 export {

@@ -24,7 +24,8 @@ import type {
   ToolCall,
   StreamChunk,
 } from '@kernova/types';
-import type { ModelProvider } from './provider.js';
+import type { MediaFeature, ModelProvider, SpeechAudio, SpeechRequest } from './provider.js';
+import { fromBase64 } from './media.js';
 import {
   apiError,
   DEFAULT_MAX_TOKENS,
@@ -51,6 +52,10 @@ export interface GeminiConfig {
 
   /** Embedding model (default: gemini-embedding-001) */
   embeddingModel?: string;
+  /** Model for speak() (default: gemini-3.8-flash-tts, free of charge on the free tier) */
+  speechModel?: string;
+  /** Voice for speak() (default: Kore) */
+  speechVoice?: string;
 
   /** API base URL (default: https://generativelanguage.googleapis.com/v1beta) */
   baseUrl?: string;
@@ -66,6 +71,7 @@ export interface GeminiConfig {
 export const GEMINI_DEFAULT_MODEL = 'gemini-flash-latest';
 
 export const GEMINI_EMBEDDING_MODEL = 'gemini-embedding-001';
+export const GEMINI_SPEECH_MODEL = 'gemini-3.8-flash-tts';
 
 /** Most texts in one batchEmbedContents request */
 const EMBEDDING_BATCH = 100;
@@ -78,6 +84,8 @@ export class GeminiProvider implements ModelProvider {
   protected apiKey: string;
   protected baseUrl: string;
   protected embeddingModel: string;
+  protected speechModel: string;
+  protected speechVoice: string;
   protected timeoutMs: number;
   protected maxRetries: number;
 
@@ -88,6 +96,8 @@ export class GeminiProvider implements ModelProvider {
     this.baseUrl = (config.baseUrl || 'https://generativelanguage.googleapis.com/v1beta').replace(/\/+$/, '');
     this.defaultModel = config.defaultModel || GEMINI_DEFAULT_MODEL;
     this.embeddingModel = config.embeddingModel || GEMINI_EMBEDDING_MODEL;
+    this.speechModel = config.speechModel || GEMINI_SPEECH_MODEL;
+    this.speechVoice = config.speechVoice || 'Kore';
     this.timeoutMs = config.timeoutMs || 30000;
     this.maxRetries = config.maxRetries ?? 2;
   }
@@ -279,6 +289,40 @@ export class GeminiProvider implements ModelProvider {
 
   embeddingModelName(): string {
     return this.embeddingModel;
+  }
+
+  /** Speech through the Gemini API's Interactions endpoint; not on Vertex AI */
+  supports(feature: MediaFeature): boolean {
+    return feature === 'speech' && this.id === 'gemini';
+  }
+
+  async speak(request: SpeechRequest): Promise<SpeechAudio> {
+    if (!this.supports('speech')) throw new Error(`${this.name} does not support speech.`);
+    if (!this.isAvailable()) throw new Error(this.unavailableMessage());
+    const model = this.speechModel;
+    const response = await fetchWithRetry(`${this.baseUrl}/interactions`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...(await this.authHeaders()) },
+      body: JSON.stringify({
+        model,
+        input: [{ type: 'user_input', content: [{ type: 'text', text: request.text }] }],
+        response_format: { type: 'audio' },
+        generation_config: { speech_config: [{ voice: request.voice ?? this.speechVoice }] },
+      }),
+      signal: AbortSignal.timeout(this.timeoutMs),
+    }, this.maxRetries);
+    if (!response.ok) throw await apiError(`${this.name} speech error`, response);
+    const data = await response.json() as {
+      steps?: Array<{ type?: string; content?: Array<{ type?: string; data?: string; mime_type?: string }> }>;
+    };
+    // A complete WAV file (24 kHz mono 16-bit), base64, in the model's output step
+    const audio = (data.steps ?? [])
+      .filter(step => step.type === 'model_output')
+      .flatMap(step => step.content ?? [])
+      .filter(part => part.type === 'audio' && part.data)
+      .at(-1);
+    if (!audio?.data) throw new Error(`${this.name} speech error: the answer had no audio`);
+    return { audio: fromBase64(audio.data), mimeType: audio.mime_type || 'audio/wav', provider: this.id, model };
   }
 
   async embed(text: string): Promise<number[]> {

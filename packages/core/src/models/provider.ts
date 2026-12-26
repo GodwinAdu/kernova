@@ -67,6 +67,75 @@ export interface ModelProvider {
    * capabilities when the API includes them)
    */
   listModels?(): Promise<ModelInfo[]>;
+
+  /** Whether transcribe(), speak() or generateImage() work here (default: when the method exists) */
+  supports?(feature: MediaFeature): boolean;
+
+  /** Speech to text */
+  transcribe?(request: TranscriptionRequest): Promise<Transcription>;
+
+  /** Text to speech */
+  speak?(request: SpeechRequest): Promise<SpeechAudio>;
+
+  /** An image from a text prompt */
+  generateImage?(request: ImageRequest): Promise<GeneratedImage>;
+}
+
+export type MediaFeature = 'transcription' | 'speech' | 'images';
+
+export interface TranscriptionRequest {
+  /** The recording (flac, mp3, mp4, m4a, ogg, wav or webm) */
+  audio: Uint8Array;
+  /** Its type, e.g. audio/webm (default: from filename, else audio/wav) */
+  mimeType?: string;
+  /** Its file name, e.g. note.webm (some APIs use the extension to read it) */
+  filename?: string;
+  /** The language spoken (ISO-639-1, e.g. en), when known: faster and more accurate */
+  language?: string;
+  /** Words or spellings to expect */
+  prompt?: string;
+  /** Use this provider only (ModelRouter.transcribe) */
+  provider?: ModelProviderId;
+}
+
+export interface Transcription {
+  text: string;
+  provider: ModelProviderId;
+  model: string;
+}
+
+export interface SpeechRequest {
+  text: string;
+  /** The provider's voice name (default: its own default) */
+  voice?: string;
+  /** Use this provider only (ModelRouter.speak) */
+  provider?: ModelProviderId;
+}
+
+export interface SpeechAudio {
+  audio: Uint8Array;
+  /** e.g. audio/wav or audio/mpeg */
+  mimeType: string;
+  provider: ModelProviderId;
+  model: string;
+}
+
+export interface ImageRequest {
+  prompt: string;
+  /** Diffusion steps, where the model takes them (more is slower and better) */
+  steps?: number;
+  /** For a repeatable image */
+  seed?: number;
+  /** Use this provider only (ModelRouter.generateImage) */
+  provider?: ModelProviderId;
+}
+
+export interface GeneratedImage {
+  image: Uint8Array;
+  /** e.g. image/jpeg or image/png */
+  mimeType: string;
+  provider: ModelProviderId;
+  model: string;
 }
 
 /**

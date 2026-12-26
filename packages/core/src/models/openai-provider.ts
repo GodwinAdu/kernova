@@ -32,6 +32,12 @@ export interface OpenAIConfig {
 
   /** Embedding model (default: text-embedding-3-small) */
   embeddingModel?: string;
+  /** Model for transcribe() (default: gpt-4o-mini-transcribe) */
+  transcriptionModel?: string;
+  /** Model for speak() (default: gpt-4o-mini-tts) */
+  speechModel?: string;
+  /** Voice for speak() (default: alloy) */
+  speechVoice?: string;
 
   /** Organization ID (defaults to OPENAI_ORG_ID env var) */
   organization?: string;
@@ -77,6 +83,9 @@ export class OpenAIProvider extends OpenAICompatibleProvider {
       maxRetries: config.maxRetries,
       supportsEmbeddings: true,
       embeddingModel: config.embeddingModel || 'text-embedding-3-small',
+      transcriptionModel: config.transcriptionModel || 'gpt-4o-mini-transcribe',
+      speechModel: config.speechModel || 'gpt-4o-mini-tts',
+      speechVoice: config.speechVoice || 'alloy',
       reasoningFormat: 'reasoning_effort',
       reasoningEfforts: [...OPENAI_EFFORTS],
       streamUsage: true,
