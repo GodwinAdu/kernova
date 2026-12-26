@@ -150,6 +150,10 @@ Two choices were made before this plan, on 25 December 2026:
 ### F8. Extras, later
 
 - **Fusion:** several models answer and a judge model merges them. Useful only where quality matters more than speed and quota.
+  - **Built, 26 December:** the `free:fusion` profile.
+    - **How it works:** three free models, from different providers where possible, answer in parallel, counted and scored as usual. The free chain then merges them.
+    - **When some fail:** with one answer, or no merge, the strongest stands.
+    - **Tools:** requests with tools aren't fused.
 - **Other API shapes on a Kernova app's gateway:** Anthropic `/v1/messages`, Gemini `/v1beta`, Ollama. They let tools like Claude Code use a Kernova app's free models.
   - **Built, 26 December:** the model API under `/models` on the gateway, off until `gateway.models` turns it on, since it spends the app's keys and quota.
     - **Formats:** OpenAI, Anthropic (Claude Code: `ANTHROPIC_BASE_URL=<app>/models`), Gemini and Ollama, with streaming, tools and images in each.

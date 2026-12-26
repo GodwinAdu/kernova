@@ -64,6 +64,17 @@ Or, without a config, `KERNOVA_MODEL=free` in `.env`. Requests go to the best fr
 | smart (default) | `free` or `free:smart` | Strongest first |
 | fast | `free:fast` | Fastest first |
 | tools | `free:tools` | Only models that call tools |
+| fusion | `free:fusion` | Three models answer, a fourth merges them |
+
+**Fusion** (`free:fusion`) is for answers where quality matters more than speed or quota.
+- **How it works:** up to three free models, from different providers where possible, answer the same request at once. The free chain then merges their answers into one: it keeps what's right in each, fixes mistakes, and drops what's wrong.
+- **What it costs:** about four times the quota, and the time of the slowest answer plus the merge.
+- **What comes back:**
+  - `metadata.fusion` names the models that answered and the one that merged them.
+  - Usage adds up every call.
+  - Streamed, the merged answer comes as one piece.
+- **When some fail:** the others still count. With one answer there's nothing to merge, and if no model merges, the strongest answer stands.
+- **Requests with tools aren't fused,** since tool calls can't be merged: the free chain answers them.
 
 Whatever the profile, a request only goes to models that can take it: requests with tools go to models that call tools, images to models that see, and long prompts to models with room for them. An agent can choose too (`model: 'free:fast'` in `defineAgent`), and `free` can back up a paid model: `fallbacks: ['free']` or `KERNOVA_FALLBACKS=free`.
 

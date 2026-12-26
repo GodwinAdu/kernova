@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Fusion, `free:fusion`** (F8): up to three free models, from different providers where possible, answer at once, and the free chain merges their answers.
+  - **Cost:** about four times the quota.
+  - **Metadata:** `metadata.fusion` names the models; usage adds up every call.
+  - **Failures:** the answers that came still count, and the strongest one stands if no model merges.
+  - **Tools:** requests with tools go to the free chain instead, since tool calls can't be merged.
+  - **Elsewhere:** works anywhere a model is named, the model API included.
 - **Model API on the gateway** (F8, off by default): `gateway: { models: true }` serves the app's models under `/models`, free ones included.
   - **Formats:** OpenAI (`/v1/chat/completions`), Anthropic (`/v1/messages`, so Claude Code works with `ANTHROPIC_BASE_URL=<app>/models`), Gemini (`/v1beta/models/{model}:generateContent`) and Ollama (`/api/chat`).
   - **What's passed through:** streaming, tools, images and JSON output, each in its own format.
