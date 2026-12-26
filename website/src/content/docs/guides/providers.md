@@ -91,6 +91,8 @@ They're weak and not private, so they come last in every chain. In production (`
 
 SambaNova's docs say its models are for evaluation, not production. In production `free` leaves SambaNova out unless you name it: `KERNOVA_FREE_ALLOW=sambanova`.
 
+**Unofficial gateways.** ElectronHub resells other providers' models, including free ones (5 requests a minute and 50 a day on its free plan, plus a monthly token budget). It's unofficial: it sees every prompt, its terms may not match those of the models it resells, and it can change or stop without notice. So `free` never uses it on its own, not even while developing. Name it to use it, with your own `ELECTRONHUB_API_KEY`: `KERNOVA_FREE_ALLOW=electronhub`. The app then prints a warning at start. Only its open-weight free models are listed.
+
 Trials come after lasting free tiers in every chain. See what your project's chain is, and where to get more keys:
 
 ```bash

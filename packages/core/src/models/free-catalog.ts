@@ -94,6 +94,11 @@ export interface FreeProviderInfo {
    * clearly allow production use, or strangers can read the prompts (decision 5 of the plan)
    */
   restricted?: boolean;
+  /**
+   * An unofficial gateway that resells other providers' models (decision 2): off everywhere, even
+   * while developing, until the app names it in KERNOVA_FREE_ALLOW
+   */
+  unofficial?: boolean;
 }
 
 export const FREE_PROVIDERS: Record<string, FreeProviderInfo> = {
@@ -152,6 +157,15 @@ export const FREE_PROVIDERS: Record<string, FreeProviderInfo> = {
     restricted: true,
     terms: 'Free while no payment method is linked: 20 requests a minute and 20 a day per model. SambaNova says its models are for evaluation and should not be used in production, so they are off in production unless the app names them (KERNOVA_FREE_ALLOW=sambanova).',
   },
+  // Unofficial gateways: off until the app names them (KERNOVA_FREE_ALLOW=electronhub)
+  electronhub: {
+    provider: 'electronhub',
+    name: 'ElectronHub (unofficial)',
+    env: ['ELECTRONHUB_API_KEY'],
+    signupUrl: 'https://playground.electronhub.ai/dashboard/api-keys',
+    unofficial: true,
+    terms: 'An unofficial gateway: it resells other providers\' models, sees every prompt, and can change or stop without notice. Free plan: 5 requests a minute, 50 a day, and a monthly token budget. Off until named in KERNOVA_FREE_ALLOW=electronhub.',
+  },
   // Keyless: used when the app has no key for them, while developing only unless the app names them
   llm7: {
     provider: 'llm7',
@@ -190,6 +204,9 @@ const ZAI_SOURCE = 'https://docs.z.ai/guides/overview/pricing';
 /** Z.ai publishes no free limits (its console shows them): only the reset is assumed */
 const ZAI_FREE: FreeLimits = { reset: 'daily' };
 const SAMBANOVA_SOURCE = 'https://docs.sambanova.ai/docs/en/models/rate-limits';
+const ELECTRONHUB_SOURCE = 'https://docs.electronhub.ai/getting-started/rate-limits';
+/** Per account across its free models, plus a monthly token budget it doesn't state */
+const ELECTRONHUB_FREE: FreeLimits = { requestsPerMinute: 5, requestsPerDay: 50, reset: 'daily', sharedAcrossModels: true };
 const SAMBANOVA_FREE: FreeLimits = { requestsPerMinute: 20, requestsPerDay: 20, tokensPerDay: 200_000, reset: 'daily' };
 /** LLM7 publishes no limits: a few a minute, and a daily allowance (seen: 429 with Retry-After) */
 const LLM7_FREE: FreeLimits = { reset: 'daily', sharedAcrossModels: true };
@@ -301,6 +318,37 @@ export const FREE_MODELS: readonly FreeModel[] = [
     provider: 'sambanova', model: 'gemma-4-31B-it', name: 'Gemma 4 31B (SambaNova)',
     qualityRank: 4, speedRank: 2, contextTokens: 128_000, tools: true, vision: false, tier: 'free',
     limits: SAMBANOVA_FREE, checkedOn: KEYLESS_CHECKED, source: SAMBANOVA_SOURCE, limitsChecked: true,
+  },
+  // ElectronHub (unofficial): open-weight models of its free list (its /v1/models, 2026-12-26)
+  {
+    provider: 'electronhub', model: 'gpt-oss-120b:free', name: 'GPT-OSS 120B (ElectronHub)',
+    qualityRank: 2, speedRank: 3, contextTokens: 64_000, tools: true, vision: false, tier: 'free',
+    limits: ELECTRONHUB_FREE, checkedOn: KEYLESS_CHECKED, source: ELECTRONHUB_SOURCE, limitsChecked: true,
+    notes: 'Unofficial gateway: off until named in KERNOVA_FREE_ALLOW.',
+  },
+  {
+    provider: 'electronhub', model: 'deepseek-v4-flash:free', name: 'DeepSeek V4 Flash (ElectronHub)',
+    qualityRank: 2, speedRank: 3, contextTokens: 64_000, tools: true, vision: false, tier: 'free',
+    limits: ELECTRONHUB_FREE, checkedOn: KEYLESS_CHECKED, source: ELECTRONHUB_SOURCE, limitsChecked: true,
+    notes: 'Unofficial gateway: off until named in KERNOVA_FREE_ALLOW.',
+  },
+  {
+    provider: 'electronhub', model: 'glm-4.7-flash:free', name: 'GLM-4.7 Flash (ElectronHub)',
+    qualityRank: 3, speedRank: 3, contextTokens: 64_000, tools: true, vision: false, tier: 'free',
+    limits: ELECTRONHUB_FREE, checkedOn: KEYLESS_CHECKED, source: ELECTRONHUB_SOURCE, limitsChecked: true,
+    notes: 'Unofficial gateway: off until named in KERNOVA_FREE_ALLOW.',
+  },
+  {
+    provider: 'electronhub', model: 'qwen3.8-27b:free', name: 'Qwen 3.8 27B (ElectronHub)',
+    qualityRank: 3, speedRank: 3, contextTokens: 64_000, tools: true, vision: true, tier: 'free',
+    limits: ELECTRONHUB_FREE, checkedOn: KEYLESS_CHECKED, source: ELECTRONHUB_SOURCE, limitsChecked: true,
+    notes: 'Unofficial gateway: off until named in KERNOVA_FREE_ALLOW.',
+  },
+  {
+    provider: 'electronhub', model: 'gemma-4-31b-it:free', name: 'Gemma 4 31B (ElectronHub)',
+    qualityRank: 4, speedRank: 3, contextTokens: 64_000, tools: true, vision: true, tier: 'free',
+    limits: ELECTRONHUB_FREE, checkedOn: KEYLESS_CHECKED, source: ELECTRONHUB_SOURCE, limitsChecked: true,
+    notes: 'Unofficial gateway: off until named in KERNOVA_FREE_ALLOW.',
   },
   // Keyless (checked 2026-12-26 on each provider's model list, with a request each): LLM7's
   // "turbo" models, the ones it doesn't bill; AI Horde's models with the most volunteer workers
@@ -440,7 +488,7 @@ export class NoFreeModelError extends Error {
 function describeNoFreeModel(needs: FreeNeeds, setUp: string[]): string {
   if (!setUp.length) {
     const keys = Object.values(FREE_PROVIDERS)
-      .filter(p => p.provider !== 'cohere' && p.provider !== 'cerebras' && !p.keyless)
+      .filter(p => p.provider !== 'cohere' && p.provider !== 'cerebras' && !p.keyless && !p.unofficial && !p.restricted)
       .map(p => `${p.env.join(' + ')} (${p.signupUrl})`);
     return `No free model is set up. Get a free key from one of these providers and set it: ${keys.join('; ')}.`;
   }
