@@ -8,13 +8,16 @@ export default defineConfig({
     starlight({
       title: 'Kernova',
       description: 'The Intelligent Systems Runtime',
-      social: {
-        github: 'https://github.com/GodwinAdu/kernova',
+      social: [
+        { icon: 'github', label: 'GitHub', href: 'https://github.com/GodwinAdu/kernova' },
+      ],
+      editLink: {
+        baseUrl: 'https://github.com/GodwinAdu/kernova/edit/main/website/',
       },
       customCss: ['./src/styles/custom.css'],
       sidebar: [
-        { label: 'Getting Started', autogenerate: { directory: 'getting-started' } },
-        { label: 'Core Concepts', autogenerate: { directory: 'concepts' } },
+        { label: 'Getting Started', items: [{ autogenerate: { directory: 'getting-started' } }] },
+        { label: 'Core Concepts', items: [{ autogenerate: { directory: 'concepts' } }] },
         {
           label: 'Framework',
           items: [
@@ -151,7 +154,7 @@ export default defineConfig({
             { label: 'Deployment', slug: 'guides/deployment' },
           ],
         },
-        { label: 'API Reference', autogenerate: { directory: 'api' } },
+        { label: 'API Reference', items: [{ autogenerate: { directory: 'api' } }] },
         {
           label: 'Examples',
           items: [
@@ -163,7 +166,7 @@ export default defineConfig({
             { label: 'CLI Workflow', slug: 'examples/cli-workflow' },
           ],
         },
-        { label: 'Protocol', autogenerate: { directory: 'protocol' } },
+        { label: 'Protocol', items: [{ autogenerate: { directory: 'protocol' } }] },
       ],
     }),
   ],

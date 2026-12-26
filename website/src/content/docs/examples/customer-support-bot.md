@@ -34,7 +34,7 @@ npx tsc --init
 
 Create a `.env` file:
 
-```env
+```bash
 OPENAI_API_KEY=sk-...           # Or ANTHROPIC_API_KEY for Claude
 WEBHOOK_PORT=3100               # Port for incoming customer messages
 SLACK_WEBHOOK_URL=https://...   # Optional: Slack alerts for escalations

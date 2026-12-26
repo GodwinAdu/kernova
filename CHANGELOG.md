@@ -111,6 +111,7 @@ Free models are built in: an app answers with the free tiers of the providers yo
 
 - **The docs moved to [docs.kernova.site](https://docs.kernova.site).** Every package's homepage and README, the CLI's links and the new-project landing page point there, and the SDKs for other languages link to it. The website's own docs now name Kernova Cloud's address, www.kernovacloud.com.
 - `@kernova/client` and `@kernova/expo` are now published by the release workflow, after the other packages.
+- **The docs website runs on Astro 7 and Starlight 0.43** (needs Node 22.23.4 or later). On Windows machines that block Astro's native compiler (Device Guard), `npm run dev` and `npm run build` install its WebAssembly build first.
 
 ### Fixed
 
