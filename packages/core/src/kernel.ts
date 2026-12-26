@@ -30,6 +30,7 @@ import { AgentRegistry } from "./agents/agent-registry.js";
 import { ContextEngine } from "./context/context-engine.js";
 import { ModelRouter } from "./models/model-router.js";
 import { FreeUsageTracker, SqliteFreeUsageStore } from "./models/free-usage.js";
+import { SqliteEmbeddingChoiceStore } from "./models/embedding-choice.js";
 import { FREE_LIST_URL, FreeModelList } from "./models/free-list.js";
 import type { ModelProvider } from "./models/provider.js";
 import { createKeylessProviders, detectProvidersFromCatalog, resolveProviderAlias } from "./models/adapter-registry.js";
@@ -343,6 +344,10 @@ export class KernovaKernel {
       freeUsage: this.freeUsage,
       freeList: this.freeList,
       freeAllowed,
+      embedding: {
+        provider: process.env.KERNOVA_EMBEDDING_PROVIDER?.trim() || undefined,
+        store: config.ephemeral ? undefined : new SqliteEmbeddingChoiceStore(`${dataDir}/kernova.db`),
+      },
     });
 
     // Memory engine (uses model router for embeddings)

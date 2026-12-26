@@ -32,6 +32,7 @@ import {
   label,
   ModelFailoverError,
   type FailoverAttempt,
+  type FailureKind,
   type ModelTarget,
 } from './failover.js';
 import { FREE_PROVIDER, freeChain, needsOf, NoFreeModelError, parseFreeProfile, type FreeModel } from './free-catalog.js';
@@ -39,6 +40,7 @@ import { FreeModelList } from './free-list.js';
 import { FreeUsageTracker } from './free-usage.js';
 import { FreeScorer } from './free-scoring.js';
 import { KeyPoolProvider } from './key-pool.js';
+import { InMemoryEmbeddingChoiceStore, type EmbeddingChoiceStore } from './embedding-choice.js';
 import { responseHeaders } from './http.js';
 import {
   BrokenToolCallError,
@@ -109,7 +111,25 @@ export interface ModelRouterConfig {
    * now and then (default: true). False always orders them by their expected score
    */
   explore?: boolean;
+  /** Which provider embeds, and where that choice is kept (ModelRouter.embed) */
+  embedding?: EmbeddingConfig;
 }
+
+export interface EmbeddingConfig {
+  /** Always embed with this provider (KERNOVA_EMBEDDING_PROVIDER). Default: the first one that can */
+  provider?: ModelProviderId;
+  /** Keeps the chosen model across restarts (default: in memory; the kernel keeps it in kernova.db) */
+  store?: EmbeddingChoiceStore;
+  /** Told when embeddings move to another model (default: console.warn) */
+  onNotice?: (message: string) => void;
+}
+
+/**
+ * Failures that mean a provider can't embed at all, so the next one is tried while choosing.
+ * Others (rate limits, used-up quotas, outages) are waited out: another model's vectors wouldn't
+ * match the ones already stored
+ */
+const CANT_EMBED = new Set<FailureKind>(['auth', 'forbidden', 'not_found', 'request', 'unavailable', 'unknown']);
 
 /** Any model without its own chain */
 const ANY_MODEL = '*';
@@ -141,6 +161,10 @@ export class ModelRouter {
   /** Early checks waiting to run, by "provider/model" */
   private readonly probes = new Map<string, ReturnType<typeof setTimeout>>();
 
+  private readonly embedding: Required<Omit<EmbeddingConfig, 'provider'>> & Pick<EmbeddingConfig, 'provider'>;
+  /** The provider that embeds for the rest of this process, once one has */
+  private embedder?: ModelProvider;
+
   /** Cumulative token usage across all requests */
   private totalUsage: TokenUsage = {
     promptTokens: 0,
@@ -161,6 +185,11 @@ export class ModelRouter {
     this.freeAllowed = config.freeAllowed ?? (() => true);
     this.freeScorer = config.freeScorer ?? new FreeScorer();
     this.recoveryChecks = config.recoveryChecks !== false;
+    this.embedding = {
+      provider: config.embedding?.provider,
+      store: config.embedding?.store ?? new InMemoryEmbeddingChoiceStore(),
+      onNotice: config.embedding?.onNotice ?? (message => console.warn(message)),
+    };
     this.random = config.random;
     this.explore = config.explore !== false;
 
@@ -540,6 +569,7 @@ export class ModelRouter {
   /** Stops early checks waiting to run */
   close(): void {
     this.freeList.close();
+    this.embedding.store.close?.();
     for (const timer of this.probes.values()) clearTimeout(timer);
     this.probes.clear();
   }
@@ -711,43 +741,90 @@ export class ModelRouter {
   }
 
   /**
-   * Generate embeddings using available provider
+   * An embedding of `text`. One model makes all of an app's vectors, since vectors from
+   * different models can't be compared: the first provider that embeds is kept for the rest of
+   * the process, and recorded (kernova.db) so a restart keeps it. A busy provider is waited for,
+   * not replaced; the next is tried only while choosing, when one can't embed at all.
+   * KERNOVA_EMBEDDING_PROVIDER names the provider to use.
    */
   async embed(text: string): Promise<number[]> {
-    // Try each provider that can embed; some implement embed() but don't support it
-    let lastError: Error | undefined;
-    for (const provider of this.providers.values()) {
-      if (!provider.embed || !provider.isAvailable()) continue;
-      try {
-        return await provider.embed(text);
-      } catch (error) {
-        lastError = error as Error;
-      }
-    }
-
-    throw lastError ?? new Error('No embedding-capable provider available.');
+    const [vector] = await this.withEmbedder(async provider =>
+      [provider.embed ? await provider.embed(text) : (await provider.embedMany!([text]))[0]]);
+    return vector;
   }
 
   /**
-   * Embed several texts with the first provider that can, batched where the provider supports it.
-   * Returns one vector per text, in order.
+   * Embed several texts with the app's embedding provider (embed()), batched where the provider
+   * supports it. Returns one vector per text, in order.
    */
   async embedMany(texts: string[]): Promise<number[][]> {
     if (texts.length === 0) return [];
+    return this.withEmbedder(async provider => {
+      if (provider.embedMany) return provider.embedMany(texts);
+      const vectors: number[][] = [];
+      for (const text of texts) vectors.push(await provider.embed!(text));
+      return vectors;
+    });
+  }
+
+  /** The embedding model this app uses, once chosen (recorded across restarts) */
+  embeddingChoice(): { provider: string; model: string; dimensions: number } | undefined {
+    const saved = this.embedding.store.get();
+    return saved && { provider: saved.provider, model: saved.model, dimensions: saved.dimensions };
+  }
+
+  private async withEmbedder(run: (provider: ModelProvider) => Promise<number[][]>): Promise<number[][]> {
+    if (this.embedder) return run(this.embedder);
+    const candidates = this.embedderCandidates();
     let lastError: Error | undefined;
-    for (const provider of this.providers.values()) {
-      if (!provider.isAvailable() || (!provider.embedMany && !provider.embed)) continue;
+    for (const provider of candidates) {
       try {
-        if (provider.embedMany) return await provider.embedMany(texts);
-        const vectors: number[][] = [];
-        for (const text of texts) vectors.push(await provider.embed!(text));
+        const vectors = await run(provider);
+        this.keepEmbedder(provider, vectors[0]?.length ?? 0);
         return vectors;
       } catch (error) {
         lastError = error as Error;
+        if (candidates.length === 1 || !CANT_EMBED.has(classifyModelError(error).kind)) throw error;
       }
     }
-
     throw lastError ?? new Error('No embedding-capable provider available.');
+  }
+
+  /** The providers to choose the embedder from: the named one, the recorded one, or all that can embed */
+  private embedderCandidates(): ModelProvider[] {
+    const canEmbed = (p: ModelProvider) => p.isAvailable() && Boolean(p.embedMany || p.embed);
+    const named = this.embedding.provider;
+    if (named) {
+      const provider = this.providers.get(named);
+      if (provider && canEmbed(provider)) return [provider];
+      const can = [...this.providers.values()].filter(canEmbed).map(p => p.id);
+      throw new Error(
+        `KERNOVA_EMBEDDING_PROVIDER is "${named}", which isn't set up here or can't embed. ` +
+        (can.length ? `Providers that can: ${can.join(', ')}.` : 'No provider here can embed.'),
+      );
+    }
+    const saved = this.embedding.store.get();
+    if (saved) {
+      const provider = this.providers.get(saved.provider);
+      if (provider && canEmbed(provider) && (provider.embeddingModelName?.() ?? '') === saved.model) return [provider];
+    }
+    return [...this.providers.values()].filter(canEmbed);
+  }
+
+  private keepEmbedder(provider: ModelProvider, dimensions: number): void {
+    this.embedder = provider;
+    const model = provider.embeddingModelName?.() ?? '';
+    const saved = this.embedding.store.get();
+    if (saved && saved.provider === provider.id && saved.model === model) return;
+    if (saved) {
+      const before = saved.model ? `${saved.provider} (${saved.model})` : saved.provider;
+      const after = model ? `${provider.id} (${model})` : provider.id;
+      this.embedding.onNotice(
+        `Embeddings now come from ${after}, not ${before} as before: memories saved earlier won't be found by meaning ` +
+        `until they're saved again. To go back, set up ${saved.provider} again, or set KERNOVA_EMBEDDING_PROVIDER=${saved.provider}.`,
+      );
+    }
+    this.embedding.store.set({ provider: provider.id, model, dimensions, chosenAt: new Date().toISOString() });
   }
 
   /**

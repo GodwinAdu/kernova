@@ -122,6 +122,7 @@ Two choices were made before this plan, on 25 December 2026:
   - **AI Horde:** answered in 4 seconds with the anonymous key, from a volunteer's phone.
 - **Unofficial gateways** (Puter, api.airforce and others that resell or reverse-engineer other services) are included, but each is **off until the app names it** (`free: { allow: ['puter'] }`), and the docs mark them unofficial (decision 2). They are never used for apps that have no keys (F6).
 - **Beyond chat:** embeddings (the router's existing `embed()`), then speech, transcription and images, which are new to core, through the same counting and failover.
+  - **Batch 4 part 1, embeddings, 26 December:** the free providers that embed (Gemini, Mistral, Cohere's trial, Cloudflare) already worked through `embed()`; what was missing was keeping one model. Failover across models is wrong for embeddings, since the stored vectors would stop matching. So the router keeps the first provider that embeds and records it in `kernova.db`, and a busy provider is waited for. `KERNOVA_EMBEDDING_PROVIDER` names one. Cloudflare now asks for its own model. Speech, transcription and images are next.
 - Search and classifier services are tools, not models: they become built-in tools (`web-search` providers) rather than routes.
 - **Proof:** per batch, a recorded-response test per adapter, and the list's limits with their check dates.
 

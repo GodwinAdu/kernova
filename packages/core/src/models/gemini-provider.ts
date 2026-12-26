@@ -277,6 +277,10 @@ export class GeminiProvider implements ModelProvider {
     };
   }
 
+  embeddingModelName(): string {
+    return this.embeddingModel;
+  }
+
   async embed(text: string): Promise<number[]> {
     const [vector] = await this.embedMany([text]);
     return vector;

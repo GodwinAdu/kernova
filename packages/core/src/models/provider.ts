@@ -57,6 +57,12 @@ export interface ModelProvider {
   embedMany?(texts: string[]): Promise<number[][]>;
 
   /**
+   * The model embed() and embedMany() use. Vectors from different models can't be compared, so
+   * the router records it with the vectors' first use (ModelRouter.embed)
+   */
+  embeddingModelName?(): string;
+
+  /**
    * The models this provider offers, as its API reports them (with context window and
    * capabilities when the API includes them)
    */

@@ -64,7 +64,7 @@ export { DEFAULT_LOOP_CONFIG } from './agent-loop/index.js';
 export { ContextEngine } from './context/context-engine.js';
 
 export { ModelRouter } from './models/model-router.js';
-export type { ModelRouterConfig } from './models/model-router.js';
+export type { ModelRouterConfig, EmbeddingConfig } from './models/model-router.js';
 export { CooldownTracker, ModelFailoverError, classifyModelError, describeExhaustion } from './models/failover.js';
 export type { ModelTarget, FailureKind, ModelFailure, FailoverAttempt } from './models/failover.js';
 export {
@@ -83,6 +83,8 @@ export { FreeScorer, PROFILE_WEIGHTS, headroomFactor } from './models/free-scori
 export type { ScoreWeights, ScoreParts, ScoreOptions, FreeScorerOptions } from './models/free-scoring.js';
 export type { RescueResult } from './models/tool-call-rescue.js';
 export { FreeUsageTracker, InMemoryFreeUsageStore, SqliteFreeUsageStore, parseRateLimitHeaders } from './models/free-usage.js';
+export { InMemoryEmbeddingChoiceStore, SqliteEmbeddingChoiceStore } from './models/embedding-choice.js';
+export type { EmbeddingChoice, EmbeddingChoiceStore } from './models/embedding-choice.js';
 export type { FreeUsageStore, FreeLimitReached, LearnedLimits, UsageCount, FreeUsageTrackerOptions } from './models/free-usage.js';
 export type { ModelProvider } from './models/provider.js';
 export { OpenAIProvider } from './models/openai-provider.js';
