@@ -63,8 +63,11 @@ export interface FreeModel {
   tools: boolean;
   /** Takes images */
   vision: boolean;
-  /** 'trial': free credits that run out (Cerebras' 30-day credits, Cohere's trial keys) */
-  tier: 'free' | 'trial';
+  /**
+   * 'trial': free credits that run out (Cerebras' 30-day credits, Cohere's trial keys).
+   * 'keyless': answers with no key at all (LLM7, AI Horde): weakest and least private, tried last
+   */
+  tier: 'free' | 'trial' | 'keyless';
   limits: FreeLimits;
   /** When the limits were checked (YYYY-MM-DD) */
   checkedOn: string;
@@ -84,6 +87,13 @@ export interface FreeProviderInfo {
   signupUrl: string;
   /** What a developer should know before using it */
   terms?: string;
+  /** Works with no key: env lists the optional key that raises its limits */
+  keyless?: boolean;
+  /**
+   * Off in production unless the app names it (KERNOVA_FREE_ALLOW=llm7,aihorde): its terms don't
+   * clearly allow production use, or strangers can read the prompts (decision 5 of the plan)
+   */
+  restricted?: boolean;
 }
 
 export const FREE_PROVIDERS: Record<string, FreeProviderInfo> = {
@@ -127,6 +137,25 @@ export const FREE_PROVIDERS: Record<string, FreeProviderInfo> = {
     signupUrl: 'https://dashboard.cohere.com/api-keys',
     terms: 'Trial keys: 1,000 calls a month, for trying things out rather than production.',
   },
+  // Keyless: used when the app has no key for them, while developing only unless the app names them
+  llm7: {
+    provider: 'llm7',
+    name: 'LLM7',
+    env: ['LLM7_API_KEY'],
+    signupUrl: 'https://token.llm7.io',
+    keyless: true,
+    restricted: true,
+    terms: 'Keyless: a few requests a minute and a small daily allowance per address. LLM7 publishes no terms for it, so it is off in production unless the app names it (KERNOVA_FREE_ALLOW=llm7).',
+  },
+  aihorde: {
+    provider: 'aihorde',
+    name: 'AI Horde',
+    env: ['AI_HORDE_API_KEY'],
+    signupUrl: 'https://aihorde.net/register',
+    keyless: true,
+    restricted: true,
+    terms: 'Volunteers run the models on their own machines, so strangers may read the prompts. Small models, short answers, and a queue. Off in production unless the app names it (KERNOVA_FREE_ALLOW=aihorde).',
+  },
 };
 
 const CHECKED = '2026-12-25';
@@ -140,6 +169,14 @@ const CLOUDFLARE_FREE: FreeLimits = {
 };
 const OPENROUTER_FREE: FreeLimits = { requestsPerMinute: 20, requestsPerDay: 50, reset: 'daily', sharedAcrossModels: true };
 const OPENROUTER_SOURCE = 'https://openrouter.ai/docs/api-reference/limits';
+
+const KEYLESS_CHECKED = '2026-12-26';
+/** LLM7 publishes no limits: a few a minute, and a daily allowance (seen: 429 with Retry-After) */
+const LLM7_FREE: FreeLimits = { reset: 'daily', sharedAcrossModels: true };
+const LLM7_SOURCE = 'https://api.llm7.io/v1/models';
+/** AI Horde has no fixed limits: anonymous requests wait at the back of each model's queue */
+const AIHORDE_FREE: FreeLimits = { reset: 'daily' };
+const AIHORDE_SOURCE = 'https://oai.aihorde.net/v1/models';
 
 /** The free models, strongest and fastest ranks per model. Order doesn't matter */
 export const FREE_MODELS: readonly FreeModel[] = [
@@ -218,6 +255,35 @@ export const FREE_MODELS: readonly FreeModel[] = [
     limits: { requestsPerMinute: 20, requestsPerMonth: 1000, reset: 'monthly', sharedAcrossModels: true },
     checkedOn: CHECKED, source: 'https://docs.cohere.com/docs/rate-limits', limitsChecked: true,
   },
+  // Keyless (checked 2026-12-26 on each provider's model list, with a request each): LLM7's
+  // "turbo" models, the ones it doesn't bill; AI Horde's models with the most volunteer workers
+  {
+    provider: 'llm7', model: 'gpt-oss:20b', name: 'GPT-OSS 20B (LLM7, keyless)',
+    qualityRank: 5, speedRank: 2, contextTokens: 128_000, tools: true, vision: false, tier: 'keyless',
+    limits: LLM7_FREE, checkedOn: KEYLESS_CHECKED, source: LLM7_SOURCE, limitsChecked: false,
+  },
+  {
+    provider: 'llm7', model: 'gemma4:31b', name: 'Gemma 4 31B (LLM7, keyless)',
+    qualityRank: 4, speedRank: 3, contextTokens: 256_000, tools: true, vision: false, tier: 'keyless',
+    limits: LLM7_FREE, checkedOn: KEYLESS_CHECKED, source: LLM7_SOURCE, limitsChecked: false,
+  },
+  {
+    provider: 'llm7', model: 'mistral-Nemo-Instruct-2407', name: 'Mistral Nemo (LLM7, keyless)',
+    qualityRank: 7, speedRank: 2, contextTokens: 128_000, tools: false, vision: false, tier: 'keyless',
+    limits: LLM7_FREE, checkedOn: KEYLESS_CHECKED, source: LLM7_SOURCE, limitsChecked: false,
+  },
+  {
+    provider: 'aihorde', model: 'koboldcpp/gemma-4-E4B-it', name: 'Gemma 4 E4B (AI Horde, keyless)',
+    qualityRank: 8, speedRank: 6, contextTokens: 16_384, tools: false, vision: false, tier: 'keyless',
+    limits: AIHORDE_FREE, checkedOn: KEYLESS_CHECKED, source: AIHORDE_SOURCE, limitsChecked: false,
+    notes: 'Run by volunteers: strangers may read prompts. Answers of at most a few hundred tokens.',
+  },
+  {
+    provider: 'aihorde', model: 'koboldcpp/Llama-3.2-3B-Instruct', name: 'Llama 3.2 3B (AI Horde, keyless)',
+    qualityRank: 9, speedRank: 6, contextTokens: 12_288, tools: false, vision: false, tier: 'keyless',
+    limits: AIHORDE_FREE, checkedOn: KEYLESS_CHECKED, source: AIHORDE_SOURCE, limitsChecked: false,
+    notes: 'Run by volunteers: strangers may read prompts. Answers of at most a few hundred tokens.',
+  },
 ];
 
 /** What a request needs from a model */
@@ -264,6 +330,9 @@ export interface FreeChainOptions {
   models?: readonly FreeModel[];
 }
 
+/** Lasting free tiers first, then trials, then keyless providers */
+const TIER_ORDER: Record<FreeModel['tier'], number> = { free: 0, trial: 1, keyless: 2 };
+
 /** Whether `model` can take a request with these needs */
 export function fits(model: FreeModel, needs: FreeNeeds = {}): boolean {
   if (needs.tools && !model.tools) return false;
@@ -288,7 +357,7 @@ export function freeChain(options: FreeChainOptions = {}): FreeModel[] {
   const primary = (m: FreeModel) => (profile === 'fast' ? m.speedRank : m.qualityRank);
   const secondary = (m: FreeModel) => (profile === 'fast' ? m.qualityRank : m.speedRank);
   const sorted = [...models].sort((a, b) =>
-    (a.tier === b.tier ? 0 : a.tier === 'free' ? -1 : 1)
+    TIER_ORDER[a.tier] - TIER_ORDER[b.tier]
     || primary(a) - primary(b)
     || secondary(a) - secondary(b));
 
@@ -324,7 +393,7 @@ export class NoFreeModelError extends Error {
 function describeNoFreeModel(needs: FreeNeeds, setUp: string[]): string {
   if (!setUp.length) {
     const keys = Object.values(FREE_PROVIDERS)
-      .filter(p => p.provider !== 'cohere' && p.provider !== 'cerebras')
+      .filter(p => p.provider !== 'cohere' && p.provider !== 'cerebras' && !p.keyless)
       .map(p => `${p.env.join(' + ')} (${p.signupUrl})`);
     return `No free model is set up. Get a free key from one of these providers and set it: ${keys.join('; ')}.`;
   }

@@ -103,6 +103,14 @@ Two choices were made before this plan, on 25 December 2026:
 ### F5. The rest of FreeLLMAPI's providers
 
 - **Ported in batches** from FreeLLMAPI's adapters, each with Kernova's own checked list of its models (F1's rules).
+- **Batch order (owner, 26 December):**
+  1. **Keyless** (LLM7, AI Horde), for apps with no key: while developing only, and in production only when named (`KERNOVA_FREE_ALLOW`). Pollinations was left out: its API now needs a key.
+  2. Official free tiers that need a key.
+  3. Unofficial gateways.
+  4. Beyond chat, and the cache.
+- **Batch 1 checks, 26 December:**
+  - **LLM7:** answered with no key on its unbilled "turbo" models, then gave 429 with `Retry-After` (a per-minute and a daily allowance).
+  - **AI Horde:** answered in 4 seconds with the anonymous key, from a volunteer's phone.
 - **Unofficial gateways** (Puter, api.airforce and others that resell or reverse-engineer other services) are included, but each is **off until the app names it** (`free: { allow: ['puter'] }`), and the docs mark them unofficial (decision 2). They are never used for apps that have no keys (F6).
 - **Beyond chat:** embeddings (the router's existing `embed()`), then speech, transcription and images, which are new to core, through the same counting and failover.
 - Search and classifier services are tools, not models: they become built-in tools (`web-search` providers) rather than routes.

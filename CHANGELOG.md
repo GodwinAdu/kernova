@@ -16,6 +16,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - **Requests fit their model:** tool requests go only to models that call tools, images only to models that see, and long prompts only to models with room. When no free model fits, `NoFreeModelError` says which keys to get.
   - **Several keys per provider:** `GROQ_API_KEYS=key1,key2` (the key variable plus `S`, for any provider) makes the keys take turns (`KeyPoolProvider`). A rate-limited or refused key rests while the others answer. The keys must be your own.
   - **`kernova models free`** shows the project's free chain, its limits, and where to get more keys.
+- **Keyless free models while developing** (F5 batch 1 of `docs/free-models-plan.md`).
+  - **What happens:** an app with no AI key now answers. `free` becomes the default, and LLM7 and AI Horde answer with no key, last in every chain (the new `keyless` tier).
+  - **Off in production:** their terms and privacy fall short (decision 5), so in production they're off unless named in `KERNOVA_FREE_ALLOW`, which prints a warning at start. An app in production with no keys gets `NoFreeModelError` naming the free keys to get.
+  - **Providers:** `llm7` and `aihorde` join the catalog. `createKeylessProviders()` builds them: LLM7 sends no key, and AI Horde sends its documented anonymous key.
+  - **`minMaxTokens`:** a new option for OpenAI-compatible providers. AI Horde refuses `max_tokens` under 16.
 - **The free model list updates itself** (F7 of `docs/free-models-plan.md`).
   - **Fetching:** Kernova Cloud serves a newer list as a signed file. `FreeModelList` fetches it when an app first uses `free`, then twice a day, and puts it in use only when the signature checks against `FREE_LIST_KEYS` (Ed25519) and the list is newer.
   - **Refused lists:** a changed, unknown-key, wrongly formatted or future-dated list is refused (`model.free_list_refused`), and the list in use stays.

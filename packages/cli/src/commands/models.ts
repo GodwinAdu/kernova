@@ -54,12 +54,19 @@ export async function handleModels(args: string[]): Promise<void> {
 
   loadEnvFiles(resolve(process.cwd()));
   const setUp = new Set(detectProvidersFromCatalog().map(p => p.id));
+  // Keyless providers answer with no key, as the app does: while developing, or when named in
+  // KERNOVA_FREE_ALLOW in production
+  const production = process.env.NODE_ENV === 'production';
+  const allowed = new Set((process.env.KERNOVA_FREE_ALLOW ?? '').split(',').map(v => v.trim().toLowerCase()).filter(Boolean));
+  const keyless = Object.values(FREE_PROVIDERS).filter(p => p.keyless);
+  for (const p of keyless) if (!production || allowed.has(p.provider)) setUp.add(p.provider);
+  if (production) for (const p of keyless) if (!allowed.has(p.provider)) setUp.delete(p.provider);
   // The list the app uses: built in, or a newer one it saved from Kernova Cloud
   const list = new FreeModelList({ url: false, cachePath: join(defaultDataDir(), 'free-models.json') });
   const models = list.models();
   const listInfo = list.info();
   const chain = freeChain({ profile, models, available: id => setUp.has(id) });
-  const missing = Object.values(FREE_PROVIDERS).filter(p => !setUp.has(p.provider));
+  const missing = Object.values(FREE_PROVIDERS).filter(p => !p.keyless && !setUp.has(p.provider));
 
   // The app's counts, when it has run here
   const dbPath = join(defaultDataDir(), 'kernova.db');
@@ -108,6 +115,7 @@ export async function handleModels(args: string[]): Promise<void> {
   tracker?.close();
   console.log('');
   console.log('  Several keys of your own for one provider: GROQ_API_KEYS=key1,key2 (they take turns).');
+  console.log(`  Keyless (${keyless.map(p => p.name).join(', ')}): used last, with no key, ${production ? 'only when named in KERNOVA_FREE_ALLOW in production' : 'while developing; off in production unless named in KERNOVA_FREE_ALLOW'}.`);
   console.log('');
 }
 

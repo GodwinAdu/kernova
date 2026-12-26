@@ -116,6 +116,7 @@ function createOneProvider(config: ProviderConfig, apiKey: string): ModelProvide
     omitTemperature: option(config, 'omitTemperature', 'boolean'),
     maxTokensField: option(config, 'maxTokensField', 'string') as OpenAICompatibleConfig['maxTokensField'],
     defaultMaxTokens: option(config, 'defaultMaxTokens', 'number'),
+    minMaxTokens: option(config, 'minMaxTokens', 'number'),
   });
 
   switch (config.adapter) {
@@ -548,6 +549,41 @@ export const PROVIDER_CATALOG: Record<string, Omit<ProviderConfig, 'apiKey'>> = 
     },
   },
 
+  // Keyless free providers: no key needed (the key only raises limits). Off in production unless the
+  // app names them (KERNOVA_FREE_ALLOW), see FREE_PROVIDERS in free-catalog.ts
+  llm7: {
+    id: 'llm7',
+    name: 'LLM7',
+    adapter: 'openai',
+    baseUrl: 'https://api.llm7.io/v1',
+    apiKeyEnv: 'LLM7_API_KEY',
+    defaultModel: 'gpt-oss:20b',
+    timeoutMs: 60000,
+    capabilities: {
+      chat: true, embeddings: false, vision: false, toolCalling: true,
+      structuredOutput: true, streaming: true, reasoning: true,
+      maxContextTokens: 128000, maxOutputTokens: 8192,
+    },
+  },
+
+  aihorde: {
+    id: 'aihorde',
+    name: 'AI Horde',
+    adapter: 'openai',
+    baseUrl: 'https://oai.aihorde.net/v1',
+    apiKeyEnv: 'AI_HORDE_API_KEY',
+    defaultModel: 'koboldcpp/gemma-4-E4B-it',
+    // Requests wait in a queue for a volunteer's machine
+    timeoutMs: 180000,
+    capabilities: {
+      chat: true, embeddings: false, vision: false, toolCalling: false,
+      structuredOutput: false, streaming: false, reasoning: false,
+      maxContextTokens: 16384, maxOutputTokens: 512,
+    },
+    // The proxy refuses fewer than 16 tokens, and workers give at most a few hundred
+    options: { minMaxTokens: 16, defaultMaxTokens: 512 },
+  },
+
   // === Tier 5: Cloud platform AI services ===
   azure: {
     id: 'azure',
@@ -714,6 +750,25 @@ function resolveApiKeys(config: ProviderConfig): string[] {
 /** "https://x/{ACCOUNT_ID}/v1" with ACCOUNT_ID from the environment (left as is when unset) */
 function fillEnvPlaceholders(url: string): string {
   return url.replace(/\{([A-Z][A-Z0-9_]*)\}/g, (whole, name: string) => process.env[name] || whole);
+}
+
+/** AI Horde's documented anonymous key: lowest queue priority, nothing tracked */
+export const AI_HORDE_ANONYMOUS_KEY = '0000000000';
+
+/**
+ * Keyless free providers for the ids given, for those not set up with a key already: LLM7 with no
+ * key, AI Horde with its anonymous key. The caller decides where they may be used (free-catalog's
+ * `restricted`).
+ */
+export function createKeylessProviders(ids: readonly string[]): ModelProvider[] {
+  const out: ModelProvider[] = [];
+  for (const id of ids) {
+    const entry = PROVIDER_CATALOG[id];
+    if (!entry) continue;
+    if (id === 'aihorde') out.push(createProviderFromConfig({ ...entry, id, apiKey: AI_HORDE_ANONYMOUS_KEY }));
+    else out.push(createProviderFromConfig({ ...entry, id, apiKeyEnv: undefined }));
+  }
+  return out;
 }
 
 /**

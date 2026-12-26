@@ -32,7 +32,8 @@ import { ModelRouter } from "./models/model-router.js";
 import { FreeUsageTracker, SqliteFreeUsageStore } from "./models/free-usage.js";
 import { FREE_LIST_URL, FreeModelList } from "./models/free-list.js";
 import type { ModelProvider } from "./models/provider.js";
-import { detectProvidersFromCatalog, resolveProviderAlias } from "./models/adapter-registry.js";
+import { createKeylessProviders, detectProvidersFromCatalog, resolveProviderAlias } from "./models/adapter-registry.js";
+import { FREE_PROVIDER, FREE_PROVIDERS } from "./models/free-catalog.js";
 import { PluginRegistry } from "./plugins/plugin-registry.js";
 import { WorkflowEngine } from "./workflows/workflow-engine.js";
 import {
@@ -204,6 +205,8 @@ export class KernovaKernel {
   private readonly freeUsage: FreeUsageTracker;
   /** The free model list in use (built in, or a newer signed one from Kernova Cloud) */
   readonly freeList: FreeModelList;
+  /** A line printed at start when keyless or restricted free providers may answer */
+  private readonly freeNotice?: string;
 
   // Autonomy modules
   private readonly _scheduler: Scheduler;
@@ -269,14 +272,33 @@ export class KernovaKernel {
 
     const firstAvailable = providers.find((p) => p.isAvailable());
 
-    // KERNOVA_MODEL ("free", "free:fast", "groq:openai/gpt-oss-120b") picks the default model
+    // KERNOVA_MODEL ("free", "free:fast", "groq:openai/gpt-oss-120b") picks the default model.
+    // With no provider set up at all, `free` is the default: keyless models while developing,
+    // and in production a message saying which free key to get
     const routing = config.models || modelFromEnv(process.env.KERNOVA_MODEL) || {
-      default: {
-        provider: firstAvailable?.id || "openai",
+      default: firstAvailable
         // An empty model means the provider's own default
-        model: firstAvailable?.defaultModel ?? "",
-      },
+        ? { provider: firstAvailable.id, model: firstAvailable.defaultModel ?? "" }
+        : { provider: FREE_PROVIDER, model: "" },
     };
+
+    // Keyless free providers (LLM7, AI Horde): while developing, or in production when the app
+    // names them (KERNOVA_FREE_ALLOW=llm7,aihorde), since their terms and privacy fall short
+    const production = config.environment === "production";
+    const allowed = new Set((process.env.KERNOVA_FREE_ALLOW ?? "").split(",").map((v) => v.trim().toLowerCase()).filter(Boolean));
+    const freeAllowed = (id: string) => !FREE_PROVIDERS[id]?.restricted || !production || allowed.has(id);
+    const keyless = Object.values(FREE_PROVIDERS)
+      .filter((p) => p.keyless && freeAllowed(p.provider) && !providers.some((q) => q.id === p.provider))
+      .map((p) => p.provider);
+    providers.push(...createKeylessProviders(keyless));
+    const restrictedInUse = Object.values(FREE_PROVIDERS).filter((p) => p.restricted && freeAllowed(p.provider) && providers.some((q) => q.id === p.provider && q.isAvailable()));
+    this.freeNotice = !restrictedInUse.length
+      ? undefined
+      : production
+        ? `[Kernova] Free models may use ${restrictedInUse.map((p) => p.name).join(" and ")} (KERNOVA_FREE_ALLOW). Their terms don't clearly allow production use, and strangers may read prompts sent to AI Horde.`
+        : !firstAvailable
+          ? `[Kernova] No AI keys set: using keyless free models (${restrictedInUse.map((p) => p.name).join(", ")}) while developing. They're weak and not private; get a free key with \`kernova models free\`. In production they're off unless named in KERNOVA_FREE_ALLOW.`
+          : undefined;
 
     this.freeUsage = new FreeUsageTracker({
       store: config.ephemeral ? undefined : new SqliteFreeUsageStore(`${dataDir}/kernova.db`),
@@ -309,6 +331,7 @@ export class KernovaKernel {
       eventBus: this.eventBus,
       freeUsage: this.freeUsage,
       freeList: this.freeList,
+      freeAllowed,
     });
 
     // Memory engine (uses model router for embeddings)
@@ -551,6 +574,7 @@ export class KernovaKernel {
 
     if (this.config.debug) {
       console.log(`[Kernova] Kernel started (${this.instanceId})`);
+      if (this.freeNotice) console.log(this.freeNotice);
     }
   }
 

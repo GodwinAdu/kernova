@@ -93,6 +93,8 @@ export interface ModelRouterConfig {
   freeUsage?: FreeUsageTracker;
   /** The free model list (default: the built-in one, never updated) */
   freeList?: FreeModelList;
+  /** Free providers this app may use; restricted ones are left out in production unless named (default: all) */
+  freeAllowed?: (provider: string) => boolean;
   /** Scores free models from their results, to choose among them (default: a new scorer) */
   freeScorer?: FreeScorer;
   /**
@@ -126,6 +128,7 @@ export class ModelRouter {
   /** Free models' use against their free limits */
   readonly freeUsage: FreeUsageTracker;
   readonly freeList: FreeModelList;
+  private readonly freeAllowed: (provider: string) => boolean;
 
   /** Free models' scores, learned from their results */
   readonly freeScorer: FreeScorer;
@@ -155,6 +158,7 @@ export class ModelRouter {
     this.cooldowns = config.cooldowns ?? new CooldownTracker();
     this.freeUsage = config.freeUsage ?? new FreeUsageTracker();
     this.freeList = config.freeList ?? new FreeModelList({ url: false });
+    this.freeAllowed = config.freeAllowed ?? (() => true);
     this.freeScorer = config.freeScorer ?? new FreeScorer();
     this.recoveryChecks = config.recoveryChecks !== false;
     this.random = config.random;
@@ -470,7 +474,7 @@ export class ModelRouter {
       candidates.push(resolved);
     }
     if (!candidates.length) {
-      const setUp = [...new Set(this.freeList.models().map(m => m.provider))].filter(id => this.providers.get(id)?.isAvailable());
+      const setUp = [...new Set(this.freeList.models().map(m => m.provider))].filter(id => this.freeAllowed(id) && this.providers.get(id)?.isAvailable());
       throw new NoFreeModelError(needs ?? {}, setUp);
     }
     return candidates;
@@ -480,7 +484,7 @@ export class ModelRouter {
   private freeCandidates(profileName: string, needs: ReturnType<typeof needsOf>, threadId?: string): Candidate[] {
     const profile = parseFreeProfile(profileName);
     if (!profile) throw new Error(`Unknown free model profile "${profileName}". Use free, free:smart, free:fast, or free:tools.`);
-    const fitting = freeChain({ profile, needs, models: this.freeList.models(), available: id => Boolean(this.providers.get(id)?.isAvailable()) });
+    const fitting = freeChain({ profile, needs, models: this.freeList.models(), available: id => this.freeAllowed(id) && Boolean(this.providers.get(id)?.isAvailable()) });
     const ordered = this.freeScorer.order(fitting, {
       profile,
       usedFraction: m => this.freeUsage.usedFraction(m, this.keysOf(m.provider)),
