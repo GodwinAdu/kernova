@@ -164,6 +164,8 @@ export class ModelRouter {
   private readonly embedding: Required<Omit<EmbeddingConfig, 'provider'>> & Pick<EmbeddingConfig, 'provider'>;
   /** The provider that embeds for the rest of this process, once one has */
   private embedder?: ModelProvider;
+  /** The first embedding while it chooses the provider: others wait for it, so only one is chosen */
+  private choosingEmbedder?: Promise<unknown>;
 
   /** Cumulative token usage across all requests */
   private totalUsage: TokenUsage = {
@@ -569,6 +571,7 @@ export class ModelRouter {
   /** Stops early checks waiting to run */
   close(): void {
     this.freeList.close();
+    // The embedding choice store stays usable: a stopped kernel can start again (it reopens itself)
     this.embedding.store.close?.();
     for (const timer of this.probes.values()) clearTimeout(timer);
     this.probes.clear();
@@ -775,28 +778,51 @@ export class ModelRouter {
 
   private async withEmbedder(run: (provider: ModelProvider) => Promise<number[][]>): Promise<number[][]> {
     if (this.embedder) return run(this.embedder);
+    if (this.choosingEmbedder) {
+      // Another embedding is choosing: wait, then use its choice (or choose, if it failed)
+      await this.choosingEmbedder.catch(() => undefined);
+      return this.withEmbedder(run);
+    }
+    const choosing = this.chooseEmbedder(run);
+    this.choosingEmbedder = choosing;
+    try {
+      return await choosing;
+    } finally {
+      if (this.choosingEmbedder === choosing) this.choosingEmbedder = undefined;
+    }
+  }
+
+  private async chooseEmbedder(run: (provider: ModelProvider) => Promise<number[][]>): Promise<number[][]> {
     const candidates = this.embedderCandidates();
     let lastError: Error | undefined;
     for (const provider of candidates) {
+      let vectors: number[][];
       try {
-        const vectors = await run(provider);
-        this.keepEmbedder(provider, vectors[0]?.length ?? 0);
-        return vectors;
+        vectors = await run(provider);
       } catch (error) {
         lastError = error as Error;
         if (candidates.length === 1 || !CANT_EMBED.has(classifyModelError(error).kind)) throw error;
+        continue;
       }
+      // Recorded before it is kept for the process: a choice that can't be recorded isn't kept
+      this.keepEmbedder(provider, vectors[0]?.length ?? 0);
+      return vectors;
     }
     throw lastError ?? new Error('No embedding-capable provider available.');
   }
 
-  /** The providers to choose the embedder from: the named one, the recorded one, or all that can embed */
+  /**
+   * The providers to choose the embedder from: the named one, the recorded one, or all that can
+   * embed. The named and recorded ones are used even while unavailable (a stopped local server),
+   * so an outage is waited for rather than replaced
+   */
   private embedderCandidates(): ModelProvider[] {
-    const canEmbed = (p: ModelProvider) => p.isAvailable() && Boolean(p.embedMany || p.embed);
+    const embeds = (p: ModelProvider) => Boolean(p.embedMany || p.embed);
+    const canEmbed = (p: ModelProvider) => p.isAvailable() && embeds(p);
     const named = this.embedding.provider;
     if (named) {
       const provider = this.providers.get(named);
-      if (provider && canEmbed(provider)) return [provider];
+      if (provider && embeds(provider)) return [provider];
       const can = [...this.providers.values()].filter(canEmbed).map(p => p.id);
       throw new Error(
         `KERNOVA_EMBEDDING_PROVIDER is "${named}", which isn't set up here or can't embed. ` +
@@ -806,16 +832,20 @@ export class ModelRouter {
     const saved = this.embedding.store.get();
     if (saved) {
       const provider = this.providers.get(saved.provider);
-      if (provider && canEmbed(provider) && (provider.embeddingModelName?.() ?? '') === saved.model) return [provider];
+      if (provider && embeds(provider) && (provider.embeddingModelName?.() ?? '') === saved.model) return [provider];
     }
     return [...this.providers.values()].filter(canEmbed);
   }
 
   private keepEmbedder(provider: ModelProvider, dimensions: number): void {
-    this.embedder = provider;
     const model = provider.embeddingModelName?.() ?? '';
     const saved = this.embedding.store.get();
-    if (saved && saved.provider === provider.id && saved.model === model) return;
+    if (saved && saved.provider === provider.id && saved.model === model) {
+      this.embedder = provider;
+      return;
+    }
+    this.embedding.store.set({ provider: provider.id, model, dimensions, chosenAt: new Date().toISOString() });
+    this.embedder = provider;
     if (saved) {
       const before = saved.model ? `${saved.provider} (${saved.model})` : saved.provider;
       const after = model ? `${provider.id} (${model})` : provider.id;
@@ -824,7 +854,6 @@ export class ModelRouter {
         `until they're saved again. To go back, set up ${saved.provider} again, or set KERNOVA_EMBEDDING_PROVIDER=${saved.provider}.`,
       );
     }
-    this.embedding.store.set({ provider: provider.id, model, dimensions, chosenAt: new Date().toISOString() });
   }
 
   /**

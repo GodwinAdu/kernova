@@ -39,16 +39,22 @@ export class InMemoryEmbeddingChoiceStore implements EmbeddingChoiceStore {
   }
 }
 
-/** Kept in the kernel's kernova.db, next to the memories */
+/**
+ * Kept in the kernel's kernova.db, next to the memories. Opened when first used, and again after
+ * close(), so a kernel that stops and starts again in the same process keeps working
+ */
 export class SqliteEmbeddingChoiceStore implements EmbeddingChoiceStore {
-  private readonly db: Database.Database;
+  private opened?: Database.Database;
 
-  constructor(path: string) {
-    const dir = dirname(path);
+  constructor(private readonly path: string) {}
+
+  private get db(): Database.Database {
+    if (this.opened) return this.opened;
+    const dir = dirname(this.path);
     if (!existsSync(dir)) mkdirSync(dir, { recursive: true });
-    this.db = new Database(path);
-    this.db.pragma('journal_mode = WAL');
-    this.db.exec(`
+    const db = new Database(this.path);
+    db.pragma('journal_mode = WAL');
+    db.exec(`
       CREATE TABLE IF NOT EXISTS embedding_choice (
         id INTEGER PRIMARY KEY CHECK (id = 1),
         provider TEXT NOT NULL,
@@ -57,6 +63,8 @@ export class SqliteEmbeddingChoiceStore implements EmbeddingChoiceStore {
         chosen_at TEXT NOT NULL
       );
     `);
+    this.opened = db;
+    return db;
   }
 
   get(): EmbeddingChoice | undefined {
@@ -75,6 +83,7 @@ export class SqliteEmbeddingChoiceStore implements EmbeddingChoiceStore {
   }
 
   close(): void {
-    this.db.close();
+    this.opened?.close();
+    this.opened = undefined;
   }
 }

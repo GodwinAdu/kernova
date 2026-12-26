@@ -185,7 +185,8 @@ export class OllamaProvider implements ModelProvider {
     const err = error as Error & { cause?: { code?: string } };
     if (err.message?.includes('ECONNREFUSED') || err.cause?.code === 'ECONNREFUSED') {
       this.available = false;
-      return new Error('Ollama is not running. Start it with: ollama serve');
+      // The cause keeps it a network failure for failover (classifyModelError): a stopped server is waited for
+      return new Error('Ollama is not running. Start it with: ollama serve', { cause: { code: 'ECONNREFUSED' } });
     }
     return error;
   }
