@@ -3,8 +3,6 @@ title: "Teams & Delegation"
 description: "Define teams of specialized agents that collaborate, delegate, and share state."
 ---
 
-# Teams & Delegation
-
 `defineTeam()` lets you create a team of agents that work together on complex tasks. Instead of writing manual orchestration logic, you declare who's on the team, what they're good at, and how tasks should flow — the framework handles the rest.
 
 ---

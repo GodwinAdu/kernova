@@ -1,0 +1,19 @@
+---
+/** Starlight's site title, with the docs version beside it */
+import Default from '@astrojs/starlight/components/SiteTitle.astro';
+import VersionSelect from './VersionSelect.astro';
+---
+
+<div class="kn-title-row">
+  <Default />
+  <VersionSelect />
+</div>
+
+<style>
+  .kn-title-row {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    min-width: 0;
+  }
+</style>

@@ -3,8 +3,6 @@ title: Migration Guide
 description: Migrate from raw @kernova/core to the full-stack Kernova Framework.
 ---
 
-# Migration Guide
-
 If you're already using `@kernova/core` directly (like the `kernova init` workflow), this guide shows how to migrate to the full-stack framework.
 
 ## Why Migrate?

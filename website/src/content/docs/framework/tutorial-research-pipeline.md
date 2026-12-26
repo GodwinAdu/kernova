@@ -3,8 +3,6 @@ title: "Tutorial: Research & Content Pipeline"
 description: "Build a multi-agent system that researches topics, analyzes findings, and generates content."
 ---
 
-# Tutorial: Research & Content Pipeline
-
 **Difficulty:** Intermediate  
 **Time:** 30 minutes  
 **What you'll build:** A multi-agent pipeline where a Researcher finds information, an Analyzer extracts insights, and a Writer produces polished content.

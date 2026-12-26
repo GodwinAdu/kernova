@@ -120,7 +120,7 @@ kernova/
 ├── sdks/                    # HTTP client SDKs: Python, Go, Rust, Java, C#, Swift
 ├── examples/                # Runnable TypeScript examples
 ├── docs/                    # Design docs: vision, architecture, specs, protocols, ADRs
-└── website/                 # Documentation site (Astro Starlight), published at kernova2026.vercel.app
+└── website/                 # Documentation site (Astro Starlight), published at docs.kernova.site
 ```
 
 The repo is an **npm workspaces** monorepo orchestrated by **Turborepo**.
@@ -258,11 +258,13 @@ Guidelines:
 
 ## Documentation
 
-When your change affects users, update the docs in the same pull request:
+Docs ship with the code: when your change affects users, update the docs in the same pull request.
 
 - The package's `README.md` (it's what developers see on npm)
-- The relevant page on the [documentation site](https://kernova2026.vercel.app). Its sources are Markdown files in [`website/src/content/docs/`](website/src/content/docs). Preview them with `npm install && npm run dev` inside `website/`.
-- [`CHANGELOG.md`](CHANGELOG.md), under an `## [Unreleased]` heading
+- The relevant page on the [documentation site](https://docs.kernova.site), or a new page for a new area. Its sources are Markdown files in [`website/src/content/docs/`](website/src/content/docs). Preview them with `npm install && npm run dev` inside `website/`. New environment variables also go in *Environment Variables*, and new commands in the *CLI Reference*.
+- [`CHANGELOG.md`](CHANGELOG.md), under an `## [Unreleased]` heading. The site's Changelog page is built from it.
+
+Write commands for npm: the site shows each block of npm commands for pnpm, Yarn and Bun too. The [Docs Contribution Guide](https://docs.kernova.site/community/docs-contribution-guide/) explains this, the page format and the style.
 
 ## Pull request process
 
@@ -302,6 +304,7 @@ Releases are published by the [Release workflow](.github/workflows/release.yml) 
 
 1. On a branch, move the `## [Unreleased]` entries in `CHANGELOG.md` to a new heading, `## [<version>] — <date>`, and list the package versions it releases.
 2. Bump the version in each changed package's `package.json`, following [Semantic Versioning](https://semver.org/). Packages you don't bump aren't published.
+   - For a minor or major release, also add a "What's new" page in `website/src/content/docs/versions/` (and to the sidebar and the home page banner), the upgrade steps to `versions/upgrading.md`, and the version it replaces to `OLDER_DOCS` in `website/src/versions.mjs`.
 3. Check what will be published: `node scripts/publish.mjs --dry-run`
 4. Merge the pull request, then tag the merge commit and push the tag:
 
@@ -318,7 +321,7 @@ The tag must match a `## [<version>]` heading in `CHANGELOG.md`, or the workflow
 <details>
 <summary>One-time setup for trusted publishing</summary>
 
-For each published package (`@kernova/types`, `@kernova/core`, `@kernova/sdk`, `@kernova/framework`, `@kernova/cli`, `create-kernova-app`, `kernova`), on npmjs.com open the package's **Settings → Trusted publishing**, choose **GitHub Actions**, and enter:
+For each published package (`@kernova/types`, `@kernova/core`, `@kernova/sdk`, `@kernova/framework`, `@kernova/cli`, `create-kernova-app`, `kernova`, `@kernova/client`, `@kernova/expo`), on npmjs.com open the package's **Settings → Trusted publishing**, choose **GitHub Actions**, and enter:
 
 - Organization or user: `GodwinAdu`
 - Repository: `kernova`
@@ -347,7 +350,7 @@ Kernova is licensed under the [MIT License](LICENSE). By submitting a pull reque
 
 ## Getting help
 
-- Using Kernova: [documentation](https://kernova2026.vercel.app)
+- Using Kernova: [documentation](https://docs.kernova.site)
 - Questions about using Kernova or contributing: [open an issue](https://github.com/GodwinAdu/kernova/issues/new/choose)
 - Design background: [`docs/VISION.md`](docs/VISION.md) and [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)
 - Where the project is heading: [`ROADMAP.md`](ROADMAP.md); how it's run: [`GOVERNANCE.md`](GOVERNANCE.md)

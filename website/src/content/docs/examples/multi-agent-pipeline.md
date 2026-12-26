@@ -38,7 +38,7 @@ mkdir templates output
 
 Create a `.env` file:
 
-```env
+```bash
 OPENAI_API_KEY=sk-...
 # Email config for receiving content requests
 IMAP_HOST=imap.gmail.com

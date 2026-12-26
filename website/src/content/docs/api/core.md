@@ -3,8 +3,6 @@ title: "@kernova/core"
 description: Complete reference for the Kernova runtime kernel — every module, API, and usage pattern explained with examples.
 ---
 
-# @kernova/core
-
 The runtime kernel that powers every Kernova application. Like V8 is to Node.js, `@kernova/core` is to Kernova — it receives **Intents** and orchestrates their fulfillment through agents, tools, memory, and workflows.
 
 ## Installation

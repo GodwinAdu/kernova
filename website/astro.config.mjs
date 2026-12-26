@@ -1,18 +1,42 @@
 import { defineConfig } from 'astro/config';
 import starlight from '@astrojs/starlight';
+import { remarkPackageManagers } from './src/plugins/package-managers.mjs';
 
 export default defineConfig({
+  // The docs' address: canonical links and the sitemap use it
+  site: 'https://docs.kernova.site',
+  // Commands written for npm also get pnpm, Yarn and Bun versions
+  markdown: { remarkPlugins: [remarkPackageManagers] },
+  redirects: {
+    '/framework/contributing/': '/community/contribution-guide/',
+  },
   integrations: [
     starlight({
       title: 'Kernova',
       description: 'The Intelligent Systems Runtime',
-      social: {
-        github: 'https://github.com/GodwinAdu/kernova',
+      social: [
+        { icon: 'github', label: 'GitHub', href: 'https://github.com/GodwinAdu/kernova' },
+      ],
+      editLink: {
+        baseUrl: 'https://github.com/GodwinAdu/kernova/edit/main/website/',
       },
       customCss: ['./src/styles/custom.css'],
+      // The version pill beside the title, and the package-manager pill in the header
+      components: {
+        SiteTitle: './src/components/SiteTitle.astro',
+        SocialIcons: './src/components/SocialIcons.astro',
+      },
+      head: [
+        {
+          // The reader's package manager, set before the page paints (src/package-manager-choice.ts)
+          tag: 'script',
+          content:
+            "try{var p=localStorage.getItem('kernova-pm');document.documentElement.dataset.pm=['npm','pnpm','yarn','bun'].includes(p)?p:'npm'}catch(e){document.documentElement.dataset.pm='npm'}",
+        },
+      ],
       sidebar: [
-        { label: 'Getting Started', autogenerate: { directory: 'getting-started' } },
-        { label: 'Core Concepts', autogenerate: { directory: 'concepts' } },
+        { label: 'Getting Started', items: [{ autogenerate: { directory: 'getting-started' } }] },
+        { label: 'Core Concepts', items: [{ autogenerate: { directory: 'concepts' } }] },
         {
           label: 'Framework',
           items: [
@@ -40,7 +64,6 @@ export default defineConfig({
             { label: 'Troubleshooting', slug: 'framework/troubleshooting' },
             { label: 'Cloud Dashboard', slug: 'framework/cloud-dashboard' },
             { label: 'Migration Guide', slug: 'framework/migration' },
-            { label: 'Contributing', slug: 'framework/contributing' },
           ],
         },
         {
@@ -149,7 +172,7 @@ export default defineConfig({
             { label: 'Deployment', slug: 'guides/deployment' },
           ],
         },
-        { label: 'API Reference', autogenerate: { directory: 'api' } },
+        { label: 'API Reference', items: [{ autogenerate: { directory: 'api' } }] },
         {
           label: 'Examples',
           items: [
@@ -161,7 +184,26 @@ export default defineConfig({
             { label: 'CLI Workflow', slug: 'examples/cli-workflow' },
           ],
         },
-        { label: 'Protocol', autogenerate: { directory: 'protocol' } },
+        { label: 'Protocol', items: [{ autogenerate: { directory: 'protocol' } }] },
+        {
+          label: 'Versions',
+          items: [
+            { label: 'Versions and Support', slug: 'versions' },
+            { label: "What's New in 2.5", slug: 'versions/whats-new-2-5' },
+            { label: 'Upgrading', slug: 'versions/upgrading' },
+            { label: 'Changelog', slug: 'versions/changelog' },
+          ],
+        },
+        {
+          label: 'Community',
+          items: [
+            { label: 'Community', slug: 'community' },
+            { label: 'Contribution Guide', slug: 'community/contribution-guide' },
+            { label: 'Docs Contribution Guide', slug: 'community/docs-contribution-guide' },
+            { label: 'Code of Conduct', slug: 'community/code-of-conduct' },
+            { label: 'Governance', slug: 'community/governance' },
+          ],
+        },
       ],
     }),
   ],

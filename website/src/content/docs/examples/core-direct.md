@@ -42,7 +42,7 @@ npx tsc --init
 
 Create a `.env` file:
 
-```env
+```bash
 OPENAI_API_KEY=sk-...
 ```
 

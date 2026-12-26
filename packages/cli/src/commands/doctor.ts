@@ -80,7 +80,7 @@ export async function handleDoctor(args: string[]): Promise<void> {
     console.log('    GEMINI_API_KEY=AI...');
     console.log('  or start a local model server: ollama serve');
     console.log('  or use free models through FreeLLMAPI: FREELLMAPI_API_KEY=freellmapi-...');
-    console.log('  Every supported provider: https://kernova2026.vercel.app/guides/providers/');
+    console.log('  Every supported provider: https://docs.kernova.site/guides/providers/');
     process.exitCode = 1;
     return;
   }

@@ -3,8 +3,6 @@ title: MCP Integration
 description: Connect agents to external systems via Model Context Protocol servers.
 ---
 
-# MCP Integration
-
 MCP (Model Context Protocol) lets agents connect to external systems — GitHub, databases, file systems, Slack, and more. Kernova makes MCP feel invisible.
 
 ## Quick Start

@@ -3,8 +3,6 @@ title: "Step 5: Build the Router"
 description: "Create the orchestrator that connects all agents together."
 ---
 
-# Step 5: Build the Router Agent
-
 The Router is the **brain** of the system. It receives the user's request and decides:
 - Which agent(s) to involve
 - In what order

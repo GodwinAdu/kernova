@@ -3,8 +3,6 @@ title: "Agent Protocol (KAP)"
 description: "Cross-organization agent communication — connect your agent to agents from any company."
 ---
 
-# Kernova Agent Protocol (KAP)
-
 KAP is an open protocol for **cross-organization agent communication**. Your Kernova agent can discover, authenticate, and talk to agents from Vercel, Stripe, GitHub, or any company that implements the protocol.
 
 Think of it like HTTP for agents — a standard way for agents to find each other and exchange messages.

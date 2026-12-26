@@ -3,8 +3,6 @@ title: "NP-004: Event Protocol"
 description: Event-native architecture specification.
 ---
 
-# NP-004: Event Protocol
-
 **Version:** 0.1.0 | **Status:** Draft
 
 Every state change emits a structured event.

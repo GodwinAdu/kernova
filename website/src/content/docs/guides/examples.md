@@ -3,8 +3,6 @@ title: Examples
 description: Common patterns and recipes for building with Kernova.
 ---
 
-# Examples
-
 ## Simple Q&A Bot
 
 ```typescript

@@ -3,8 +3,6 @@ title: Agents
 description: Understand Kernova agents — intelligent entities that fulfill intents.
 ---
 
-# Agents
-
 An agent in Kernova is **not just a wrapper around an LLM**. It's a structured entity with a name, capabilities, tools, memory access, and the ability to collaborate with other agents.
 
 ## What Makes a Kernova Agent Different?

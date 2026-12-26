@@ -3,8 +3,6 @@ title: "Step 4: Build the Writer"
 description: "Create an agent that turns analysis into polished, engaging content."
 ---
 
-# Step 4: Build the Writer Agent
-
 The Writer is the final stage. It takes structured analysis and produces content that people actually want to read.
 
 ## Create the Agent

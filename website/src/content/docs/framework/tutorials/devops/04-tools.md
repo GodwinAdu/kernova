@@ -3,8 +3,6 @@ title: "Step 3: Build the Tools"
 description: "Create health check, metrics, and restart tools with approval gates."
 ---
 
-# Step 3: Build the Tools
-
 The DevOps agent needs tools to interact with infrastructure. We'll build three:
 
 1. **check-health** — Ping a service's health endpoint (safe, no approval needed)

@@ -3,8 +3,6 @@ title: Configuration
 description: Complete reference for Kernova.config.json and environment setup.
 ---
 
-# Configuration
-
 ## Kernova.config.json
 
 Every Kernova project has a configuration file at its root:

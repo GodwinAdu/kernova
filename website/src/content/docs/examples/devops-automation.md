@@ -34,7 +34,7 @@ npx tsc --init
 
 Create a `.env` file:
 
-```env
+```bash
 OPENAI_API_KEY=sk-...
 SLACK_WEBHOOK_URL=https://hooks.slack.com/services/T.../B.../xxx
 MONITOR_TARGETS=https://api.myapp.com/health,https://dashboard.myapp.com/ping

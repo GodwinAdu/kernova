@@ -3,8 +3,6 @@ title: "Step 4: Customize the Chat UI"
 description: "Make the chat interface yours — branding, colors, and user experience."
 ---
 
-# Step 4: Customize the Chat UI
-
 The scaffolded chat page already looks good, but let's personalize it for Nova.
 
 ## Understanding the Chat Hook

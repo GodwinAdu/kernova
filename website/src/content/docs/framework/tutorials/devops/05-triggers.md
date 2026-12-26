@@ -3,8 +3,6 @@ title: "Step 4: Add Triggers & Channels"
 description: "Set up webhook channels and event-driven triggers so your DevOps agent reacts automatically."
 ---
 
-# Step 4: Add Triggers & Channels
-
 Right now our agent only responds when you type in the chat. A **real** DevOps agent needs to react to external events — an alert from Datadog, a webhook from GitHub, a Slack message from an engineer saying "something's broken."
 
 That's what **channels** and **triggers** do:

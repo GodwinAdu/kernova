@@ -7,7 +7,7 @@
 
 **The `kernova` command: create, develop, build, diagnose, and deploy Kernova AI agent apps.**
 
-**[Documentation](https://kernova2026.vercel.app)** · [CLI reference](https://kernova2026.vercel.app/framework/cli-reference/) · [GitHub](https://github.com/GodwinAdu/kernova)
+**[Documentation](https://docs.kernova.site)** · [CLI reference](https://docs.kernova.site/framework/cli-reference/) · [GitHub](https://github.com/GodwinAdu/kernova)
 
 ```bash
 npx create-kernova-app my-app && cd my-app
@@ -33,7 +33,7 @@ npm install -g @kernova/cli
 kernova --help
 ```
 
-Requirements: Node.js **22+** and an API key for at least one model provider (for example `OPENAI_API_KEY`).
+Requirements: Node.js **22+**. New projects use free models, so no AI key is needed while you develop; add one (a free `GROQ_API_KEY`, or `OPENAI_API_KEY`) for better answers and for production.
 
 ## Commands at a glance
 
@@ -301,11 +301,11 @@ npx kernova deploy
 
 ## Documentation and support
 
-- [CLI reference](https://kernova2026.vercel.app/framework/cli-reference/)
-- [Create a project](https://kernova2026.vercel.app/framework/create-project/)
-- [Deploy to Kernova Cloud](https://kernova2026.vercel.app/framework/deploy/) · [Self-hosting](https://kernova2026.vercel.app/framework/self-hosting/)
-- [Studio](https://kernova2026.vercel.app/guides/studio/) · [Daemon mode](https://kernova2026.vercel.app/guides/daemon/)
-- [Troubleshooting](https://kernova2026.vercel.app/framework/troubleshooting/)
+- [CLI reference](https://docs.kernova.site/framework/cli-reference/)
+- [Create a project](https://docs.kernova.site/framework/create-project/)
+- [Deploy to Kernova Cloud](https://docs.kernova.site/framework/deploy/) · [Self-hosting](https://docs.kernova.site/framework/self-hosting/)
+- [Studio](https://docs.kernova.site/guides/studio/) · [Daemon mode](https://docs.kernova.site/guides/daemon/)
+- [Troubleshooting](https://docs.kernova.site/framework/troubleshooting/)
 - [Report a bug or request a feature](https://github.com/GodwinAdu/kernova/issues)
 
 ## Contributing

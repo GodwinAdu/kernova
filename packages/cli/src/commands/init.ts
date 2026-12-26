@@ -27,8 +27,8 @@ const kernova_CONFIG_TEMPLATE = `{
   },
   "models": {
     "default": {
-      "provider": "openai",
-      "model": "gpt-4o"
+      "provider": "free",
+      "model": "smart"
     }
   }
 }
@@ -110,8 +110,8 @@ const PACKAGE_JSON_TEMPLATE = `{
     "start": "node dist/main.js"
   },
   "dependencies": {
-    "@kernova/core": "^2.0.0",
-    "@kernova/types": "^1.1.0"
+    "@kernova/core": "^2.5.0",
+    "@kernova/types": "^1.4.0"
   },
   "devDependencies": {
     "typescript": "^6.0.0",
@@ -144,7 +144,7 @@ const AGENT_YAML_TEMPLATE = `name: my-assistant
 instructions: |
   You are a helpful assistant powered by Kernova.
   Help users with their tasks and answer questions clearly.
-# model: gpt-4o   # optional; default: the model of the first provider with an API key
+# model: free     # optional; default: the first provider with an API key, else free models
 tools:
   - http-fetch
   - date-time

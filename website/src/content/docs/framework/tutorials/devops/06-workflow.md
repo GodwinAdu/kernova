@@ -3,8 +3,6 @@ title: "Step 5: Durable Workflows"
 description: "Build multi-step workflows with checkpointing, retries, and human approval gates."
 ---
 
-# Step 5: Durable Workflows
-
 So far our agent reacts to events and uses tools. But what happens when you need a **multi-step process** that:
 
 - Takes minutes to complete (not instant)

@@ -3,8 +3,6 @@ title: "Tutorial: Personal AI Assistant"
 description: "Build a personal AI assistant with memory, web search, and a clean chat UI."
 ---
 
-# Tutorial: Personal AI Assistant
-
 **Difficulty:** Beginner
 **Time:** 15 minutes
 **What you'll build:** A personal assistant that remembers your preferences, searches the web, and maintains conversations across sessions.

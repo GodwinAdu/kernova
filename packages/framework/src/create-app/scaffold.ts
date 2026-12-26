@@ -78,9 +78,12 @@ function generateConfig(name: string, framework: string): string {
 
 export default defineConfig({
   name: '${name}',
+  // Free models: the free tiers of the providers you have keys for (GROQ_API_KEY,
+  // GEMINI_API_KEY, …), and keyless ones while you develop. \`kernova models free\` lists them.
+  // For a paid model: { provider: 'openai', model: 'gpt-4o' } and OPENAI_API_KEY in .env.local
   model: {
-    provider: 'openai',
-    model: 'gpt-4o',
+    provider: 'free',
+    model: 'smart', // or 'fast', or 'tools'
   },
   memory: {
     provider: 'local',

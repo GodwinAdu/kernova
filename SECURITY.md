@@ -64,4 +64,4 @@ Out of scope:
 - Keep the unsafe built-in tools (`shell-exec`, `code-eval`, `file-read`, `file-write`, `database-query`) disabled unless an agent needs them, and use `toolPolicy` to limit which agents can call them. They're off by default.
 - Use budgets and rate limits to cap cost and abuse.
 
-See the [security guide](https://kernova2026.vercel.app/guides/security/) for more.
+See the [security guide](https://docs.kernova.site/guides/security/) for more.

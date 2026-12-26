@@ -10,7 +10,7 @@
 npx create-kernova-app my-app
 ```
 
-**[Documentation](https://kernova2026.vercel.app)** · [Create a project](https://kernova2026.vercel.app/framework/create-project/) · [Tutorial](https://kernova2026.vercel.app/framework/tutorial/01-setup/) · [GitHub](https://github.com/GodwinAdu/kernova)
+**[Documentation](https://docs.kernova.site)** · [Create a project](https://docs.kernova.site/framework/create-project/) · [Tutorial](https://docs.kernova.site/framework/tutorial/01-setup/) · [GitHub](https://github.com/GodwinAdu/kernova)
 
 You get a working project: an AI agent backend with file-based routing, a chat UI already wired to it, persistent memory, and hot reload.
 
@@ -23,13 +23,13 @@ npx create-kernova-app my-app
 cd my-app
 ```
 
-Add your model provider key to `.env.local`:
+No AI key is needed to start: new projects use free models (`model: { provider: 'free' }`), and keyless ones answer while you develop. For better answers, and for production, add a free key to `.env.local`:
 
 ```bash
-OPENAI_API_KEY=sk-...
+GROQ_API_KEY=gsk_...   # free from console.groq.com
 ```
 
-Then start it:
+`npx kernova models free` lists the other free providers. Then start it:
 
 ```bash
 npm run dev
@@ -127,9 +127,9 @@ Read the [`@kernova/framework` docs](https://www.npmjs.com/package/@kernova/fram
 
 ## Documentation and support
 
-- [Create a project](https://kernova2026.vercel.app/framework/create-project/)
-- [Tutorial: build a support bot](https://kernova2026.vercel.app/framework/tutorial/01-setup/)
-- [Framework docs](https://kernova2026.vercel.app/framework/introduction/)
+- [Create a project](https://docs.kernova.site/framework/create-project/)
+- [Tutorial: build a support bot](https://docs.kernova.site/framework/tutorial/01-setup/)
+- [Framework docs](https://docs.kernova.site/framework/introduction/)
 - [Report a bug or request a feature](https://github.com/GodwinAdu/kernova/issues)
 
 ## Contributing

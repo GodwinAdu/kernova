@@ -3,8 +3,6 @@ title: Testing Your Agents
 description: How to write tests for Kernova agents, tools, and workflows.
 ---
 
-# Testing Your Agents
-
 Kernova is designed to be testable. Here's how to test each component.
 
 ## Setup

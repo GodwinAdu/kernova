@@ -1,6 +1,6 @@
 # @kernova/expo
 
-Build iOS and Android apps on your [Kernova](https://kernova2026.vercel.app) agents. Chat hooks with streaming replies, automatic discovery of your dev server, and secure token storage.
+Build iOS and Android apps on your [Kernova](https://docs.kernova.site) agents. Chat hooks with streaming replies, automatic discovery of your dev server, and secure token storage.
 
 Your agents run on your Kernova server. The app never holds a model API key.
 
@@ -78,7 +78,7 @@ auth: {
 
 Never ship the server's `KERNOVA_API_KEY` in an app.
 
-Full guide: [Mobile Apps (Expo)](https://kernova2026.vercel.app/guides/expo/)
+Full guide: [Mobile Apps (Expo)](https://docs.kernova.site/guides/expo/)
 
 ## License
 

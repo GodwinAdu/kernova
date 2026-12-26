@@ -1,6 +1,6 @@
 {
   "name": "create-kernova-app",
-  "version": "1.4.1",
+  "version": "1.5.0",
   "description": "Create a full-stack Kernova AI agent app",
   "keywords": [
     "create",
@@ -10,7 +10,7 @@
     "framework",
     "full-stack"
   ],
-  "homepage": "https://kernova2026.vercel.app",
+  "homepage": "https://docs.kernova.site",
   "bugs": {
     "url": "https://github.com/GodwinAdu/kernova/issues"
   },
@@ -21,10 +21,10 @@
   },
   "license": "MIT",
   "type": "module",
-  "main": "./dist/index.js",
+  "main": "dist/index.js",
   "bin": {
-    "create-kernova-app": "./dist/index.js",
-    "create-kernova": "./dist/index.js"
+    "create-kernova-app": "dist/index.js",
+    "create-kernova": "dist/index.js"
   },
   "files": [
     "dist",

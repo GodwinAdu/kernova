@@ -3,8 +3,6 @@ title: Configuration Reference
 description: All options for kernova.config.ts explained.
 ---
 
-# Configuration Reference
-
 The `kernova.config.ts` file at the root of your project configures the framework behavior.
 
 ## Full Example

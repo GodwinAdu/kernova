@@ -3,8 +3,6 @@ title: Quick Start
 description: Build a working intelligent application in 5 minutes.
 ---
 
-# Quick Start
-
 Let's build a real application — a coding assistant that can search documentation, remember your preferences, and explain code.
 
 ## The Goal

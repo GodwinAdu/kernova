@@ -19,7 +19,7 @@ export default function HomePage() {
             <Link href="/chat" className="text-sm text-[var(--muted-foreground)] hover:text-[var(--foreground)] transition-colors">
               Chat
             </Link>
-            <a href="https://kernova2026.vercel.app" className="text-sm text-[var(--muted-foreground)] hover:text-[var(--foreground)] transition-colors">
+            <a href="https://docs.kernova.site" className="text-sm text-[var(--muted-foreground)] hover:text-[var(--foreground)] transition-colors">
               Docs
             </a>
             <Link href="/chat" className="rounded-lg bg-[var(--primary)] px-4 py-2 text-sm font-medium text-[var(--primary-foreground)] hover:opacity-90 transition-all hover:shadow-lg hover:shadow-[var(--primary)]/10 active:scale-[0.98]">
@@ -66,7 +66,7 @@ export default function HomePage() {
               Start chatting
               <svg width="16" height="16" viewBox="0 0 16 16" fill="none" className="transition-transform group-hover:translate-x-0.5"><path d="M3 8H13M10 5L13 8L10 11" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/></svg>
             </Link>
-            <a href="https://kernova2026.vercel.app" className="inline-flex items-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--background)] px-8 py-3.5 text-sm font-semibold hover:bg-[var(--muted)] transition-all active:scale-[0.98]">
+            <a href="https://docs.kernova.site" className="inline-flex items-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--background)] px-8 py-3.5 text-sm font-semibold hover:bg-[var(--muted)] transition-all active:scale-[0.98]">
               Read the docs
             </a>
           </div>
@@ -171,7 +171,7 @@ export default function HomePage() {
               <span className="text-xs text-[var(--muted-foreground)] ml-2">Built with Kernova</span>
             </div>
             <div className="flex items-center gap-6 text-sm text-[var(--muted-foreground)]">
-              <a href="https://kernova2026.vercel.app" className="hover:text-[var(--foreground)] transition-colors">Docs</a>
+              <a href="https://docs.kernova.site" className="hover:text-[var(--foreground)] transition-colors">Docs</a>
               <a href="https://github.com/GodwinAdu/kernova" className="hover:text-[var(--foreground)] transition-colors">GitHub</a>
               <a href="https://www.kernovacloud.com" className="hover:text-[var(--foreground)] transition-colors">Cloud</a>
             </div>

@@ -3,8 +3,6 @@ title: "Agent Loops"
 description: "Build agents that keep working until the goal is fully achieved — batch mode for multi-step tasks using native tool-calling."
 ---
 
-# Agent Loops (Batch Mode)
-
 By default, an agent responds in a single pass — one LLM call that may invoke tools, then a response. But real-world tasks often require processing multiple items: replying to all emails, archiving newsletters, or setting up projects with multiple milestones.
 
 **Batch Mode** enhances the agent's prompt so it calls tools multiple times in sequence until the entire task is done — using GPT-4o's native function calling (not a custom loop).

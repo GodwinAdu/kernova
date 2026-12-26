@@ -3,8 +3,6 @@ title: Mobile Apps (Expo)
 description: Build iOS and Android apps on your Kernova agents with @kernova/expo — streaming chat hooks, automatic dev server discovery, and secure token storage.
 ---
 
-# Mobile Apps with Expo
-
 `@kernova/expo` connects an Expo or React Native app to your Kernova agents. Your agents keep running on your Kernova server; the app talks to them over HTTP and shows replies as they stream in.
 
 ```

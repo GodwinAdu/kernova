@@ -3,8 +3,6 @@ title: What is Kernova?
 description: Understand what Kernova is, who it's for, and how it works.
 ---
 
-# What is Kernova?
-
 Kernova is a **runtime for intelligent software**. It provides the infrastructure layer between your application and AI models — handling memory, tool execution, agent orchestration, events, security, and cost control so you can focus on building your actual product.
 
 ## Who is it for?
@@ -153,3 +151,20 @@ docker build -t my-app . && docker run -p 4200:4200 my-app
 Ready? [Install Kernova →](/getting-started/installation/)
 
 Want to understand the architecture? [Read the concepts →](/concepts/intents/)
+
+Build a full-stack app? [Kernova Framework →](/framework/introduction/)
+
+Deploy to production? [Kernova Cloud →](https://kernovacloud.com)
+
+## The Kernova Ecosystem
+
+Kernova is more than a runtime — it's a complete platform:
+
+| Package | Description |
+|---------|-------------|
+| [`@kernova/core`](https://npmjs.com/package/@kernova/core) | The AI runtime: agents, tools, memory, model routing |
+| [`@kernova/framework`](https://npmjs.com/package/@kernova/framework) | Full-stack framework with Next.js and React hooks |
+| [`@kernova/cli`](https://npmjs.com/package/@kernova/cli) | Deploy, dev, and manage from your terminal |
+| [`@kernova/sdk`](https://npmjs.com/package/@kernova/sdk) | High-level API over the runtime: agents, tools and memory in a few lines |
+| [`@kernova/client`](https://npmjs.com/package/@kernova/client) | Call agents from browser or Node.js |
+| [Kernova Cloud](https://kernovacloud.com) | Hosting platform with databases, sandboxes, and agent registry |

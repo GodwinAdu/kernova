@@ -3,8 +3,6 @@ title: Streaming Responses
 description: Real-time token-by-token streaming from LLMs.
 ---
 
-# Streaming Responses
-
 Kernova supports streaming LLM responses token-by-token so users see output immediately instead of waiting for the full response.
 
 ## SDK Streaming
@@ -90,5 +88,7 @@ for await (const chunk of router.stream({
   // chunk.done — is this the last chunk?
   // chunk.usage — token counts (only in final chunk)
   // chunk.finishReason — 'stop', 'length', 'tool_call'
+  // chunk.unfinished — true on the last chunk when the stream ended without the provider
+  //                    saying why (cut off); such answers aren't kept by the response cache
 }
 ```

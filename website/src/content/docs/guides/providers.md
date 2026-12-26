@@ -3,8 +3,6 @@ title: Model Providers
 description: Use 26 cataloged AI providers, including Azure OpenAI, AWS Bedrock, and Google Vertex AI, with structured output, reasoning, prompt caching, and multimodal input.
 ---
 
-# Model Providers
-
 Kernova is **model-agnostic**. Your application code doesn't change when you switch providers. Set an environment variable — that's it.
 
 ## Why This Matters

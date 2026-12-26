@@ -3,8 +3,6 @@ title: Create a Project
 description: Scaffold a new full-stack Kernova project in seconds.
 ---
 
-# Create a Project
-
 ## Using npx (recommended)
 
 ```bash
@@ -75,9 +73,10 @@ import { defineConfig } from '@kernova/framework/config';
 
 export default defineConfig({
   name: 'my-app',
+  // Free models: the free tiers of the providers you have keys for, and keyless ones while you develop
   model: {
-    provider: 'openai',
-    model: 'gpt-4o',
+    provider: 'free',
+    model: 'smart', // or 'fast', or 'tools'
   },
   memory: {
     provider: 'local',
@@ -97,13 +96,21 @@ export default defineConfig({
 
 ## Environment Variables
 
-Add your API keys to `.env.local`:
+No AI key is needed to start. New projects use free models: with no key, keyless free models answer while you develop. They're weak and not private, and they're off in production, so add a free key to `.env.local` for better ones:
 
-```
-OPENAI_API_KEY=sk-...
+```bash
+GROQ_API_KEY=gsk_...   # free from console.groq.com
 ```
 
-That's it. Run `kernova dev` and your agent is ready to talk.
+`kernova models free` shows which free models your keys reach and which keys to get next. See [Free Models, Built In](/guides/providers/#free-models-built-in).
+
+To use a paid model instead, add its key and set it in `kernova.config.ts`:
+
+```typescript
+model: { provider: 'openai', model: 'gpt-4o' },   // with OPENAI_API_KEY in .env.local
+```
+
+Run `kernova dev` and your agent is ready to talk.
 
 ## Development Commands
 

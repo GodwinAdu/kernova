@@ -41,3 +41,6 @@ jobs:
 
       - name: Test
         run: npm test
+
+      - name: Docs changelog page is up to date
+        run: node website/scripts/changelog-page.mjs --check

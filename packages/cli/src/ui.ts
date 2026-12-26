@@ -10,7 +10,7 @@ const VERSION: string = JSON.parse(
   readFileSync(new URL('../package.json', import.meta.url), 'utf8'),
 ).version;
 
-const DOCS_URL = 'https://kernova2026.vercel.app';
+const DOCS_URL = 'https://docs.kernova.site';
 
 /** Inner width of the banner box */
 const BANNER_WIDTH = 38;

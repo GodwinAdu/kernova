@@ -4,7 +4,9 @@
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 
-const ORDER = ['types', 'core', 'sdk', 'framework', 'cli', 'create-kernova-app', 'kernova'];
+// client and expo come last: framework needs only a client version already on npm, and each package
+// needs its own trusted publisher on npmjs.com, so one not set up yet can't hold back the others
+const ORDER = ['types', 'core', 'sdk', 'framework', 'cli', 'create-kernova-app', 'kernova', 'client', 'expo'];
 const dryRun = process.argv.includes('--dry-run');
 const inActions = process.env.GITHUB_ACTIONS === 'true';
 const onWindows = process.platform === 'win32';

@@ -39,7 +39,7 @@ mkdir docs reports
 
 Create a `.env` file:
 
-```env
+```bash
 OPENAI_API_KEY=sk-...
 GATEWAY_PORT=8080           # Port for the research HTTP endpoint
 REPORTS_DIR=./reports       # Directory for saved reports

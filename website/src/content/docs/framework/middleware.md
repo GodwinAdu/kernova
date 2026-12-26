@@ -3,8 +3,6 @@ title: Middleware
 description: Run code before and after agent execution — authentication, logging, rate limiting.
 ---
 
-# Middleware
-
 Middleware lets you run code before or after every agent request. Common use cases:
 - Authentication — reject unauthorized requests
 - Logging — track every interaction

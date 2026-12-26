@@ -1,6 +1,6 @@
 {
   "name": "@kernova/client",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Kernova client: talk to Kernova agents from any JavaScript app (web, React Native, Expo, Node), with streaming and React hooks",
   "keywords": [
     "kernova",
@@ -11,7 +11,7 @@
     "react",
     "react-native"
   ],
-  "homepage": "https://kernova2026.vercel.app",
+  "homepage": "https://docs.kernova.site",
   "bugs": {
     "url": "https://github.com/GodwinAdu/kernova/issues"
   },

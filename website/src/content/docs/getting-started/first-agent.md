@@ -3,8 +3,6 @@ title: Your First Agent
 description: Build a custom agent with tools and memory.
 ---
 
-# Your First Agent
-
 ## Basic Agent
 
 ```typescript

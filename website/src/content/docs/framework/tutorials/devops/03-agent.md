@@ -3,8 +3,6 @@ title: "Step 2: Define the DevOps Agent"
 description: "Create an autonomous agent with schedules, triggers, budget, and permissions."
 ---
 
-# Step 2: Define the DevOps Agent
-
 This is the largest agent definition we've built. It uses almost every feature in the framework.
 
 ## Create the Agent

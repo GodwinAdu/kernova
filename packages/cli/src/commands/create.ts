@@ -95,9 +95,12 @@ export async function handleCreate(args: string[]): Promise<void> {
 
 export default defineConfig({
   name: '${options.name}',
+  // Free models: the free tiers of the providers you have keys for (GROQ_API_KEY,
+  // GEMINI_API_KEY, …), and keyless ones while you develop. \`kernova models free\` lists them.
+  // For a paid model: { provider: 'openai', model: 'gpt-4o' } and OPENAI_API_KEY in .env.local
   model: {
-    provider: 'openai',
-    model: 'gpt-4o',
+    provider: 'free',
+    model: 'smart', // or 'fast', or 'tools'
   },
   memory: {
     provider: 'local',
@@ -117,9 +120,9 @@ export default defineConfig({
 
   // Write package.json
   const deps: Record<string, string> = {
-    '@kernova/framework': '^2.1.0',
-    '@kernova/core': '^2.1.0',
-    '@kernova/cli': '^1.3.0',
+    '@kernova/framework': '^2.5.0',
+    '@kernova/core': '^2.5.0',
+    '@kernova/cli': '^1.7.0',
   };
 
   if (options.framework === 'next') {
@@ -166,12 +169,16 @@ export default defineConfig({
   }, null, 2) + '\n');
 
   // Write .env.local
-  writeFileSync(resolve(projectDir, '.env.local'), `# AI Model Configuration
-OPENAI_API_KEY=your-openai-key-here
-
-# No paid key? Use free models through FreeLLMAPI (https://github.com/tashfeenahmed/freellmapi):
-# start the app, then paste its unified key here and use provider 'freellmapi', model 'auto'
-# FREELLMAPI_API_KEY=freellmapi-...
+  writeFileSync(resolve(projectDir, '.env.local'), `# AI models
+# None needed to start: the app uses free models (model: 'free' in kernova.config.ts).
+# With no key, keyless free models answer while you develop. They're weak and not private,
+# and they're off in production, so add a free key (\`kernova models free\` lists them):
+# GROQ_API_KEY=
+# GEMINI_API_KEY=
+# OPENROUTER_API_KEY=
+#
+# A paid model: add its key, and set model in kernova.config.ts
+# OPENAI_API_KEY=
 `);
 
   // Write .gitignore
@@ -190,7 +197,6 @@ kernova-data/
 export default defineAgent({
   name: 'Assistant',
   description: 'A helpful AI assistant',
-  model: 'gpt-4o',
   instructions: \`
     You are a helpful AI assistant powered by Kernova.
     Be concise, friendly, and accurate in your responses.

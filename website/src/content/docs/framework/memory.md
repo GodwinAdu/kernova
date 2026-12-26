@@ -3,8 +3,6 @@ title: "Memory System"
 description: "Give your agents intelligent memory — store, recall, and forget information using a three-layer architecture with scored retrieval."
 ---
 
-# Memory System
-
 :::caution[Experimental]
 Memory v2 (`memory: { version: 2 }`, the engine and the storage adapters on this page) is experimental. The core kernel does not use it, no test covers the engine or the adapters yet, and the adapters' database drivers are not installed for you. Without `version: 2`, agents use the default SQLite memory.
 :::

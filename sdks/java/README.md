@@ -2,6 +2,8 @@
 
 HTTP client for the Kernova Gateway API. Requires Java 17+.
 
+**[Documentation](https://docs.kernova.site)** · [Gateway API](https://docs.kernova.site/guides/gateway-api/) · [GitHub](https://github.com/GodwinAdu/kernova)
+
 ## Installation
 
 Add to your `pom.xml`:

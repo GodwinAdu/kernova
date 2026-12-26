@@ -3,8 +3,6 @@ title: "Step 1: Create Your Project"
 description: "Scaffold the project and understand every file."
 ---
 
-# Step 1: Create Your Project
-
 ## Create It
 
 Open your terminal and run:

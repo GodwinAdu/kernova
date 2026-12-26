@@ -3,8 +3,6 @@ title: "Research Pipeline — Introduction"
 description: "Build a multi-agent system where specialists collaborate to produce content."
 ---
 
-# Build a Research & Content Pipeline
-
 **Difficulty:** Intermediate  
 **Time:** 30-40 minutes  
 **Prerequisites:** Complete the Personal Assistant tutorial first

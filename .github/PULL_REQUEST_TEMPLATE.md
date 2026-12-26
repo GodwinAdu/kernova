@@ -32,6 +32,6 @@ Closes #<!-- issue number -->
 - [ ] The PR title follows [Conventional Commits](https://github.com/GodwinAdu/kernova/blob/main/CONTRIBUTING.md#commit-messages), e.g. `fix(sdk): ...`
 - [ ] `npm run build` passes
 - [ ] `npm test` passes, and I added tests for my change
-- [ ] I updated the relevant `README.md` and `docs/` for user-facing changes
+- [ ] I updated the relevant `README.md` and the docs site page (`website/src/content/docs/`) for user-facing changes
 - [ ] I added an entry to `CHANGELOG.md` under `## [Unreleased]` for user-facing changes
 - [ ] No API keys, secrets, or local data files (`*.db`, `.env*`) are included

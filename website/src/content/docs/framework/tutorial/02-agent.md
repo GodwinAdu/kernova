@@ -3,8 +3,6 @@ title: "Step 2: Define Your Agent"
 description: "Create a support agent with custom instructions and personality."
 ---
 
-# Step 2: Define Your Agent
-
 The default `assistant.agent.ts` is generic. Let's replace it with a purpose-built support agent.
 
 ## Replace the Default Agent

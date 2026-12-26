@@ -3,8 +3,6 @@ title: Durable Execution
 description: Build workflows that survive crashes, restarts, and long-running operations.
 ---
 
-# Durable Execution
-
 Durable execution ensures that multi-step agent workflows survive process crashes, server restarts, and long-running operations. State is checkpointed to SQLite after each step.
 
 ## The Problem

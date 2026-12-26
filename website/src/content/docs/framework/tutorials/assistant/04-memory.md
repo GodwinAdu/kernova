@@ -3,8 +3,6 @@ title: "Step 3: Add Persistent Memory"
 description: "Make your assistant remember across sessions — names, preferences, and context."
 ---
 
-# Step 3: Add Persistent Memory
-
 The most important feature that separates a useful assistant from a toy chatbot: **memory that persists**.
 
 ## How Memory Works in Kernova

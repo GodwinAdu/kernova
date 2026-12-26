@@ -10,3 +10,174 @@
   --sl-color-accent: #818cf8;
   --sl-color-accent-high: #e0e7ff;
 }
+
+/* ── Package-manager variants (src/plugins/package-managers.mjs) ───────────────
+   Each block of npm commands has a version per package manager. <html data-pm> holds
+   the reader's choice; without it (no JavaScript) npm shows. */
+.pm-group {
+  margin-top: 1rem;
+}
+.pm-group .pm-variant {
+  display: none;
+  margin-top: 0;
+}
+:root:not([data-pm]) .pm-variant[data-pm='npm'],
+:root[data-pm='npm'] .pm-variant[data-pm='npm'],
+:root[data-pm='pnpm'] .pm-variant[data-pm='pnpm'],
+:root[data-pm='yarn'] .pm-variant[data-pm='yarn'],
+:root[data-pm='bun'] .pm-variant[data-pm='bun'] {
+  display: block;
+}
+.pm-tabs {
+  display: flex;
+  gap: 0.25rem;
+  margin-bottom: 0.25rem;
+}
+.pm-tabs .pm-tab {
+  margin: 0;
+  padding: 0.25rem 0.75rem;
+  border: 1px solid var(--sl-color-gray-5);
+  border-radius: 0.375rem;
+  background: transparent;
+  color: var(--sl-color-gray-3);
+  font-family: var(--sl-font-system-mono);
+  font-size: var(--sl-text-xs);
+  cursor: pointer;
+}
+.pm-tabs .pm-tab:hover {
+  color: var(--sl-color-white);
+}
+:root:not([data-pm]) .pm-tab[data-pm-choice='npm'],
+:root[data-pm='npm'] .pm-tab[data-pm-choice='npm'],
+:root[data-pm='pnpm'] .pm-tab[data-pm-choice='pnpm'],
+:root[data-pm='yarn'] .pm-tab[data-pm-choice='yarn'],
+:root[data-pm='bun'] .pm-tab[data-pm-choice='bun'] {
+  border-color: var(--sl-color-accent);
+  background: var(--sl-color-accent-low);
+  color: var(--sl-color-accent-high);
+  font-weight: 600;
+}
+
+/* ── Link cards and pills (home page, framework introduction) ─────────────── */
+.kn-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+  gap: 1rem;
+  margin-block: 2rem;
+}
+.kn-cards a {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  padding: 1rem;
+  border: 1px solid var(--sl-color-gray-5);
+  border-radius: 0.5rem;
+  color: var(--sl-color-white);
+  text-decoration: none;
+  transition: border-color 0.15s;
+}
+.kn-cards a:hover {
+  border-color: var(--sl-color-accent);
+}
+.kn-cards .kn-card-icon {
+  font-size: 1.5rem;
+}
+.kn-cards a span:last-child {
+  color: var(--sl-color-gray-3);
+  font-size: var(--sl-text-sm);
+}
+.kn-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-block: 1.5rem;
+}
+.kn-pills a {
+  padding: 0.375rem 0.875rem;
+  border: 1px solid var(--sl-color-gray-5);
+  border-radius: 999px;
+  color: var(--sl-color-white);
+  font-size: var(--sl-text-sm);
+  text-decoration: none;
+}
+.kn-pills a:hover {
+  border-color: var(--sl-color-accent);
+}
+
+/* ── Header pills: the docs version and the package manager ─────────────────
+   The select covers the whole pill, invisible, so a click anywhere opens it; the pill
+   shows its own label. */
+.kn-pill-select {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  flex-shrink: 0;
+  padding: 0.3125rem 0.5rem 0.3125rem 0.75rem;
+  border: 1px solid var(--sl-color-accent);
+  border-radius: 999px;
+  background: var(--sl-color-accent-low);
+  color: var(--sl-color-accent-high);
+  font-size: var(--sl-text-sm);
+  font-weight: 600;
+  line-height: 1.25;
+  white-space: nowrap;
+  transition: box-shadow 0.15s;
+}
+.kn-pill-select:hover,
+.kn-pill-select:focus-within {
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--sl-color-accent) 35%, transparent);
+}
+.kn-pill-select select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  opacity: 0;
+  cursor: pointer;
+  font-size: var(--sl-text-sm);
+}
+.kn-pill-select option {
+  background-color: var(--sl-color-bg-nav);
+  color: var(--sl-color-gray-1);
+}
+.kn-pill-select .kn-pill-caret {
+  font-size: 1rem;
+  pointer-events: none;
+}
+.kn-pill-tag {
+  padding: 0.0625rem 0.375rem;
+  border-radius: 999px;
+  background: var(--sl-color-accent);
+  color: var(--sl-color-black);
+  font-size: var(--sl-text-xs);
+  font-weight: 600;
+}
+.kn-pm-select .kn-pm-label {
+  color: var(--sl-color-gray-2);
+  font-weight: 400;
+}
+.kn-pm-select .kn-pm-icon {
+  font-size: 1rem;
+}
+/* Only the chosen package manager's icon and name */
+kernova-pm-select:has(option[value='npm']:not(:checked)) .kn-pm-npm,
+kernova-pm-select:has(option[value='pnpm']:not(:checked)) .kn-pm-pnpm,
+kernova-pm-select:has(option[value='yarn']:not(:checked)) .kn-pm-yarn,
+kernova-pm-select:has(option[value='bun']:not(:checked)) .kn-pm-bun {
+  display: none;
+}
+/* Narrower headers: shorter pills */
+@media (max-width: 72rem) {
+  .kn-pm-select .kn-pm-label {
+    display: none;
+  }
+}
+@media (max-width: 50rem) {
+  .kn-pill-tag {
+    display: none;
+  }
+  .kn-pill-select {
+    padding: 0.25rem 0.375rem 0.25rem 0.625rem;
+    font-size: var(--sl-text-xs);
+  }
+}

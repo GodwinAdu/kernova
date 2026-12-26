@@ -1,6 +1,6 @@
 # @kernova/client
 
-Talk to your [Kernova](https://kernova2026.vercel.app) agents from any JavaScript app: web, React Native, Expo, Node, Deno. Streaming replies, conversation history, and React hooks with no DOM dependencies.
+Talk to your [Kernova](https://docs.kernova.site) agents from any JavaScript app: web, React Native, Expo, Node, Deno. Streaming replies, conversation history, and React hooks with no DOM dependencies.
 
 ```bash
 npm install @kernova/client
