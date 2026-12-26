@@ -150,7 +150,46 @@ const MEDIA: Record<MediaFeature, { method: 'transcribe' | 'speak' | 'generateIm
   images: { method: 'generateImage', doing: 'make images', free: 'Cloudflare Workers AI (CLOUDFLARE_AI_API_TOKEN and CLOUDFLARE_ACCOUNT_ID)' },
 };
 
+/** The free profile that fuses several models' answers (ModelRouter.fuse) */
+const FUSION = 'fusion';
+/** How many free models answer a fused request */
+const FUSION_ANSWERS = 3;
+
 const CANT_EMBED = new Set<FailureKind>(['auth', 'forbidden', 'not_found', 'request', 'unavailable', 'unknown']);
+
+/** The judge's request: the conversation, then the answers to merge */
+function judgeRequest(chain: CompletionRequest, answers: CompletionResponse[]): CompletionRequest {
+  const listed = answers.map((a, i) => `<answer ${i + 1}>\n${a.content}\n</answer ${i + 1}>`).join('\n\n');
+  return {
+    ...chain,
+    temperature: Math.min(chain.temperature ?? 0.2, 0.2),
+    messages: [
+      ...chain.messages,
+      {
+        role: 'user',
+        content:
+          `${answers.length} assistants answered the last message above, each on its own:\n\n${listed}\n\n` +
+          'Write the single best answer to that message, as if answering it yourself: keep what is correct and useful ' +
+          "in each, fix their mistakes, and leave out what is wrong. Don't mention the answers or that there were several.",
+      },
+    ],
+  };
+}
+
+/** The fused answer, with every model's usage added up, and which models took part */
+function withFusion(final: CompletionResponse, answers: CompletionResponse[], judge: CompletionResponse | undefined): CompletionResponse {
+  const parts = judge ? [...answers, judge] : answers;
+  const sum = (key: 'promptTokens' | 'completionTokens' | 'totalTokens') => parts.reduce((n, p) => n + (p.usage[key] ?? 0), 0);
+  const cost = parts.reduce((n, p) => n + (p.usage.estimatedCostUsd ?? 0), 0);
+  return {
+    ...final,
+    usage: { ...final.usage, promptTokens: sum('promptTokens'), completionTokens: sum('completionTokens'), totalTokens: sum('totalTokens'), estimatedCostUsd: cost },
+    metadata: {
+      ...final.metadata,
+      fusion: { answers: answers.map(a => label(a)), ...(judge && { judge: label(judge) }) },
+    },
+  };
+}
 
 /** Any model without its own chain */
 const ANY_MODEL = '*';
@@ -269,6 +308,60 @@ export class ModelRouter {
     return response;
   }
 
+  /** Whether the request goes to free:fusion */
+  private isFusion(request: CompletionRequest, purpose: ModelPurpose | undefined): boolean {
+    const target = this.resolveTarget(purpose, request.provider);
+    return target.provider === FREE_PROVIDER && (request.model || target.model) === FUSION;
+  }
+
+  /**
+   * free:fusion: up to three free models, from different providers where possible, answer at
+   * once, and a judge (the free chain) merges their answers into one. Better answers, for about
+   * four times the quota and the time of the slowest. A request with tools isn't fused (tool calls
+   * can't be merged): it goes to the free chain. With one answer there's nothing to merge; with
+   * none, the free chain answers as usual
+   */
+  private async fuse(request: CompletionRequest, purpose: ModelPurpose | undefined): Promise<CompletionResponse> {
+    const chain: CompletionRequest = { ...request, provider: FREE_PROVIDER, model: '' };
+    if (request.tools?.length) return this.completeFromModels(chain, purpose);
+    this.beforeCall();
+
+    const attempts: FailoverAttempt[] = [];
+    const usable = this.tryOrder(this.candidatesFor(chain, purpose), attempts);
+    const picked = [
+      ...usable.filter((t, i) => usable.findIndex(u => u.provider === t.provider) === i),
+      ...usable.filter((t, i) => usable.findIndex(u => u.provider === t.provider) !== i),
+    ].slice(0, FUSION_ANSWERS);
+    const settled = await Promise.allSettled(picked.map(target => this.answerFrom(target, request, purpose)));
+    const answers: CompletionResponse[] = [];
+    settled.forEach((result, i) => {
+      if (result.status === 'fulfilled') answers.push(result.value);
+      else attempts.push(this.recordFailure(picked[i], result.reason));
+    });
+    if (!answers.length) return this.completeFromModels(chain, purpose);
+    if (answers.length === 1) return withFusion(answers[0], answers, undefined);
+
+    try {
+      const judged = await this.completeFromModels(judgeRequest(chain, answers), purpose);
+      return withFusion(judged, answers, judged);
+    } catch {
+      // No judge answered: the strongest answer stands
+      return withFusion(answers[0], answers, undefined);
+    }
+  }
+
+  /** One candidate's answer, counted and scored as in complete(), with no failover */
+  private async answerFrom(target: Candidate, request: CompletionRequest, purpose: ModelPurpose | undefined): Promise<CompletionResponse> {
+    const provider = this.requireProvider(target.provider);
+    const answer = await this.countedFree(target, () => provider.complete(this.requestFor(request, target)));
+    if (target.free) this.freeUsage.recordTokens(target.free, answer.usage.totalTokens);
+    const response = this.rescued(request, answer, true);
+    this.freeAnswered(target, request, { latencyMs: answer.metadata.latencyMs, completionTokens: answer.usage.completionTokens });
+    this.cooldowns.succeeded(target);
+    this.trackUsage(response, purpose);
+    return response;
+  }
+
   /** The response cache's counts, when it is on (routing.cache) */
   responseCacheStats(): ResponseCacheStats | undefined {
     return this.responseCache?.stats();
@@ -282,6 +375,7 @@ export class ModelRouter {
   }
 
   private async completeFromModels(request: CompletionRequest, purpose: ModelPurpose | undefined): Promise<CompletionResponse> {
+    if (this.isFusion(request, purpose)) return this.fuse(request, purpose);
     this.beforeCall();
     const candidates = this.candidatesFor(request, purpose);
 
@@ -355,6 +449,11 @@ export class ModelRouter {
   }
 
   private async *streamFromModels(request: CompletionRequest, purpose: ModelPurpose | undefined): AsyncGenerator<StreamChunk> {
+    if (this.isFusion(request, purpose)) {
+      // The merged answer exists only once the judge is done, so it comes as one piece
+      yield* replayAsStream(await this.fuse(request, purpose));
+      return;
+    }
     this.beforeCall();
     const candidates = this.candidatesFor(request, purpose);
 
@@ -582,8 +681,9 @@ export class ModelRouter {
 
   /** The free models for a profile ("", "smart", "fast", "tools") that this app can use */
   private freeCandidates(profileName: string, needs: ReturnType<typeof needsOf>, threadId?: string): Candidate[] {
-    const profile = parseFreeProfile(profileName);
-    if (!profile) throw new Error(`Unknown free model profile "${profileName}". Use free, free:smart, free:fast, or free:tools.`);
+    // free:fusion as a fallback, or for a request it doesn't fuse, is the smart chain
+    const profile = parseFreeProfile(profileName === FUSION ? '' : profileName);
+    if (!profile) throw new Error(`Unknown free model profile "${profileName}". Use free, free:smart, free:fast, free:tools, or free:fusion.`);
     const fitting = freeChain({ profile, needs, models: this.freeList.models(), available: id => this.freeAllowed(id) && Boolean(this.providers.get(id)?.isAvailable()) });
     const ordered = this.freeScorer.order(fitting, {
       profile,

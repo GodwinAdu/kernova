@@ -304,6 +304,9 @@ export interface CompletionResponse {
 
     /** Answered from the response cache (models.cache): no model was called, and nothing spent */
     cached?: boolean;
+
+    /** free:fusion: the models whose answers were merged, and the one that merged them (none when one answer stood) */
+    fusion?: { answers: string[]; judge?: string };
   };
 }
 
