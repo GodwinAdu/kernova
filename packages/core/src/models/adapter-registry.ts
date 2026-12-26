@@ -23,6 +23,7 @@
 import type { ProviderConfig, ReasoningEffort } from '@kernova/types';
 import type { ModelProvider } from './provider.js';
 import { OpenAICompatibleProvider, type OpenAICompatibleConfig, type ReasoningFormat } from './openai-compatible-provider.js';
+import { CloudflareAIProvider } from './cloudflare-provider.js';
 import { OpenAIProvider } from './openai-provider.js';
 import { AzureOpenAIProvider } from './azure-provider.js';
 import { AnthropicProvider } from './anthropic-provider.js';
@@ -98,7 +99,7 @@ function createOneProvider(config: ProviderConfig, apiKey: string): ModelProvide
   const baseUrlEnv = BASE_URL_ENV[config.id];
   const baseUrl = (!ownBaseUrl && baseUrlEnv && process.env[baseUrlEnv]) || config.baseUrl;
 
-  const compatible = () => new OpenAICompatibleProvider({
+  const compatibleConfig: OpenAICompatibleConfig = {
     id: config.id,
     name: config.name,
     baseUrl,
@@ -117,7 +118,11 @@ function createOneProvider(config: ProviderConfig, apiKey: string): ModelProvide
     maxTokensField: option(config, 'maxTokensField', 'string') as OpenAICompatibleConfig['maxTokensField'],
     defaultMaxTokens: option(config, 'defaultMaxTokens', 'number'),
     minMaxTokens: option(config, 'minMaxTokens', 'number'),
-  });
+    transcriptionModel: option(config, 'transcriptionModel', 'string'),
+    speechModel: option(config, 'speechModel', 'string'),
+    speechVoice: option(config, 'speechVoice', 'string'),
+  };
+  const compatible = () => new OpenAICompatibleProvider(compatibleConfig);
 
   switch (config.adapter) {
     case 'openai':
@@ -128,10 +133,16 @@ function createOneProvider(config: ProviderConfig, apiKey: string): ModelProvide
           defaultModel: ownDefaultModel,
           timeoutMs: config.timeoutMs,
           embeddingModel: option(config, 'embeddingModel', 'string'),
+          transcriptionModel: option(config, 'transcriptionModel', 'string'),
+          speechModel: option(config, 'speechModel', 'string'),
+          speechVoice: option(config, 'speechVoice', 'string'),
           organization: option(config, 'organization', 'string'),
           project: option(config, 'project', 'string'),
           api: option(config, 'api', 'string') as 'auto' | 'chat' | 'responses' | undefined,
         });
+      }
+      if (config.id === 'cloudflare') {
+        return new CloudflareAIProvider({ ...compatibleConfig, imageModel: option(config, 'imageModel', 'string') });
       }
       return compatible();
 
@@ -161,6 +172,8 @@ function createOneProvider(config: ProviderConfig, apiKey: string): ModelProvide
         apiKey,
         defaultModel: config.defaultModel,
         embeddingModel: option(config, 'embeddingModel', 'string'),
+        speechModel: option(config, 'speechModel', 'string'),
+        speechVoice: option(config, 'speechVoice', 'string'),
         timeoutMs: config.timeoutMs,
       });
 
@@ -296,6 +309,8 @@ export const PROVIDER_CATALOG: Record<string, Omit<ProviderConfig, 'apiKey'>> = 
     baseUrl: 'https://api.groq.com/openai/v1',
     apiKeyEnv: 'GROQ_API_KEY',
     defaultModel: 'openai/gpt-oss-120b',
+    // Whisper and Orpheus through its OpenAI-compatible /audio endpoints
+    options: { transcriptionModel: 'whisper-large-v3-turbo', speechModel: 'canopylabs/orpheus-v1-english', speechVoice: 'troy' },
     timeoutMs: 15000,
     capabilities: {
       chat: true, embeddings: false, vision: false, toolCalling: true,

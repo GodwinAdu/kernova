@@ -9,6 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Speech, transcription and images** (F5 batch 4, part 2): `kernel.models.transcribe()`, `speak()` and `generateImage()`.
+  - **Routing:** each call goes to the first provider set up for it, the default provider first. Failed providers are paused as in chat failover. `provider` in the request picks one.
+  - **Free:** Groq Whisper and Cloudflare Workers AI Whisper for transcription, Gemini TTS for speech (free of charge on its free tier), and Cloudflare FLUX.1 schnell for images.
+  - **Your own key:** OpenAI's transcription and TTS models, and Groq's Orpheus voices.
+  - **New:** `CloudflareAIProvider`, plus the provider options `transcriptionModel`, `speechModel`, `speechVoice` and `imageModel`.
 - **Embeddings keep one model** (F5 batch 4, part 1). Vectors from different models can't be compared, so the router keeps the first provider that embeds for the whole process and records it in `kernova.db`, so a restart keeps it too.
   - **No switching:** a busy, rate-limited or out-of-quota provider is waited for, not replaced. The next provider is tried only while choosing, when one can't embed at all.
   - **Naming one:** `KERNOVA_EMBEDDING_PROVIDER` names the provider.

@@ -33,13 +33,21 @@ import type {
   ToolCall,
   ToolSpec,
 } from '@kernova/types';
-import type { ModelProvider } from './provider.js';
+import type {
+  MediaFeature,
+  ModelProvider,
+  SpeechAudio,
+  SpeechRequest,
+  Transcription,
+  TranscriptionRequest,
+} from './provider.js';
 import {
   apiError,
   DEFAULT_MAX_TOKENS,
   effortForBudget,
   extensionOf,
   fetchWithRetry,
+  guessMimeType,
   inBatches,
   jsonFormatOf,
   jsonInstruction,
@@ -95,6 +103,12 @@ export interface OpenAICompatibleConfig {
   /** Custom headers (some providers need extra headers) */
   headers?: Record<string, string>;
 
+  /** Model for /audio/transcriptions (none: no transcription) */
+  transcriptionModel?: string;
+  /** Model for /audio/speech (none: no speech) */
+  speechModel?: string;
+  /** Voice for /audio/speech when the request names none */
+  speechVoice?: string;
   /** Whether this provider supports embeddings */
   supportsEmbeddings?: boolean;
 
@@ -146,6 +160,9 @@ export class OpenAICompatibleProvider implements ModelProvider {
   protected customHeaders: Record<string, string>;
   protected supportsEmbeddings: boolean;
   protected embeddingModel: string;
+  protected transcriptionModel?: string;
+  protected speechModel?: string;
+  protected speechVoice?: string;
   protected requiresApiKey: boolean;
   protected reasoningFormat: ReasoningFormat;
   protected replayReasoning: boolean;
@@ -175,6 +192,9 @@ export class OpenAICompatibleProvider implements ModelProvider {
     this.customHeaders = config.headers || {};
     this.supportsEmbeddings = config.supportsEmbeddings || false;
     this.embeddingModel = config.embeddingModel || 'text-embedding-3-small';
+    this.transcriptionModel = config.transcriptionModel;
+    this.speechModel = config.speechModel;
+    this.speechVoice = config.speechVoice;
     this.reasoningFormat = config.reasoningFormat
       ?? (/openrouter\.ai/i.test(this.baseUrl) ? 'openrouter' : 'reasoning_effort');
     this.replayReasoning = config.replayReasoning ?? false;
@@ -455,6 +475,51 @@ export class OpenAICompatibleProvider implements ModelProvider {
 
   embeddingModelName(): string {
     return this.embeddingModel;
+  }
+
+  supports(feature: MediaFeature): boolean {
+    if (feature === 'transcription') return Boolean(this.transcriptionModel);
+    if (feature === 'speech') return Boolean(this.speechModel);
+    return false;
+  }
+
+  async transcribe(request: TranscriptionRequest): Promise<Transcription> {
+    const model = this.transcriptionModel;
+    if (!model) throw new Error(`${this.name} does not support transcription.`);
+    if (!this.isAvailable()) throw new Error(this.unavailableMessage());
+    const form = new FormData();
+    const type = request.mimeType ?? (request.filename ? guessMimeType(request.filename, 'audio') : 'audio/wav');
+    form.append('file', new Blob([request.audio], { type }), request.filename ?? `audio.${extensionOf(type) ?? 'wav'}`);
+    form.append('model', model);
+    form.append('response_format', 'json');
+    if (request.language) form.append('language', request.language);
+    if (request.prompt) form.append('prompt', request.prompt);
+    // FormData sets its own Content-Type, with the boundary
+    const { 'Content-Type': _json, ...headers } = await this.requestHeaders();
+    const response = await fetchWithRetry(`${this.baseUrl}/audio/transcriptions`, {
+      method: 'POST',
+      headers,
+      body: form,
+      signal: AbortSignal.timeout(this.timeoutMs),
+    }, this.maxRetries);
+    if (!response.ok) throw await apiError(`${this.name} transcription error`, response);
+    const data = await response.json() as { text?: string };
+    return { text: (data.text ?? '').trim(), provider: this.id, model };
+  }
+
+  async speak(request: SpeechRequest): Promise<SpeechAudio> {
+    const model = this.speechModel;
+    if (!model) throw new Error(`${this.name} does not support speech.`);
+    if (!this.isAvailable()) throw new Error(this.unavailableMessage());
+    const response = await fetchWithRetry(`${this.baseUrl}/audio/speech`, {
+      method: 'POST',
+      headers: await this.requestHeaders(),
+      body: JSON.stringify({ model, input: request.text, voice: request.voice ?? this.speechVoice, response_format: 'wav' }),
+      signal: AbortSignal.timeout(this.timeoutMs),
+    }, this.maxRetries);
+    if (!response.ok) throw await apiError(`${this.name} speech error`, response);
+    const audio = new Uint8Array(await response.arrayBuffer());
+    return { audio, mimeType: response.headers.get('content-type')?.split(';')[0] || 'audio/wav', provider: this.id, model };
   }
 
   async embedMany(texts: string[]): Promise<number[][]> {

@@ -86,7 +86,9 @@ export { FreeUsageTracker, InMemoryFreeUsageStore, SqliteFreeUsageStore, parseRa
 export { InMemoryEmbeddingChoiceStore, SqliteEmbeddingChoiceStore } from './models/embedding-choice.js';
 export type { EmbeddingChoice, EmbeddingChoiceStore } from './models/embedding-choice.js';
 export type { FreeUsageStore, FreeLimitReached, LearnedLimits, UsageCount, FreeUsageTrackerOptions } from './models/free-usage.js';
-export type { ModelProvider } from './models/provider.js';
+export type { ModelProvider, MediaFeature, TranscriptionRequest, Transcription, SpeechRequest, SpeechAudio, ImageRequest, GeneratedImage } from './models/provider.js';
+export { CloudflareAIProvider, CLOUDFLARE_TRANSCRIPTION_MODEL, CLOUDFLARE_IMAGE_MODEL } from './models/cloudflare-provider.js';
+export type { CloudflareAIConfig } from './models/cloudflare-provider.js';
 export { OpenAIProvider } from './models/openai-provider.js';
 export type { OpenAIConfig } from './models/openai-provider.js';
 export { AnthropicProvider } from './models/anthropic-provider.js';

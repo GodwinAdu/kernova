@@ -23,7 +23,16 @@ import type {
   KernovaId,
 } from '@kernova/types';
 import { AsyncLocalStorage } from 'node:async_hooks';
-import type { ModelProvider } from './provider.js';
+import type {
+  GeneratedImage,
+  ImageRequest,
+  MediaFeature,
+  ModelProvider,
+  SpeechAudio,
+  SpeechRequest,
+  Transcription,
+  TranscriptionRequest,
+} from './provider.js';
 import { EventBus } from '../events/event-bus.js';
 import { generateId, now } from '../utils.js';
 import {
@@ -129,6 +138,17 @@ export interface EmbeddingConfig {
  * Others (rate limits, used-up quotas, outages) are waited out: another model's vectors wouldn't
  * match the ones already stored
  */
+/** What each media call is, and the free keys that give it (ModelRouter.transcribe, speak, generateImage) */
+const MEDIA: Record<MediaFeature, { method: 'transcribe' | 'speak' | 'generateImage'; doing: string; free: string }> = {
+  transcription: {
+    method: 'transcribe',
+    doing: 'transcribe audio',
+    free: 'a free Groq key (GROQ_API_KEY), or Cloudflare Workers AI (CLOUDFLARE_AI_API_TOKEN and CLOUDFLARE_ACCOUNT_ID)',
+  },
+  speech: { method: 'speak', doing: 'speak', free: 'a free Gemini key (GEMINI_API_KEY), or a Groq key (GROQ_API_KEY)' },
+  images: { method: 'generateImage', doing: 'make images', free: 'Cloudflare Workers AI (CLOUDFLARE_AI_API_TOKEN and CLOUDFLARE_ACCOUNT_ID)' },
+};
+
 const CANT_EMBED = new Set<FailureKind>(['auth', 'forbidden', 'not_found', 'request', 'unavailable', 'unknown']);
 
 /** Any model without its own chain */
@@ -854,6 +874,67 @@ export class ModelRouter {
         `until they're saved again. To go back, set up ${saved.provider} again, or set KERNOVA_EMBEDDING_PROVIDER=${saved.provider}.`,
       );
     }
+  }
+
+  /**
+   * Speech to text, with the first provider that transcribes (the default provider first). A
+   * provider that fails is paused like a chat model, and the next one is tried
+   */
+  transcribe(request: TranscriptionRequest): Promise<Transcription> {
+    return this.withMedia('transcription', request.provider, provider => provider.transcribe!(request));
+  }
+
+  /** Text to speech, with the first provider that speaks (as transcribe()) */
+  speak(request: SpeechRequest): Promise<SpeechAudio> {
+    return this.withMedia('speech', request.provider, provider => provider.speak!(request));
+  }
+
+  /** An image from a text prompt, with the first provider that makes images (as transcribe()) */
+  generateImage(request: ImageRequest): Promise<GeneratedImage> {
+    return this.withMedia('images', request.provider, provider => provider.generateImage!(request));
+  }
+
+  /** The providers here that can do `feature`, the default provider first */
+  mediaProviders(feature: MediaFeature): ModelProvider[] {
+    const { method } = MEDIA[feature];
+    const first = this.routing.default?.provider;
+    return [...this.providers.values()]
+      .filter(p => typeof p[method] === 'function' && (p.supports?.(feature) ?? true) && p.isAvailable())
+      .sort((a, b) => Number(b.id === first) - Number(a.id === first));
+  }
+
+  private async withMedia<T>(feature: MediaFeature, only: ModelProviderId | undefined, call: (provider: ModelProvider) => Promise<T>): Promise<T> {
+    const { doing, free } = MEDIA[feature];
+    let candidates = this.mediaProviders(feature);
+    if (only) {
+      candidates = candidates.filter(p => p.id === only);
+      if (!candidates.length) throw new Error(`${only} can't ${doing} here: it isn't set up, or doesn't offer it.`);
+    }
+    if (!candidates.length) throw new Error(`No provider here can ${doing}. Free: ${free}.`);
+
+    const attempts: FailoverAttempt[] = [];
+    let lastStatus: number | undefined;
+    for (const [index, provider] of candidates.entries()) {
+      const target = { provider: provider.id, model: feature };
+      const pause = this.cooldowns.pauseFor(target);
+      // A paused provider is still tried when it is the last one left
+      if (pause && index < candidates.length - 1) {
+        attempts.push({ ...target, kind: pause.kind, message: pause.reason, skipped: true });
+        continue;
+      }
+      try {
+        const result = await call(provider);
+        this.cooldowns.succeeded(target);
+        return result;
+      } catch (error) {
+        const failure = classifyModelError(error);
+        const pausedForMs = this.cooldowns.record(target, failure);
+        attempts.push({ ...target, kind: failure.kind, message: failure.message, ...(failure.status !== undefined && { status: failure.status }), pausedForMs });
+        lastStatus = failure.status ?? lastStatus;
+        if (candidates.length === 1) throw error;
+      }
+    }
+    throw new ModelFailoverError(attempts, lastStatus);
   }
 
   /**

@@ -397,6 +397,30 @@ const vectors = await kernel.models.embedMany(['first text', 'second text', 'thi
 
 **Free embeddings.** With a free key, Gemini (`gemini-embedding-001`), Mistral (`mistral-embed`), Cohere's trial (`embed-v4.0`) and Cloudflare Workers AI (`@cf/baai/bge-large-en-v1.5`) embed. The keyless providers and the unofficial gateways don't.
 
+### Speech, Transcription and Images
+
+```typescript
+const { text } = await kernel.models.transcribe({ audio: bytes, filename: 'note.webm', language: 'en' });
+const { audio, mimeType } = await kernel.models.speak({ text: 'Akwaaba!' });           // WAV
+const { image } = await kernel.models.generateImage({ prompt: 'a kente pattern' });    // JPEG or PNG
+```
+
+**Which provider:**
+- **Order:** each call goes to the first provider set up for it, the default provider first.
+- **Failover:** a provider that fails is paused, as a chat model is, and the next one is tried. When all fail, the error says what each one did.
+- **Choosing one:** `provider: 'groq'` in the request uses only that provider.
+
+| | Free | With your own paid key |
+|---|---|---|
+| **Transcription** | Groq (`whisper-large-v3-turbo`), Cloudflare Workers AI (`@cf/openai/whisper-large-v3-turbo`) | OpenAI (`gpt-4o-mini-transcribe`) |
+| **Speech** | Gemini (`gemini-3.8-flash-tts`, voice `Kore`, free of charge on the free tier) | OpenAI (`gpt-4o-mini-tts`, voice `alloy`); Groq (`canopylabs/orpheus-v1-english`, voice `troy`) |
+| **Images** | Cloudflare Workers AI (`@cf/black-forest-labs/flux-1-schnell`, inside its free 10,000 neurons a day) | |
+
+**Limits and models:**
+- **Groq:** Groq's docs don't say whether Orpheus speech is on its free plan, so it's listed under paid. Its rate-limits page gives Whisper 10 requests a minute and 100 a day, and 7,200 audio seconds a day, but under a note about the Developer plan.
+- **Gemini:** its image models aren't free on the API, so Gemini only speaks.
+- **Changing models:** a provider's options set other models: `transcriptionModel`, `speechModel` and `speechVoice`, plus `imageModel` for Cloudflare.
+
 ### Listing Models
 
 ```typescript

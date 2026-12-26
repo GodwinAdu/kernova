@@ -8,7 +8,16 @@
  */
 
 import type { CompletionRequest, CompletionResponse, ModelInfo, StreamChunk } from '@kernova/types';
-import type { ModelProvider } from './provider.js';
+import type {
+  GeneratedImage,
+  ImageRequest,
+  MediaFeature,
+  ModelProvider,
+  SpeechAudio,
+  SpeechRequest,
+  Transcription,
+  TranscriptionRequest,
+} from './provider.js';
 import { classifyModelError, type FailureKind } from './failover.js';
 
 /** Failures that belong to the key, so another key may still work */
@@ -70,6 +79,33 @@ export class KeyPoolProvider implements ModelProvider {
       }
     }
     throw lastError;
+  }
+
+  supports(feature: MediaFeature): boolean {
+    const member = this.members[0];
+    const method = feature === 'transcription' ? member.transcribe : feature === 'speech' ? member.speak : member.generateImage;
+    return typeof method === 'function' && (member.supports?.(feature) ?? true);
+  }
+
+  transcribe(request: TranscriptionRequest): Promise<Transcription> {
+    return this.withKey(member => {
+      if (!member.transcribe) throw new Error(`${this.name} can't transcribe.`);
+      return member.transcribe(request);
+    });
+  }
+
+  speak(request: SpeechRequest): Promise<SpeechAudio> {
+    return this.withKey(member => {
+      if (!member.speak) throw new Error(`${this.name} can't speak.`);
+      return member.speak(request);
+    });
+  }
+
+  generateImage(request: ImageRequest): Promise<GeneratedImage> {
+    return this.withKey(member => {
+      if (!member.generateImage) throw new Error(`${this.name} can't make images.`);
+      return member.generateImage(request);
+    });
   }
 
   embeddingModelName(): string {
