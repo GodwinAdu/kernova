@@ -78,6 +78,15 @@ The free providers, as checked on 2026-12-25 on each provider's pages:
 | Cerebras (trial) | `CEREBRAS_API_KEY` | $5 of credits for 30 days |
 | Cohere (trial) | `COHERE_API_KEY` | 1,000 calls a month, for trying things out |
 
+**No key at all?** While you develop, an app with no AI key still answers. `free` is then the default, and it uses two keyless providers:
+
+| Provider | Key | What to know |
+|----------|-----|--------------|
+| LLM7 (keyless) | none (`LLM7_API_KEY` raises its limits) | A few requests a minute and a small daily allowance per address. It publishes no terms for keyless use. |
+| AI Horde (keyless) | none (`AI_HORDE_API_KEY` for a better place in the queue) | Volunteers run small models on their own machines, so strangers may read your prompts. Short answers, sometimes a wait. |
+
+They're weak and not private, so they come last in every chain. In production (`NODE_ENV=production`) they're off: name them to use them anyway, with `KERNOVA_FREE_ALLOW=llm7,aihorde`, and the app prints a warning at start. An app in production with no free key gets an error naming the free keys to get. A free Groq or Gemini key takes a minute.
+
 Trials come after lasting free tiers in every chain. See what your project's chain is, and where to get more keys:
 
 ```bash

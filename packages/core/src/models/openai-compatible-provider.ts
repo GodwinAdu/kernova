@@ -127,6 +127,8 @@ export interface OpenAICompatibleConfig {
 
   /** Output token limit when a request doesn't set one (default: 4096, or 16384 when the request asks for reasoning) */
   defaultMaxTokens?: number;
+  /** The smallest max_tokens the provider takes (AI Horde refuses fewer than 16) */
+  minMaxTokens?: number;
 }
 
 /** Most texts sent to /embeddings in one request (OpenAI allows 2048; many compatible servers allow less) */
@@ -150,6 +152,7 @@ export class OpenAICompatibleProvider implements ModelProvider {
   protected reasoningEfforts: ReasoningEffort[] | undefined;
   protected omitTemperature: boolean;
   protected defaultMaxTokens: number;
+  protected minMaxTokens = 1;
 
   /** Request field for the output token limit */
   protected maxTokensField: 'max_tokens' | 'max_completion_tokens' = 'max_tokens';
@@ -180,6 +183,7 @@ export class OpenAICompatibleProvider implements ModelProvider {
     this.omitTemperature = config.omitTemperature ?? false;
     if (config.maxTokensField) this.maxTokensField = config.maxTokensField;
     this.defaultMaxTokens = config.defaultMaxTokens ?? DEFAULT_MAX_TOKENS;
+    if (config.minMaxTokens) this.minMaxTokens = config.minMaxTokens;
   }
 
   isAvailable(): boolean {
@@ -198,7 +202,8 @@ export class OpenAICompatibleProvider implements ModelProvider {
 
   /** Output token limit to send when the request doesn't set one */
   protected maxTokensFor(_model: string, request: CompletionRequest): number {
-    return request.maxTokens ?? (wantsReasoning(request) ? Math.max(this.defaultMaxTokens, REASONING_MAX_TOKENS) : this.defaultMaxTokens);
+    const tokens = request.maxTokens ?? (wantsReasoning(request) ? Math.max(this.defaultMaxTokens, REASONING_MAX_TOKENS) : this.defaultMaxTokens);
+    return Math.max(tokens, this.minMaxTokens);
   }
 
   /** The effort level to send: as asked, or the nearest level this API accepts */

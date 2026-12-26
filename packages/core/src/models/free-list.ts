@@ -21,7 +21,7 @@ export const FREE_LIST_KEYS: Readonly<Record<string, string>> = {
 /** Kernova Cloud's own address (www. redirects to it, which would cost every fetch a hop) */
 export const FREE_LIST_URL = 'https://kernovacloud.com/api/free-models';
 /** When FREE_MODELS was written: a hosted list must be newer to replace it */
-export const BUILT_IN_ISSUED_AT = '2026-12-25T00:00:00.000Z';
+export const BUILT_IN_ISSUED_AT = '2026-12-26T00:30:00.000Z';
 /** The list format this version reads */
 export const FREE_LIST_FORMAT = 1;
 
@@ -135,7 +135,7 @@ function readModel(raw: unknown, i: number): FreeModel {
   if (!/^https:\/\//.test(source)) bad('source is an https address');
   const checkedOn = text('checkedOn', 10);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(checkedOn)) bad('checkedOn is YYYY-MM-DD');
-  const tier = raw.tier === 'free' || raw.tier === 'trial' ? raw.tier : bad('tier is free or trial');
+  const tier = raw.tier === 'free' || raw.tier === 'trial' || raw.tier === 'keyless' ? raw.tier : bad('tier is free, trial or keyless');
 
   const l = raw.limits;
   if (!isObject(l)) return bad('limits is an object');

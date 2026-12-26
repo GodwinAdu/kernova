@@ -91,10 +91,11 @@ describe('free model list', () => {
     expect(parseFreeProfile('gpt-5')).toBeUndefined();
   });
 
-  it('puts lasting free tiers before trials, and spreads out providers', () => {
+  it('puts lasting free tiers before trials, keyless models last, and spreads out providers', () => {
     const chain = freeChain();
-    const firstTrial = chain.findIndex(m => m.tier === 'trial');
-    expect(chain.slice(firstTrial).every(m => m.tier === 'trial')).toBe(true);
+    const order = { free: 0, trial: 1, keyless: 2 };
+    for (let i = 1; i < chain.length; i++) expect(order[chain[i].tier]).toBeGreaterThanOrEqual(order[chain[i - 1].tier]);
+    expect(chain.at(-1)!.tier).toBe('keyless');
     expect(chain[0].tier).toBe('free');
     expect(chain[0].provider).not.toBe(chain[1].provider);
   });
