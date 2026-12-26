@@ -108,6 +108,11 @@ Two choices were made before this plan, on 25 December 2026:
   2. Official free tiers that need a key.
   3. Unofficial gateways.
   4. Beyond chat, and the cache.
+- **Batch 2 (official free tiers), 26 December:**
+  - **Z.ai:** GLM-4.7/4.5/4.6V Flash, free per its pricing page, with no published limits.
+  - **SambaNova:** `gpt-oss-120b` and `gemma-4-31B-it`, 20 RPM, 20 RPD and 200K TPD, while no card is linked. Its docs say "should not be used in production", so it is `restricted`.
+  - **NVIDIA:** left out. Its official pages gave no limit, terms or base URL; third-party trackers say 40 RPM and "trial, not production".
+  - **Hugging Face:** left out. Its pricing page says free users get no monthly credits.
 - **Batch 1 checks, 26 December:**
   - **LLM7:** answered with no key on its unbilled "turbo" models, then gave 429 with `Retry-After` (a per-minute and a daily allowance).
   - **AI Horde:** answered in 4 seconds with the anonymous key, from a volunteer's phone.

@@ -137,6 +137,21 @@ export const FREE_PROVIDERS: Record<string, FreeProviderInfo> = {
     signupUrl: 'https://dashboard.cohere.com/api-keys',
     terms: 'Trial keys: 1,000 calls a month, for trying things out rather than production.',
   },
+  zai: {
+    provider: 'zai',
+    name: 'Z.ai',
+    env: ['ZAI_API_KEY'],
+    signupUrl: 'https://z.ai/manage-apikey/apikey-list',
+    terms: 'GLM-4.7-Flash, GLM-4.5-Flash and GLM-4.6V-Flash are free. Z.ai publishes no free limits: they show in its console.',
+  },
+  sambanova: {
+    provider: 'sambanova',
+    name: 'SambaNova',
+    env: ['SAMBANOVA_API_KEY'],
+    signupUrl: 'https://cloud.sambanova.ai/apis',
+    restricted: true,
+    terms: 'Free while no payment method is linked: 20 requests a minute and 20 a day per model. SambaNova says its models are for evaluation and should not be used in production, so they are off in production unless the app names them (KERNOVA_FREE_ALLOW=sambanova).',
+  },
   // Keyless: used when the app has no key for them, while developing only unless the app names them
   llm7: {
     provider: 'llm7',
@@ -171,6 +186,11 @@ const OPENROUTER_FREE: FreeLimits = { requestsPerMinute: 20, requestsPerDay: 50,
 const OPENROUTER_SOURCE = 'https://openrouter.ai/docs/api-reference/limits';
 
 const KEYLESS_CHECKED = '2026-12-26';
+const ZAI_SOURCE = 'https://docs.z.ai/guides/overview/pricing';
+/** Z.ai publishes no free limits (its console shows them): only the reset is assumed */
+const ZAI_FREE: FreeLimits = { reset: 'daily' };
+const SAMBANOVA_SOURCE = 'https://docs.sambanova.ai/docs/en/models/rate-limits';
+const SAMBANOVA_FREE: FreeLimits = { requestsPerMinute: 20, requestsPerDay: 20, tokensPerDay: 200_000, reset: 'daily' };
 /** LLM7 publishes no limits: a few a minute, and a daily allowance (seen: 429 with Retry-After) */
 const LLM7_FREE: FreeLimits = { reset: 'daily', sharedAcrossModels: true };
 const LLM7_SOURCE = 'https://api.llm7.io/v1/models';
@@ -254,6 +274,33 @@ export const FREE_MODELS: readonly FreeModel[] = [
     qualityRank: 4, speedRank: 4, contextTokens: 128_000, tools: true, vision: false, tier: 'trial',
     limits: { requestsPerMinute: 20, requestsPerMonth: 1000, reset: 'monthly', sharedAcrossModels: true },
     checkedOn: CHECKED, source: 'https://docs.cohere.com/docs/rate-limits', limitsChecked: true,
+  },
+  // Z.ai: its free Flash models (pricing page, 2026-12-26). Limits aren't published
+  {
+    provider: 'zai', model: 'glm-4.7-flash', name: 'GLM-4.7 Flash (Z.ai)',
+    qualityRank: 3, speedRank: 3, contextTokens: 128_000, tools: true, vision: false, tier: 'free',
+    limits: ZAI_FREE, checkedOn: KEYLESS_CHECKED, source: ZAI_SOURCE, limitsChecked: false,
+  },
+  {
+    provider: 'zai', model: 'glm-4.5-flash', name: 'GLM-4.5 Flash (Z.ai)',
+    qualityRank: 5, speedRank: 3, contextTokens: 128_000, tools: true, vision: false, tier: 'free',
+    limits: ZAI_FREE, checkedOn: KEYLESS_CHECKED, source: ZAI_SOURCE, limitsChecked: false,
+  },
+  {
+    provider: 'zai', model: 'glm-4.6v-flash', name: 'GLM-4.6V Flash (Z.ai)',
+    qualityRank: 5, speedRank: 3, contextTokens: 64_000, tools: false, vision: true, tier: 'free',
+    limits: ZAI_FREE, checkedOn: KEYLESS_CHECKED, source: ZAI_SOURCE, limitsChecked: false,
+  },
+  // SambaNova: the two models of its free tier (rate-limits page, 2026-12-26)
+  {
+    provider: 'sambanova', model: 'gpt-oss-120b', name: 'GPT-OSS 120B (SambaNova)',
+    qualityRank: 2, speedRank: 1, contextTokens: 128_000, tools: true, vision: false, tier: 'free',
+    limits: SAMBANOVA_FREE, checkedOn: KEYLESS_CHECKED, source: SAMBANOVA_SOURCE, limitsChecked: true,
+  },
+  {
+    provider: 'sambanova', model: 'gemma-4-31B-it', name: 'Gemma 4 31B (SambaNova)',
+    qualityRank: 4, speedRank: 2, contextTokens: 128_000, tools: true, vision: false, tier: 'free',
+    limits: SAMBANOVA_FREE, checkedOn: KEYLESS_CHECKED, source: SAMBANOVA_SOURCE, limitsChecked: true,
   },
   // Keyless (checked 2026-12-26 on each provider's model list, with a request each): LLM7's
   // "turbo" models, the ones it doesn't bill; AI Horde's models with the most volunteer workers

@@ -87,7 +87,7 @@ describe('an app with no keys', () => {
     const answer = await k.models.complete(ask);
     expect(answer.provider).toBe('aihorde');
     expect(sentTo().every(r => r.url.startsWith('https://oai.aihorde.net/'))).toBe(true);
-    expect((k as unknown as { freeNotice?: string }).freeNotice).toMatch(/AI Horde \(KERNOVA_FREE_ALLOW\)/);
+    expect((k as unknown as { freeNotice?: string }).freeNotice).toMatch(/AI Horde in production \(KERNOVA_FREE_ALLOW\).*strangers may read prompts/);
   });
 
   it('with an LLM7 key, `free` still leaves LLM7 out in production unless named (naming LLM7 itself is the app\'s choice)', async () => {

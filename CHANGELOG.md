@@ -16,6 +16,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - **Requests fit their model:** tool requests go only to models that call tools, images only to models that see, and long prompts only to models with room. When no free model fits, `NoFreeModelError` says which keys to get.
   - **Several keys per provider:** `GROQ_API_KEYS=key1,key2` (the key variable plus `S`, for any provider) makes the keys take turns (`KeyPoolProvider`). A rate-limited or refused key rests while the others answer. The keys must be your own.
   - **`kernova models free`** shows the project's free chain, its limits, and where to get more keys.
+- **More official free tiers** (F5 batch 2, checked 2026-12-26 on each provider's own pages).
+  - **Z.ai:** GLM-4.7 Flash, GLM-4.5 Flash and GLM-4.6V Flash, which takes images. Z.ai publishes no free limits.
+  - **SambaNova:** `gpt-oss-120b` and `gemma-4-31B-it`, each 20 requests a minute, 20 a day and 200,000 tokens a day. SambaNova says these are not for production, so `free` leaves them out in production unless named in `KERNOVA_FREE_ALLOW`.
+  - **Left out:** NVIDIA (its pages give no limit or terms to check) and Hugging Face (free users no longer get monthly credits).
 - **Keyless free models while developing** (F5 batch 1 of `docs/free-models-plan.md`).
   - **What happens:** an app with no AI key now answers. `free` becomes the default, and LLM7 and AI Horde answer with no key, last in every chain (the new `keyless` tier).
   - **Off in production:** their terms and privacy fall short (decision 5), so in production they're off unless named in `KERNOVA_FREE_ALLOW`, which prints a warning at start. An app in production with no keys gets `NoFreeModelError` naming the free keys to get.

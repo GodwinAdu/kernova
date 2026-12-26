@@ -75,6 +75,8 @@ The free providers, as checked on 2026-12-25 on each provider's pages:
 | Cloudflare Workers AI | `CLOUDFLARE_AI_API_TOKEN` + `CLOUDFLARE_ACCOUNT_ID` | 10,000 neurons a day (resets 00:00 UTC) |
 | Google Gemini | `GEMINI_API_KEY` | Shown in AI Studio, per project (resets midnight Pacific) |
 | OpenRouter | `OPENROUTER_API_KEY` | `:free` models: 20 a minute, 50 a day per account |
+| Z.ai | `ZAI_API_KEY` | GLM-4.7 Flash, GLM-4.5 Flash and GLM-4.6V Flash (images) are free; limits show in Z.ai's console |
+| SambaNova (not for production) | `SAMBANOVA_API_KEY` | 20 requests a minute and 20 a day per model, 200,000 tokens a day, while no payment method is linked |
 | Cerebras (trial) | `CEREBRAS_API_KEY` | $5 of credits for 30 days |
 | Cohere (trial) | `COHERE_API_KEY` | 1,000 calls a month, for trying things out |
 
@@ -86,6 +88,8 @@ The free providers, as checked on 2026-12-25 on each provider's pages:
 | AI Horde (keyless) | none (`AI_HORDE_API_KEY` for a better place in the queue) | Volunteers run small models on their own machines, so strangers may read your prompts. Short answers, sometimes a wait. |
 
 They're weak and not private, so they come last in every chain. In production (`NODE_ENV=production`) they're off: name them to use them anyway, with `KERNOVA_FREE_ALLOW=llm7,aihorde`, and the app prints a warning at start. An app in production with no free key gets an error naming the free keys to get. A free Groq or Gemini key takes a minute.
+
+SambaNova's docs say its models are for evaluation, not production. In production `free` leaves SambaNova out unless you name it: `KERNOVA_FREE_ALLOW=sambanova`.
 
 Trials come after lasting free tiers in every chain. See what your project's chain is, and where to get more keys:
 
