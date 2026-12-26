@@ -121,6 +121,49 @@ curl http://localhost:3000/health
 
 Receives external webhooks and routes them to agents. See the [Webhooks section in Advanced Platform Features](/guides/advanced-platform/#webhook-router).
 
+## Model API: the app's models for other tools
+
+`/v1/chat/completions` above runs an agent. The model API is different: it passes requests straight to the app's models, free ones included, in the formats other tools speak. So Claude Code, an OpenAI or Gemini SDK, or an Ollama client can use the app's models.
+
+It spends the app's model keys and free quota for anyone with a gateway token, so it's **off** until you turn it on:
+
+```typescript
+const kernel = new KernovaKernel({
+  gateway: {
+    auth: { tokens: [process.env.KERNOVA_API_KEY!] },
+    models: true,   // or { formats: ['anthropic'], maxBodyBytes: 20 * 1024 * 1024 }
+  },
+});
+```
+
+| Format | Endpoints (under `/models`) |
+|---|---|
+| OpenAI | `POST /v1/chat/completions`, `GET /v1/models` |
+| Anthropic | `POST /v1/messages`, `POST /v1/messages/count_tokens` (an estimate) |
+| Gemini | `POST /v1beta/models/{model}:generateContent`, `:streamGenerateContent` (`?alt=sse` or a JSON array), `GET /v1beta/models` |
+| Ollama | `POST /api/chat` (streams NDJSON unless `stream: false`), `GET /api/tags` |
+
+**What's passed through:**
+- **Requests:** messages, images, tools and tool results, temperature, token limits, stop sequences and JSON output.
+- **Streaming:** each format's own.
+
+**Picking the model:**
+- **By name:** `free`, `free:fast`, `free:tools`, a provider (`groq`), or a provider and model (`groq:openai/gpt-oss-120b`).
+- **Any other name** (a client's own, such as a Claude or GPT model name) means the app's default model.
+- **Lists:** the model lists give the names available.
+
+**Auth:** the gateway token, as `Authorization: Bearer <token>`. Anthropic and Gemini clients may send it as `x-api-key` or `x-goog-api-key` instead; those headers count only on `/models`.
+
+**Claude Code on the app's models:**
+
+```bash
+export ANTHROPIC_BASE_URL=https://my-app.kernova.site/models
+export ANTHROPIC_AUTH_TOKEN=<gateway token>
+claude
+```
+
+Free models are weaker than Claude at long agent tasks, and their quotas run out sooner. Expect slower and less reliable work, and tool calls that need the rescue more often.
+
 ## Authentication
 
 ### Token-Based Auth

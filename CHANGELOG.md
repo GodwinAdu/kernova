@@ -9,6 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Model API on the gateway** (F8, off by default): `gateway: { models: true }` serves the app's models under `/models`, free ones included.
+  - **Formats:** OpenAI (`/v1/chat/completions`), Anthropic (`/v1/messages`, so Claude Code works with `ANTHROPIC_BASE_URL=<app>/models`), Gemini (`/v1beta/models/{model}:generateContent`) and Ollama (`/api/chat`).
+  - **What's passed through:** streaming, tools, images and JSON output, each in its own format.
+  - **Model names:** `free`, `free:fast` and `groq:<model>` pick the app's models; any other name means the app's default model.
+  - **Auth:** the gateway token, which Anthropic and Gemini clients may also send as `x-api-key` or `x-goog-api-key`.
 - **Response cache** (F4, opt-in): with `models.cache: true` or `KERNOVA_MODEL_CACHE=on`, an identical request with `temperature` 0.2 or less is answered from memory.
   - **No spend:** no model call, tokens, cost or free quota, and budgets aren't charged. Cached answers carry `metadata.cached: true` and zero usage.
   - **What's kept:** finished answers only. Streamed and plain requests share entries.
