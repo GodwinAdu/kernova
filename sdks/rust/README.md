@@ -2,7 +2,7 @@
 
 Async HTTP client for the Kernova Gateway API.
 
-**[Documentation](https://docs.kernova.site)** · [Gateway API](https://docs.kernova.site/guides/gateway-api/) · [GitHub](https://github.com/GodwinAdu/kernova)
+**[Documentation](https://docs-app.kernova.site)** · [Gateway API](https://docs-app.kernova.site/guides/gateway-api/) · [GitHub](https://github.com/GodwinAdu/kernova)
 
 ## Installation
 

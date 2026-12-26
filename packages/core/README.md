@@ -9,7 +9,7 @@
 
 It handles intents, agents, memory, events, tools, workflows, identity, budgets, scheduling, and model routing in one embeddable TypeScript runtime.
 
-**[Documentation](https://docs.kernova.site)** · [Core API reference](https://docs.kernova.site/api/core/) · [Concepts](https://docs.kernova.site/concepts/intents/) · [GitHub](https://github.com/GodwinAdu/kernova)
+**[Documentation](https://docs-app.kernova.site)** · [Core API reference](https://docs-app.kernova.site/api/core/) · [Concepts](https://docs-app.kernova.site/concepts/intents/) · [GitHub](https://github.com/GodwinAdu/kernova)
 
 > **Most developers should start with a higher-level package.**
 > [`@kernova/framework`](https://www.npmjs.com/package/@kernova/framework) for full-stack apps, or [`@kernova/sdk`](https://www.npmjs.com/package/@kernova/sdk) for backend services.
@@ -210,7 +210,7 @@ const reader = defineAgent({
 await kernel.gateway.start({ port: 3000, auth: { tokens: [process.env.GATEWAY_TOKEN!] } });
 ```
 
-The gateway listens on `127.0.0.1` and refuses to start without a token (or `KERNOVA_API_KEY`). See the [gateway guide](https://docs.kernova.site/guides/gateway-api/) for anonymous local use and CORS. `new DaemonRunner(kernel, { port: 3000 })` (and `kernova serve --port 3000`) starts the kernel and the gateway together.
+The gateway listens on `127.0.0.1` and refuses to start without a token (or `KERNOVA_API_KEY`). See the [gateway guide](https://docs-app.kernova.site/guides/gateway-api/) for anonymous local use and CORS. `new DaemonRunner(kernel, { port: 3000 })` (and `kernova serve --port 3000`) starts the kernel and the gateway together.
 
 ## Configuration
 
@@ -271,11 +271,11 @@ Set `OPENAI_BASE_URL` to use any OpenAI-compatible endpoint. Provider classes (`
 
 ## Documentation and support
 
-- [Core API reference](https://docs.kernova.site/api/core/)
-- [Concepts: intents, agents, events, memory](https://docs.kernova.site/concepts/intents/)
-- [Autonomy](https://docs.kernova.site/guides/autonomy/) · [Intelligence](https://docs.kernova.site/guides/intelligence/) · [Advanced platform](https://docs.kernova.site/guides/advanced-platform/)
-- [Model providers](https://docs.kernova.site/guides/providers/)
-- [Security](https://docs.kernova.site/guides/security/) · [Testing](https://docs.kernova.site/guides/testing/)
+- [Core API reference](https://docs-app.kernova.site/api/core/)
+- [Concepts: intents, agents, events, memory](https://docs-app.kernova.site/concepts/intents/)
+- [Autonomy](https://docs-app.kernova.site/guides/autonomy/) · [Intelligence](https://docs-app.kernova.site/guides/intelligence/) · [Advanced platform](https://docs-app.kernova.site/guides/advanced-platform/)
+- [Model providers](https://docs-app.kernova.site/guides/providers/)
+- [Security](https://docs-app.kernova.site/guides/security/) · [Testing](https://docs-app.kernova.site/guides/testing/)
 - [Report a bug or request a feature](https://github.com/GodwinAdu/kernova/issues)
 
 ## Contributing

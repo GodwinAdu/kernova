@@ -10,9 +10,9 @@ Build, deploy, and operate intelligent agent applications. Define agents and fro
 [![npm](https://img.shields.io/npm/v/@kernova/framework.svg?label=%40kernova%2Fframework)](https://www.npmjs.com/package/@kernova/framework)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](CONTRIBUTING.md)
-[![Docs](https://img.shields.io/badge/docs-docs.kernova.site-black.svg)](https://docs.kernova.site)
+[![Docs](https://img.shields.io/badge/docs-docs-app.kernova.site-black.svg)](https://docs-app.kernova.site)
 
-**[Documentation](https://docs.kernova.site)** · [Quick start](https://docs.kernova.site/getting-started/quick-start/) · [Packages](#packages) · [Examples](https://docs.kernova.site/guides/examples/) · [Contributing](CONTRIBUTING.md) · [Report a bug](https://github.com/GodwinAdu/kernova/issues/new/choose)
+**[Documentation](https://docs-app.kernova.site)** · [Quick start](https://docs-app.kernova.site/getting-started/quick-start/) · [Packages](#packages) · [Examples](https://docs-app.kernova.site/guides/examples/) · [Contributing](CONTRIBUTING.md) · [Report a bug](https://github.com/GodwinAdu/kernova/issues/new/choose)
 
 </div>
 
@@ -155,18 +155,18 @@ kernova deploy                  # deploy to production
 
 ## Documentation
 
-Full documentation lives at **[docs.kernova.site](https://docs.kernova.site)**.
+Full documentation lives at **[docs-app.kernova.site](https://docs-app.kernova.site)**.
 
 | | |
 |-|-|
-| [Quick start](https://docs.kernova.site/getting-started/quick-start/) | Install and build your first agent |
-| [Framework guide](https://docs.kernova.site/framework/introduction/) | File-based agents, tools, memory, React hooks, teams |
-| [Tutorial: build a support bot](https://docs.kernova.site/framework/tutorial/01-setup/) | From scaffold to production, step by step |
-| [SDK API](https://docs.kernova.site/api/sdk/) · [Core API](https://docs.kernova.site/api/core/) · [CLI](https://docs.kernova.site/framework/cli-reference/) | API references |
-| [Model providers](https://docs.kernova.site/guides/providers/) | Configure any of the 26 supported providers |
-| [Autonomy](https://docs.kernova.site/guides/autonomy/) | Scheduler, queues, triggers, channels, daemon mode |
-| [Deploy](https://docs.kernova.site/framework/deploy/) · [Self-hosting](https://docs.kernova.site/framework/self-hosting/) | Shipping to production |
-| [Concepts](https://docs.kernova.site/concepts/intents/) · [Protocol specs](https://docs.kernova.site/protocol/overview/) | How Kernova works |
+| [Quick start](https://docs-app.kernova.site/getting-started/quick-start/) | Install and build your first agent |
+| [Framework guide](https://docs-app.kernova.site/framework/introduction/) | File-based agents, tools, memory, React hooks, teams |
+| [Tutorial: build a support bot](https://docs-app.kernova.site/framework/tutorial/01-setup/) | From scaffold to production, step by step |
+| [SDK API](https://docs-app.kernova.site/api/sdk/) · [Core API](https://docs-app.kernova.site/api/core/) · [CLI](https://docs-app.kernova.site/framework/cli-reference/) | API references |
+| [Model providers](https://docs-app.kernova.site/guides/providers/) | Configure any of the 26 supported providers |
+| [Autonomy](https://docs-app.kernova.site/guides/autonomy/) | Scheduler, queues, triggers, channels, daemon mode |
+| [Deploy](https://docs-app.kernova.site/framework/deploy/) · [Self-hosting](https://docs-app.kernova.site/framework/self-hosting/) | Shipping to production |
+| [Concepts](https://docs-app.kernova.site/concepts/intents/) · [Protocol specs](https://docs-app.kernova.site/protocol/overview/) | How Kernova works |
 
 The docs site is built from [`website/`](website). Design documents for contributors live in [`docs/`](docs): [Vision](docs/VISION.md) · [Architecture](docs/ARCHITECTURE.md) · [Specs](docs/specs) · [Decision records](docs/decisions)
 

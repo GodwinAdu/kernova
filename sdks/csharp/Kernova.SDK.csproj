@@ -9,7 +9,7 @@
     <Version>0.1.0</Version>
     <Description>Kernova C# SDK — HTTP client for the Kernova Gateway API</Description>
     <Authors>Kernova</Authors>
-    <PackageProjectUrl>https://docs.kernova.site</PackageProjectUrl>
+    <PackageProjectUrl>https://docs-app.kernova.site</PackageProjectUrl>
     <RepositoryUrl>https://github.com/GodwinAdu/kernova</RepositoryUrl>
   </PropertyGroup>
 

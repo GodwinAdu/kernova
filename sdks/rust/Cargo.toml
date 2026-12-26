@@ -4,8 +4,8 @@ version = "0.1.0"
 edition = "2021"
 description = "Kernova Rust SDK — async HTTP client for the Kernova Gateway API"
 license = "MIT"
-homepage = "https://docs.kernova.site"
-documentation = "https://docs.kernova.site/guides/gateway-api/"
+homepage = "https://docs-app.kernova.site"
+documentation = "https://docs-app.kernova.site/guides/gateway-api/"
 repository = "https://github.com/GodwinAdu/kernova"
 
 [dependencies]
