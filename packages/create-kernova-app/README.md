@@ -10,7 +10,7 @@
 npx create-kernova-app my-app
 ```
 
-**[Documentation](https://docs.kernova.site)** · [Create a project](https://docs.kernova.site/framework/create-project/) · [Tutorial](https://docs.kernova.site/framework/tutorial/01-setup/) · [GitHub](https://github.com/GodwinAdu/kernova)
+**[Documentation](https://docs-app.kernova.site)** · [Create a project](https://docs-app.kernova.site/framework/create-project/) · [Tutorial](https://docs-app.kernova.site/framework/tutorial/01-setup/) · [GitHub](https://github.com/GodwinAdu/kernova)
 
 You get a working project: an AI agent backend with file-based routing, a chat UI already wired to it, persistent memory, and hot reload.
 
@@ -127,9 +127,9 @@ Read the [`@kernova/framework` docs](https://www.npmjs.com/package/@kernova/fram
 
 ## Documentation and support
 
-- [Create a project](https://docs.kernova.site/framework/create-project/)
-- [Tutorial: build a support bot](https://docs.kernova.site/framework/tutorial/01-setup/)
-- [Framework docs](https://docs.kernova.site/framework/introduction/)
+- [Create a project](https://docs-app.kernova.site/framework/create-project/)
+- [Tutorial: build a support bot](https://docs-app.kernova.site/framework/tutorial/01-setup/)
+- [Framework docs](https://docs-app.kernova.site/framework/introduction/)
 - [Report a bug or request a feature](https://github.com/GodwinAdu/kernova/issues)
 
 ## Contributing

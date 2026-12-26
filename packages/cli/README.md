@@ -7,7 +7,7 @@
 
 **The `kernova` command: create, develop, build, diagnose, and deploy Kernova AI agent apps.**
 
-**[Documentation](https://docs.kernova.site)** · [CLI reference](https://docs.kernova.site/framework/cli-reference/) · [GitHub](https://github.com/GodwinAdu/kernova)
+**[Documentation](https://docs-app.kernova.site)** · [CLI reference](https://docs-app.kernova.site/framework/cli-reference/) · [GitHub](https://github.com/GodwinAdu/kernova)
 
 ```bash
 npx create-kernova-app my-app && cd my-app
@@ -301,11 +301,11 @@ npx kernova deploy
 
 ## Documentation and support
 
-- [CLI reference](https://docs.kernova.site/framework/cli-reference/)
-- [Create a project](https://docs.kernova.site/framework/create-project/)
-- [Deploy to Kernova Cloud](https://docs.kernova.site/framework/deploy/) · [Self-hosting](https://docs.kernova.site/framework/self-hosting/)
-- [Studio](https://docs.kernova.site/guides/studio/) · [Daemon mode](https://docs.kernova.site/guides/daemon/)
-- [Troubleshooting](https://docs.kernova.site/framework/troubleshooting/)
+- [CLI reference](https://docs-app.kernova.site/framework/cli-reference/)
+- [Create a project](https://docs-app.kernova.site/framework/create-project/)
+- [Deploy to Kernova Cloud](https://docs-app.kernova.site/framework/deploy/) · [Self-hosting](https://docs-app.kernova.site/framework/self-hosting/)
+- [Studio](https://docs-app.kernova.site/guides/studio/) · [Daemon mode](https://docs-app.kernova.site/guides/daemon/)
+- [Troubleshooting](https://docs-app.kernova.site/framework/troubleshooting/)
 - [Report a bug or request a feature](https://github.com/GodwinAdu/kernova/issues)
 
 ## Contributing

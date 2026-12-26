@@ -99,4 +99,4 @@ New projects get an example skill, `skills/clear-writing`.
 ## Also in this release
 
 - 2.4.0 and 2.4.1, which weren't published to npm before, are included: enforced agent time limits and retries, `app.stream()` through the agent, and memories kept per user.
-- The docs moved to **docs.kernova.site**, with commands for npm, pnpm, Yarn and Bun, this Versions section, and a Community section.
+- The docs moved to **docs-app.kernova.site**, with commands for npm, pnpm, Yarn and Bun, this Versions section, and a Community section.

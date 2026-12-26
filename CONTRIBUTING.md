@@ -120,7 +120,7 @@ kernova/
 ├── sdks/                    # HTTP client SDKs: Python, Go, Rust, Java, C#, Swift
 ├── examples/                # Runnable TypeScript examples
 ├── docs/                    # Design docs: vision, architecture, specs, protocols, ADRs
-└── website/                 # Documentation site (Astro Starlight), published at docs.kernova.site
+└── website/                 # Documentation site (Astro Starlight), published at docs-app.kernova.site
 ```
 
 The repo is an **npm workspaces** monorepo orchestrated by **Turborepo**.
@@ -261,10 +261,10 @@ Guidelines:
 Docs ship with the code: when your change affects users, update the docs in the same pull request.
 
 - The package's `README.md` (it's what developers see on npm)
-- The relevant page on the [documentation site](https://docs.kernova.site), or a new page for a new area. Its sources are Markdown files in [`website/src/content/docs/`](website/src/content/docs). Preview them with `npm install && npm run dev` inside `website/`. New environment variables also go in *Environment Variables*, and new commands in the *CLI Reference*.
+- The relevant page on the [documentation site](https://docs-app.kernova.site), or a new page for a new area. Its sources are Markdown files in [`website/src/content/docs/`](website/src/content/docs). Preview them with `npm install && npm run dev` inside `website/`. New environment variables also go in *Environment Variables*, and new commands in the *CLI Reference*.
 - [`CHANGELOG.md`](CHANGELOG.md), under an `## [Unreleased]` heading. The site's Changelog page is built from it.
 
-Write commands for npm: the site shows each block of npm commands for pnpm, Yarn and Bun too. The [Docs Contribution Guide](https://docs.kernova.site/community/docs-contribution-guide/) explains this, the page format and the style.
+Write commands for npm: the site shows each block of npm commands for pnpm, Yarn and Bun too. The [Docs Contribution Guide](https://docs-app.kernova.site/community/docs-contribution-guide/) explains this, the page format and the style.
 
 ## Pull request process
 
@@ -350,7 +350,7 @@ Kernova is licensed under the [MIT License](LICENSE). By submitting a pull reque
 
 ## Getting help
 
-- Using Kernova: [documentation](https://docs.kernova.site)
+- Using Kernova: [documentation](https://docs-app.kernova.site)
 - Questions about using Kernova or contributing: [open an issue](https://github.com/GodwinAdu/kernova/issues/new/choose)
 - Design background: [`docs/VISION.md`](docs/VISION.md) and [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)
 - Where the project is heading: [`ROADMAP.md`](ROADMAP.md); how it's run: [`GOVERNANCE.md`](GOVERNANCE.md)

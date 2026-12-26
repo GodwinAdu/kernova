@@ -4,7 +4,7 @@ import { remarkPackageManagers } from './src/plugins/package-managers.mjs';
 
 export default defineConfig({
   // The docs' address: canonical links and the sitemap use it
-  site: 'https://docs.kernova.site',
+  site: 'https://docs-app.kernova.site',
   // Commands written for npm also get pnpm, Yarn and Bun versions
   markdown: { remarkPlugins: [remarkPackageManagers] },
   redirects: {
