@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Response cache** (F4, opt-in): with `models.cache: true` or `KERNOVA_MODEL_CACHE=on`, an identical request with `temperature` 0.2 or less is answered from memory.
+  - **No spend:** no model call, tokens, cost or free quota, and budgets aren't charged. Cached answers carry `metadata.cached: true` and zero usage.
+  - **What's kept:** finished answers only. Streamed and plain requests share entries.
+  - **Size:** 500 answers for an hour by default, in memory. `ModelRouter.responseCacheStats()` gives the counts.
 - **Speech, transcription and images** (F5 batch 4, part 2): `kernel.models.transcribe()`, `speak()` and `generateImage()`.
   - **Routing:** each call goes to the first provider set up for it, the default provider first. Failed providers are paused as in chat failover. `provider` in the request picks one.
   - **Free:** Groq Whisper and Cloudflare Workers AI Whisper for transcription, Gemini TTS for speech (free of charge on its free tier), and Cloudflare FLUX.1 schnell for images.

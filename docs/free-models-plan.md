@@ -97,7 +97,11 @@ Two choices were made before this plan, on 25 December 2026:
   - **The rescue:** all six of FreeLLMAPI's formats, with a test for each.
   - **Applies to every model,** not only free ones: a call must name a tool the request offered, so it's safe.
   - **Broken calls:** a tool call that can't be read moves the request to the next model.
-  - **Still to do:** the per-provider fixes, and the cache (which comes later in the plan's order).
+  - **Still to do:** the per-provider fixes.
+  - **The cache, 26 December:** `models.cache: true` or `KERNOVA_MODEL_CACHE=on`.
+    - **What it keeps:** requests with `temperature` 0.2 or less, set on the request, and only finished answers.
+    - **Spend:** none; budgets aren't charged.
+    - **Storage:** in memory, 500 answers for an hour. Streamed and plain requests share entries.
   - **Aura run:** needs real free keys, so it waits for the owner.
 
 ### F5. The rest of FreeLLMAPI's providers

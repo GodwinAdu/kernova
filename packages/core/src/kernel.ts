@@ -276,11 +276,17 @@ export class KernovaKernel {
     // KERNOVA_MODEL ("free", "free:fast", "groq:openai/gpt-oss-120b") picks the default model.
     // With no provider set up at all, `free` is the default: keyless models while developing,
     // and in production a message saying which free key to get
-    const routing = config.models || modelFromEnv(process.env.KERNOVA_MODEL) || {
+    const chosenRouting = config.models || modelFromEnv(process.env.KERNOVA_MODEL) || {
       default: firstAvailable
         // An empty model means the provider's own default
         ? { provider: firstAvailable.id, model: firstAvailable.defaultModel ?? "" }
         : { provider: FREE_PROVIDER, model: "" },
+    };
+    // The response cache: models.cache, or KERNOVA_MODEL_CACHE=on (off overrides the config)
+    const cacheEnv = process.env.KERNOVA_MODEL_CACHE?.trim().toLowerCase();
+    const routing = {
+      ...chosenRouting,
+      cache: cacheEnv === "off" ? false : chosenRouting.cache || ["on", "true", "1"].includes(cacheEnv ?? ""),
     };
 
     // Keyless free providers (LLM7, AI Horde): while developing, or in production when the app

@@ -84,6 +84,8 @@ export type { ScoreWeights, ScoreParts, ScoreOptions, FreeScorerOptions } from '
 export type { RescueResult } from './tool-call-rescue.js';
 export { FreeUsageTracker, InMemoryFreeUsageStore, SqliteFreeUsageStore, parseRateLimitHeaders } from './free-usage.js';
 export { InMemoryEmbeddingChoiceStore, SqliteEmbeddingChoiceStore } from './embedding-choice.js';
+export { ResponseCache, CACHE_MAX_TEMPERATURE, isCacheable } from './response-cache.js';
+export type { ResponseCacheOptions, ResponseCacheStats } from './response-cache.js';
 export type { EmbeddingChoice, EmbeddingChoiceStore } from './embedding-choice.js';
 export type { FreeUsageStore, FreeLimitReached, LearnedLimits, UsageCount, FreeUsageTrackerOptions } from './free-usage.js';
 
