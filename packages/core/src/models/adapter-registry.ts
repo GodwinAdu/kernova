@@ -584,6 +584,22 @@ export const PROVIDER_CATALOG: Record<string, Omit<ProviderConfig, 'apiKey'>> = 
     options: { minMaxTokens: 16, defaultMaxTokens: 512 },
   },
 
+  // Unofficial gateway (resells other providers' models): used by `free` only when named in KERNOVA_FREE_ALLOW
+  electronhub: {
+    id: 'electronhub',
+    name: 'ElectronHub',
+    adapter: 'openai',
+    baseUrl: 'https://api.electronhub.ai/v1',
+    apiKeyEnv: 'ELECTRONHUB_API_KEY',
+    defaultModel: 'gpt-oss-120b:free',
+    timeoutMs: 60000,
+    capabilities: {
+      chat: true, embeddings: false, vision: true, toolCalling: true,
+      structuredOutput: true, streaming: true, reasoning: true,
+      maxContextTokens: 64000, maxOutputTokens: 8192,
+    },
+  },
+
   // === Tier 5: Cloud platform AI services ===
   azure: {
     id: 'azure',

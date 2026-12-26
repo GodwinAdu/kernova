@@ -286,19 +286,30 @@ export class KernovaKernel {
     // names them (KERNOVA_FREE_ALLOW=llm7,aihorde), since their terms and privacy fall short
     const production = config.environment === "production";
     const allowed = new Set((process.env.KERNOVA_FREE_ALLOW ?? "").split(",").map((v) => v.trim().toLowerCase()).filter(Boolean));
-    const freeAllowed = (id: string) => !FREE_PROVIDERS[id]?.restricted || !production || allowed.has(id);
+    // Unofficial gateways (ElectronHub) are off everywhere until named, restricted ones in production
+    const freeAllowed = (id: string) => {
+      const info = FREE_PROVIDERS[id];
+      if (info?.unofficial) return allowed.has(id);
+      return !info?.restricted || !production || allowed.has(id);
+    };
     const keyless = Object.values(FREE_PROVIDERS)
       .filter((p) => p.keyless && freeAllowed(p.provider) && !providers.some((q) => q.id === p.provider))
       .map((p) => p.provider);
     providers.push(...createKeylessProviders(keyless));
-    const restrictedInUse = Object.values(FREE_PROVIDERS).filter((p) => p.restricted && freeAllowed(p.provider) && providers.some((q) => q.id === p.provider && q.isAvailable()));
-    this.freeNotice = !restrictedInUse.length
+    const inUse = (p: (typeof FREE_PROVIDERS)[string]) => freeAllowed(p.provider) && providers.some((q) => q.id === p.provider && q.isAvailable());
+    const restrictedInUse = Object.values(FREE_PROVIDERS).filter((p) => p.restricted && !p.unofficial && inUse(p));
+    const unofficialInUse = Object.values(FREE_PROVIDERS).filter((p) => p.unofficial && inUse(p));
+    const unofficialNotice = unofficialInUse.length
+      ? `[Kernova] Free models may use unofficial gateways: ${unofficialInUse.map((p) => p.name).join(", ")} (KERNOVA_FREE_ALLOW). They resell other providers' models, see every prompt, and can change or stop without notice.`
+      : undefined;
+    const restrictedNotice = !restrictedInUse.length
       ? undefined
       : production
         ? `[Kernova] Free models may use ${restrictedInUse.map((p) => p.name).join(", ")} in production (KERNOVA_FREE_ALLOW). Their terms don't clearly allow production use${restrictedInUse.some((p) => p.provider === "aihorde") ? ", and strangers may read prompts sent to AI Horde" : ""}.`
         : !firstAvailable
           ? `[Kernova] No AI keys set: using keyless free models (${restrictedInUse.map((p) => p.name).join(", ")}) while developing. They're weak and not private; get a free key with \`kernova models free\`. In production they're off unless named in KERNOVA_FREE_ALLOW.`
           : undefined;
+    this.freeNotice = [unofficialNotice, restrictedNotice].filter(Boolean).join("\n") || undefined;
 
     this.freeUsage = new FreeUsageTracker({
       store: config.ephemeral ? undefined : new SqliteFreeUsageStore(`${dataDir}/kernova.db`),

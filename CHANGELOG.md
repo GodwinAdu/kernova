@@ -16,6 +16,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - **Requests fit their model:** tool requests go only to models that call tools, images only to models that see, and long prompts only to models with room. When no free model fits, `NoFreeModelError` says which keys to get.
   - **Several keys per provider:** `GROQ_API_KEYS=key1,key2` (the key variable plus `S`, for any provider) makes the keys take turns (`KeyPoolProvider`). A rate-limited or refused key rests while the others answer. The keys must be your own.
   - **`kernova models free`** shows the project's free chain, its limits, and where to get more keys.
+- **Unofficial gateways, off until named** (F5 batch 3, decision 2).
+  - **ElectronHub:** five of its open-weight `:free` models, 5 requests a minute and 50 a day per its rate-limits page, with a new `electronhub` adapter.
+  - **The gate:** providers marked `unofficial` are left out of `free` everywhere, even while developing, unless the app names them in `KERNOVA_FREE_ALLOW`. Naming one prints a warning at start, and unofficial providers are never suggested as keys to get.
+  - **Left out:** api.airforce (its model list marks every model paid only) and Puter (its server-side auth is documented only by third parties).
 - **More official free tiers** (F5 batch 2, checked 2026-12-26 on each provider's own pages).
   - **Z.ai:** GLM-4.7 Flash, GLM-4.5 Flash and GLM-4.6V Flash, which takes images. Z.ai publishes no free limits.
   - **SambaNova:** `gpt-oss-120b` and `gemma-4-31B-it`, each 20 requests a minute, 20 a day and 200,000 tokens a day. SambaNova says these are not for production, so `free` leaves them out in production unless named in `KERNOVA_FREE_ALLOW`.

@@ -61,12 +61,18 @@ export async function handleModels(args: string[]): Promise<void> {
   const keyless = Object.values(FREE_PROVIDERS).filter(p => p.keyless);
   for (const p of keyless) if (!production || allowed.has(p.provider)) setUp.add(p.provider);
   if (production) for (const p of keyless) if (!allowed.has(p.provider)) setUp.delete(p.provider);
+  // Restricted providers (SambaNova) only when named in production; unofficial gateways only when named
+  for (const p of Object.values(FREE_PROVIDERS)) {
+    if (p.unofficial && !allowed.has(p.provider)) setUp.delete(p.provider);
+    if (p.restricted && !p.keyless && production && !allowed.has(p.provider)) setUp.delete(p.provider);
+  }
   // The list the app uses: built in, or a newer one it saved from Kernova Cloud
   const list = new FreeModelList({ url: false, cachePath: join(defaultDataDir(), 'free-models.json') });
   const models = list.models();
   const listInfo = list.info();
   const chain = freeChain({ profile, models, available: id => setUp.has(id) });
-  const missing = Object.values(FREE_PROVIDERS).filter(p => !p.keyless && !setUp.has(p.provider));
+  const missing = Object.values(FREE_PROVIDERS).filter(p => !p.keyless && !p.unofficial && !setUp.has(p.provider));
+  const unofficial = Object.values(FREE_PROVIDERS).filter(p => p.unofficial);
 
   // The app's counts, when it has run here
   const dbPath = join(defaultDataDir(), 'kernova.db');
@@ -115,6 +121,7 @@ export async function handleModels(args: string[]): Promise<void> {
   tracker?.close();
   console.log('');
   console.log('  Several keys of your own for one provider: GROQ_API_KEYS=key1,key2 (they take turns).');
+  if (unofficial.length) console.log(`  Unofficial gateways (${unofficial.map(p => p.name).join(', ')}): off until named in KERNOVA_FREE_ALLOW, with their own key. They resell other providers' models and see every prompt.`);
   console.log(`  Keyless (${keyless.map(p => p.name).join(', ')}): used last, with no key, ${production ? 'only when named in KERNOVA_FREE_ALLOW in production' : 'while developing; off in production unless named in KERNOVA_FREE_ALLOW'}.`);
   console.log('');
 }
