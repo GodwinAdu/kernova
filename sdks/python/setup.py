@@ -7,5 +7,9 @@ setup(
     python_requires=">=3.9",
     description="Kernova Python SDK — HTTP client for the Kernova AI agent platform",
     author="Kernova",
-    url="https://github.com/GodwinAdu/kernova",
+    url="https://docs.kernova.site",
+    project_urls={
+        "Documentation": "https://docs.kernova.site/guides/gateway-api/",
+        "Source": "https://github.com/GodwinAdu/kernova",
+    },
 )

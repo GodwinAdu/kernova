@@ -110,8 +110,8 @@ const PACKAGE_JSON_TEMPLATE = `{
     "start": "node dist/main.js"
   },
   "dependencies": {
-    "@kernova/core": "^2.0.0",
-    "@kernova/types": "^1.1.0"
+    "@kernova/core": "^2.5.0",
+    "@kernova/types": "^1.4.0"
   },
   "devDependencies": {
     "typescript": "^6.0.0",

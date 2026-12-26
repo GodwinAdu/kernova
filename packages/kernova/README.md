@@ -21,7 +21,7 @@ kernova --help
 
 It always runs the `@kernova/cli` version it depends on, and has no code of its own.
 
-**[Documentation](https://kernova2026.vercel.app)** · [CLI reference](https://kernova2026.vercel.app/framework/cli-reference/) · [GitHub](https://github.com/GodwinAdu/kernova)
+**[Documentation](https://docs.kernova.site)** · [CLI reference](https://docs.kernova.site/framework/cli-reference/) · [GitHub](https://github.com/GodwinAdu/kernova)
 
 Starting a new project? Use [`create-kernova-app`](https://www.npmjs.com/package/create-kernova-app):
 

@@ -7,7 +7,7 @@
 
 **Full-stack AI agent framework. Build a React frontend and AI agents in one project and deploy both with one command.**
 
-**[Documentation](https://kernova2026.vercel.app)** · [Create a project](https://kernova2026.vercel.app/framework/create-project/) · [React hooks](https://kernova2026.vercel.app/framework/react-hooks/) · [GitHub](https://github.com/GodwinAdu/kernova)
+**[Documentation](https://docs.kernova.site)** · [Create a project](https://docs.kernova.site/framework/create-project/) · [React hooks](https://docs.kernova.site/framework/react-hooks/) · [GitHub](https://github.com/GodwinAdu/kernova)
 
 - **File-based agent routing.** `agents/support.agent.ts` becomes `POST /api/agents/support`
 - **React hooks.** `useAgent`, `useAgentStream`, `useMemory`, `useThread`, `useTeam`
@@ -309,12 +309,12 @@ See [`@kernova/cli`](https://www.npmjs.com/package/@kernova/cli) for all command
 
 ## Documentation and support
 
-- [Framework introduction](https://kernova2026.vercel.app/framework/introduction/)
-- [Defining agents](https://kernova2026.vercel.app/framework/agents/) · [Custom tools](https://kernova2026.vercel.app/framework/tools/) · [Memory](https://kernova2026.vercel.app/framework/memory/)
-- [React hooks](https://kernova2026.vercel.app/framework/react-hooks/)
-- [Config reference](https://kernova2026.vercel.app/framework/config-reference/) · [Environment variables](https://kernova2026.vercel.app/framework/environment-variables/)
-- [Deploy to Kernova Cloud](https://kernova2026.vercel.app/framework/deploy/) · [Self-hosting](https://kernova2026.vercel.app/framework/self-hosting/)
-- [Troubleshooting](https://kernova2026.vercel.app/framework/troubleshooting/)
+- [Framework introduction](https://docs.kernova.site/framework/introduction/)
+- [Defining agents](https://docs.kernova.site/framework/agents/) · [Custom tools](https://docs.kernova.site/framework/tools/) · [Memory](https://docs.kernova.site/framework/memory/)
+- [React hooks](https://docs.kernova.site/framework/react-hooks/)
+- [Config reference](https://docs.kernova.site/framework/config-reference/) · [Environment variables](https://docs.kernova.site/framework/environment-variables/)
+- [Deploy to Kernova Cloud](https://docs.kernova.site/framework/deploy/) · [Self-hosting](https://docs.kernova.site/framework/self-hosting/)
+- [Troubleshooting](https://docs.kernova.site/framework/troubleshooting/)
 - [Report a bug or request a feature](https://github.com/GodwinAdu/kernova/issues)
 
 ## Contributing

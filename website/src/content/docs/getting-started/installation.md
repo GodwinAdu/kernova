@@ -28,7 +28,14 @@ npm install @kernova/core @kernova/cli
 
 ## Step 2: Set an API key
 
-Kernova needs at least one AI model provider. Pick whichever you prefer:
+While you develop, you can skip this step: an app with no AI key still answers, using keyless free models. They're weak and not private, and they're off in production, so set a key before you ship. Pick whichever you prefer:
+
+**Free models** (no card needed)
+```bash
+export GROQ_API_KEY=gsk_...      # free key from console.groq.com
+export KERNOVA_MODEL=free        # use the free tiers of the providers you have keys for
+```
+`kernova models free` shows which free models your keys reach and where to get more keys. See [Free Models, Built In](/guides/providers/#free-models-built-in).
 
 **OpenAI** (most popular)
 ```bash
@@ -87,8 +94,8 @@ If you see a response, you're ready to build.
 
 ## Troubleshooting
 
-**"No model provider available"**
-→ You haven't set an API key. Set `OPENAI_API_KEY` or any other provider key.
+**"No model provider available"** or **`NoFreeModelError`**
+→ You haven't set an API key. In production, keyless free models are off, so set `GROQ_API_KEY` (free), `OPENAI_API_KEY` or any other provider key. The error names the free keys to get.
 
 **"Module not found: @kernova/sdk"**
 → Run `npm install @kernova/sdk @kernova/types` in your project directory.

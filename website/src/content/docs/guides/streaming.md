@@ -90,5 +90,7 @@ for await (const chunk of router.stream({
   // chunk.done — is this the last chunk?
   // chunk.usage — token counts (only in final chunk)
   // chunk.finishReason — 'stop', 'length', 'tool_call'
+  // chunk.unfinished — true on the last chunk when the stream ended without the provider
+  //                    saying why (cut off); such answers aren't kept by the response cache
 }
 ```

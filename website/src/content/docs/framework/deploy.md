@@ -7,7 +7,7 @@ description: Ship your agent app, or any other app, to production with one comma
 
 ## Prerequisites
 
-1. A Kernova Cloud account → [Sign up at kernova-cloud.vercel.app](https://kernova-cloud.vercel.app)
+1. A Kernova Cloud account → [Sign up at www.kernovacloud.com](https://www.kernovacloud.com)
 2. An API key → Create one in Dashboard → Settings
 
 ## Login
@@ -164,7 +164,7 @@ Free apps that keep their whole CPU busy for half an hour (crypto mining and the
 # The CLI polls automatically after deploy
 # You can also check manually:
 curl -H "Authorization: Bearer kn_live_xxx" \
-  https://kernova-cloud.vercel.app/api/deploy/DEPLOYMENT_ID
+  https://www.kernovacloud.com/api/deploy/DEPLOYMENT_ID
 ```
 
 ## Self-Hosting

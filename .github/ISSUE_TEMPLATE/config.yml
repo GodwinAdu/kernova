@@ -4,5 +4,5 @@ contact_links:
     url: https://github.com/GodwinAdu/kernova/security/advisories/new
     about: Please report security issues privately, never in a public issue.
   - name: Documentation
-    url: https://kernova2026.vercel.app
+    url: https://docs.kernova.site
     about: Guides, tutorials, and API reference.

@@ -507,7 +507,7 @@ Search the web and return structured results.
   results: [
     {
       title: 'Kernova — Autonomous Agent Framework',
-      url: 'https://kernova2026.vercel.app',
+      url: 'https://docs.kernova.site',
       snippet: 'Build, deploy, and manage autonomous AI agents...',
     },
     // ... more results

@@ -159,10 +159,10 @@ export default defineConfig({
 
 function packageJsonTemplate(name: string, framework: string): string {
   const deps: Record<string, string> = {
-    // 2.3.0: Agent Skills (the skills/ folder)
-    '@kernova/framework': '^2.3.0',
-    '@kernova/core': '^2.3.0',
-    '@kernova/cli': '^1.3.0',
+    // 2.5.0: free models (a new project answers with no AI key while developing); 2.3.0: Agent Skills
+    '@kernova/framework': '^2.5.0',
+    '@kernova/core': '^2.5.0',
+    '@kernova/cli': '^1.7.0',
     'pg': '^8.22.0',
   };
 

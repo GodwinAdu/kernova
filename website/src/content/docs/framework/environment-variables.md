@@ -70,6 +70,21 @@ These are automatically available in your agents:
 | `KERNOVA_PORT` | `4555` | Port the agent server listens on |
 | `KERNOVA_HOST` | `127.0.0.1` with a frontend, else `0.0.0.0` | Address the agent server listens on. With a Next.js app, the app forwards requests to the agent server on localhost, so by default only this machine can reach it |
 
+## Model Settings
+
+These choose and tune the app's models. The [providers guide](/guides/providers/) has the details.
+
+| Variable | Example | What it does |
+|----------|---------|--------------|
+| `KERNOVA_MODEL` | `free`, `free:fast`, `groq:openai/gpt-oss-120b` | The default model, as `provider:model`. `free` uses the free tiers of the providers you have keys for |
+| `KERNOVA_FALLBACKS` | `free,openai:gpt-4o-mini` | Models added to the end of every failover chain |
+| `KERNOVA_FREE_ALLOW` | `llm7,aihorde,electronhub` | Lets `free` use providers that are off by default: the keyless ones in production, SambaNova in production, and the unofficial gateways. Prints a warning at start |
+| `KERNOVA_FREE_MODELS_UPDATE` | `off` | Keeps the built-in free model list instead of fetching the signed, newer one from Kernova Cloud |
+| `KERNOVA_FREE_MODELS_URL` | `https://…/free-models.json` | Where the newer free model list is fetched from |
+| `KERNOVA_EMBEDDING_PROVIDER` | `gemini` | The provider that makes embeddings. Embeddings keep one model, so memories stay searchable |
+| `KERNOVA_MODEL_CACHE` | `on` | Answers an identical request (`temperature` 0.2 or less) from memory. `off` turns it off whatever the code says |
+| `<KEY>S`, e.g. `GROQ_API_KEYS` | `key1,key2` | Several of your own keys for one provider; they take turns |
+
 ## Loading Order
 
 Variables are loaded in this order (later overrides earlier):

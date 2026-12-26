@@ -8,7 +8,7 @@
 
 Every Kernova package (`@kernova/core`, `@kernova/sdk`, `@kernova/framework`, `@kernova/cli`) speaks these types. Install this package when you write plugins, adapters, or integrations and want to type them without pulling in the runtime.
 
-**[Documentation](https://kernova2026.vercel.app)** · [Protocol specs](https://kernova2026.vercel.app/protocol/overview/) · [GitHub](https://github.com/GodwinAdu/kernova)
+**[Documentation](https://docs.kernova.site)** · [Protocol specs](https://docs.kernova.site/protocol/overview/) · [GitHub](https://github.com/GodwinAdu/kernova)
 
 - **Types only.** No runtime code and no dependencies
 - **Tiny.** Adds nothing to your bundle (`import type`)
@@ -110,9 +110,9 @@ Implement the interface and register it with `app.channel(name, adapter)` from `
 
 ## Documentation and support
 
-- [Protocol specs: intent, agent, memory, event, tool, identity](https://kernova2026.vercel.app/protocol/overview/)
-- [Concepts](https://kernova2026.vercel.app/concepts/intents/)
-- [Core API reference](https://kernova2026.vercel.app/api/core/)
+- [Protocol specs: intent, agent, memory, event, tool, identity](https://docs.kernova.site/protocol/overview/)
+- [Concepts](https://docs.kernova.site/concepts/intents/)
+- [Core API reference](https://docs.kernova.site/api/core/)
 - [Report a bug or request a feature](https://github.com/GodwinAdu/kernova/issues)
 
 ## Contributing

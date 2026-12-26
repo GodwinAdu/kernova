@@ -2,6 +2,8 @@ import { defineConfig } from 'astro/config';
 import starlight from '@astrojs/starlight';
 
 export default defineConfig({
+  // The docs' address: canonical links and the sitemap use it
+  site: 'https://docs.kernova.site',
   integrations: [
     starlight({
       title: 'Kernova',

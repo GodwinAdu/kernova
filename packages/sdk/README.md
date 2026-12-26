@@ -9,7 +9,7 @@
 
 Agents, tools, persistent memory, streaming, scheduling, and multi-agent coordination, starting from a few lines of code.
 
-**[Documentation](https://kernova2026.vercel.app)** · [SDK API reference](https://kernova2026.vercel.app/api/sdk/) · [Examples](https://kernova2026.vercel.app/guides/examples/) · [GitHub](https://github.com/GodwinAdu/kernova)
+**[Documentation](https://docs.kernova.site)** · [SDK API reference](https://docs.kernova.site/api/sdk/) · [Examples](https://docs.kernova.site/guides/examples/) · [GitHub](https://github.com/GodwinAdu/kernova)
 
 ```typescript
 import { Kernova } from '@kernova/sdk';
@@ -431,11 +431,11 @@ Goal-oriented iterative execution is available through `executeLoop` and `DEFAUL
 
 ## Documentation and support
 
-- [Quick start](https://kernova2026.vercel.app/getting-started/quick-start/)
-- [SDK API reference](https://kernova2026.vercel.app/api/sdk/)
-- [Model providers](https://kernova2026.vercel.app/guides/providers/)
-- [Autonomy: scheduler, queue, triggers](https://kernova2026.vercel.app/guides/autonomy/)
-- [Examples](https://kernova2026.vercel.app/guides/examples/)
+- [Quick start](https://docs.kernova.site/getting-started/quick-start/)
+- [SDK API reference](https://docs.kernova.site/api/sdk/)
+- [Model providers](https://docs.kernova.site/guides/providers/)
+- [Autonomy: scheduler, queue, triggers](https://docs.kernova.site/guides/autonomy/)
+- [Examples](https://docs.kernova.site/guides/examples/)
 - [Report a bug or request a feature](https://github.com/GodwinAdu/kernova/issues)
 
 ## Contributing

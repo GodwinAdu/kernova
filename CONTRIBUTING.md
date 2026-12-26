@@ -120,7 +120,7 @@ kernova/
 ├── sdks/                    # HTTP client SDKs: Python, Go, Rust, Java, C#, Swift
 ├── examples/                # Runnable TypeScript examples
 ├── docs/                    # Design docs: vision, architecture, specs, protocols, ADRs
-└── website/                 # Documentation site (Astro Starlight), published at kernova2026.vercel.app
+└── website/                 # Documentation site (Astro Starlight), published at docs.kernova.site
 ```
 
 The repo is an **npm workspaces** monorepo orchestrated by **Turborepo**.
@@ -261,7 +261,7 @@ Guidelines:
 When your change affects users, update the docs in the same pull request:
 
 - The package's `README.md` (it's what developers see on npm)
-- The relevant page on the [documentation site](https://kernova2026.vercel.app). Its sources are Markdown files in [`website/src/content/docs/`](website/src/content/docs). Preview them with `npm install && npm run dev` inside `website/`.
+- The relevant page on the [documentation site](https://docs.kernova.site). Its sources are Markdown files in [`website/src/content/docs/`](website/src/content/docs). Preview them with `npm install && npm run dev` inside `website/`.
 - [`CHANGELOG.md`](CHANGELOG.md), under an `## [Unreleased]` heading
 
 ## Pull request process
@@ -318,7 +318,7 @@ The tag must match a `## [<version>]` heading in `CHANGELOG.md`, or the workflow
 <details>
 <summary>One-time setup for trusted publishing</summary>
 
-For each published package (`@kernova/types`, `@kernova/core`, `@kernova/sdk`, `@kernova/framework`, `@kernova/cli`, `create-kernova-app`, `kernova`), on npmjs.com open the package's **Settings → Trusted publishing**, choose **GitHub Actions**, and enter:
+For each published package (`@kernova/types`, `@kernova/core`, `@kernova/sdk`, `@kernova/framework`, `@kernova/cli`, `create-kernova-app`, `kernova`, `@kernova/client`, `@kernova/expo`), on npmjs.com open the package's **Settings → Trusted publishing**, choose **GitHub Actions**, and enter:
 
 - Organization or user: `GodwinAdu`
 - Repository: `kernova`
@@ -347,7 +347,7 @@ Kernova is licensed under the [MIT License](LICENSE). By submitting a pull reque
 
 ## Getting help
 
-- Using Kernova: [documentation](https://kernova2026.vercel.app)
+- Using Kernova: [documentation](https://docs.kernova.site)
 - Questions about using Kernova or contributing: [open an issue](https://github.com/GodwinAdu/kernova/issues/new/choose)
 - Design background: [`docs/VISION.md`](docs/VISION.md) and [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)
 - Where the project is heading: [`ROADMAP.md`](ROADMAP.md); how it's run: [`GOVERNANCE.md`](GOVERNANCE.md)

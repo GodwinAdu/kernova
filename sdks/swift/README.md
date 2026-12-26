@@ -2,6 +2,8 @@
 
 Async HTTP client for the Kernova Gateway API. Uses Swift concurrency (async/await).
 
+**[Documentation](https://docs.kernova.site)** · [Gateway API](https://docs.kernova.site/guides/gateway-api/) · [GitHub](https://github.com/GodwinAdu/kernova)
+
 ## Installation
 
 Add to your `Package.swift`:

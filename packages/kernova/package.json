@@ -1,6 +1,6 @@
 {
   "name": "kernova",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "The Kernova CLI: run `npx kernova` to create, develop, and deploy AI agent apps",
   "keywords": [
     "kernova",
@@ -11,7 +11,7 @@
     "framework",
     "full-stack"
   ],
-  "homepage": "https://kernova2026.vercel.app",
+  "homepage": "https://docs.kernova.site",
   "bugs": {
     "url": "https://github.com/GodwinAdu/kernova/issues"
   },
@@ -23,7 +23,7 @@
   "license": "MIT",
   "type": "module",
   "bin": {
-    "kernova": "./bin.js"
+    "kernova": "bin.js"
   },
   "files": [
     "bin.js",
@@ -36,6 +36,6 @@
     "access": "public"
   },
   "dependencies": {
-    "@kernova/cli": "^1.2.0"
+    "@kernova/cli": "^1.7.0"
   }
 }

@@ -2,6 +2,8 @@
 
 Async HTTP client for the Kernova Gateway API. Targets .NET 8.
 
+**[Documentation](https://docs.kernova.site)** · [Gateway API](https://docs.kernova.site/guides/gateway-api/) · [GitHub](https://github.com/GodwinAdu/kernova)
+
 ## Installation
 
 ```bash

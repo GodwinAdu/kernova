@@ -1,6 +1,6 @@
 {
   "name": "@kernova/expo",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Kernova for Expo and React Native: chat with your Kernova agents from a mobile app, with streaming replies, auto-detected dev server, and secure token storage",
   "keywords": [
     "kernova",
@@ -11,7 +11,7 @@
     "chat",
     "streaming"
   ],
-  "homepage": "https://kernova2026.vercel.app",
+  "homepage": "https://docs.kernova.site",
   "bugs": {
     "url": "https://github.com/GodwinAdu/kernova/issues"
   },
