@@ -389,6 +389,14 @@ const vectors = await kernel.models.embedMany(['first text', 'second text', 'thi
 
 `embedMany()` batches as the API allows: up to 2048 texts per request for OpenAI and Azure, 100 for Gemini, 96 for Bedrock's Cohere models, and the whole list for Ollama. Titan and Vertex AI's gemini-embedding-001 take one text per request, so those are sent a few at a time.
 
+**One model for all of an app's vectors.** Vectors from different models can't be compared: a search embedded with one model finds nothing useful among vectors made by another. So the first provider that embeds is kept, and recorded in `kernova.db`, so it is kept after a restart too.
+- **When it's busy:** if it's rate-limited, out of its free quota or down, embeddings wait for it rather than moving to another model. Memory still saves; search by meaning resumes when the provider answers.
+- **Choosing:** the next provider is tried only while choosing, and only when one can't embed at all (no embeddings, a bad key, or an unknown model).
+- **Naming one:** to pick the provider yourself, set `KERNOVA_EMBEDDING_PROVIDER` (for example `KERNOVA_EMBEDDING_PROVIDER=gemini`).
+- **If it changes:** if the recorded provider is no longer set up, or its embedding model changed, the app says so at the first embedding. Memories saved before won't be found by meaning until they're saved again.
+
+**Free embeddings.** With a free key, Gemini (`gemini-embedding-001`), Mistral (`mistral-embed`), Cohere's trial (`embed-v4.0`) and Cloudflare Workers AI (`@cf/baai/bge-large-en-v1.5`) embed. The keyless providers and the unofficial gateways don't.
+
 ### Listing Models
 
 ```typescript

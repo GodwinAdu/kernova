@@ -453,6 +453,10 @@ export class OpenAICompatibleProvider implements ModelProvider {
     return vector;
   }
 
+  embeddingModelName(): string {
+    return this.embeddingModel;
+  }
+
   async embedMany(texts: string[]): Promise<number[][]> {
     if (!this.supportsEmbeddings) {
       throw new Error(`${this.name} does not support embeddings.`);

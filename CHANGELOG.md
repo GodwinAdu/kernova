@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Embeddings keep one model** (F5 batch 4, part 1). Vectors from different models can't be compared, so the router keeps the first provider that embeds for the whole process and records it in `kernova.db`, so a restart keeps it too.
+  - **No switching:** a busy, rate-limited or out-of-quota provider is waited for, not replaced. The next provider is tried only while choosing, when one can't embed at all.
+  - **Naming one:** `KERNOVA_EMBEDDING_PROVIDER` names the provider.
+  - **When it changes:** if the recorded provider is gone, or its model changed, the app says so: memories saved earlier won't be found by meaning until they're saved again.
+  - **API:** `ModelRouter.embeddingChoice()`, `ModelProvider.embeddingModelName()`, and `SqliteEmbeddingChoiceStore`.
+  - **Fixed:** Cloudflare Workers AI asked for OpenAI's `text-embedding-3-small`. It now uses `@cf/baai/bge-large-en-v1.5`, the model Cloudflare documents for its OpenAI-style `/v1/embeddings`.
 - **Free models, built in** (F1 of `docs/free-models-plan.md`). `model: { provider: 'free' }`, `KERNOVA_MODEL=free`, an agent's `model: 'free'`, or `fallbacks: ['free']` uses the free tiers of the providers you have keys for. No FreeLLMAPI server is needed, and Kernova pays for no models.
   - **Free model list:** Kernova's own list, `FREE_MODELS`. Each entry gives the model's free limits, when they reset, its context size, whether it calls tools or takes images, and how strong and fast it is. It also records the date and the provider page its limits were checked on (all on 2026-12-25).
   - **Providers:** Groq, Cloudflare Workers AI (new: `CLOUDFLARE_AI_API_TOKEN` + `CLOUDFLARE_ACCOUNT_ID`), Gemini and OpenRouter, then the Cerebras and Cohere trials.

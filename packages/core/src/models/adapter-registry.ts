@@ -541,6 +541,8 @@ export const PROVIDER_CATALOG: Record<string, Omit<ProviderConfig, 'apiKey'>> = 
     // Its own variable: CLOUDFLARE_API_TOKEN is often set for deploys, and shouldn't turn models on
     apiKeyEnv: 'CLOUDFLARE_AI_API_TOKEN',
     defaultModel: '@cf/openai/gpt-oss-120b',
+    // The model Cloudflare's OpenAI-compatible /v1/embeddings documents (1024 dimensions)
+    options: { embeddingModel: '@cf/baai/bge-large-en-v1.5' },
     timeoutMs: 60000,
     capabilities: {
       chat: true, embeddings: true, vision: false, toolCalling: true,

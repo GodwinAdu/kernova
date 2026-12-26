@@ -72,6 +72,10 @@ export class KeyPoolProvider implements ModelProvider {
     throw lastError;
   }
 
+  embeddingModelName(): string {
+    return this.members[0].embeddingModelName?.() ?? '';
+  }
+
   embed(text: string): Promise<number[]> {
     return this.withKey(member => {
       if (!member.embed) throw new Error(`${this.name} can't embed.`);

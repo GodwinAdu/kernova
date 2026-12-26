@@ -62,7 +62,7 @@ export type { AwsCredentials } from './aws-sigv4.js';
 
 // Router
 export { ModelRouter } from './model-router.js';
-export type { ModelRouterConfig } from './model-router.js';
+export type { ModelRouterConfig, EmbeddingConfig } from './model-router.js';
 export { CooldownTracker, ModelFailoverError, classifyModelError, describeExhaustion } from './failover.js';
 export type { ModelTarget, FailureKind, ModelFailure, FailoverAttempt } from './failover.js';
 export {
@@ -81,6 +81,8 @@ export { FreeScorer, PROFILE_WEIGHTS, headroomFactor } from './free-scoring.js';
 export type { ScoreWeights, ScoreParts, ScoreOptions, FreeScorerOptions } from './free-scoring.js';
 export type { RescueResult } from './tool-call-rescue.js';
 export { FreeUsageTracker, InMemoryFreeUsageStore, SqliteFreeUsageStore, parseRateLimitHeaders } from './free-usage.js';
+export { InMemoryEmbeddingChoiceStore, SqliteEmbeddingChoiceStore } from './embedding-choice.js';
+export type { EmbeddingChoice, EmbeddingChoiceStore } from './embedding-choice.js';
 export type { FreeUsageStore, FreeLimitReached, LearnedLimits, UsageCount, FreeUsageTrackerOptions } from './free-usage.js';
 
 // Convenience functions
