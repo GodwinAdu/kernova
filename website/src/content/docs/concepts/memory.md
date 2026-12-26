@@ -3,8 +3,6 @@ title: Memory
 description: Understand the five-layer memory system — how Kernova remembers.
 ---
 
-# Memory
-
 Most AI applications have no memory. Each request starts from zero. Kernova gives your agents a **five-layer persistent memory system** that works like human memory — with short-term context, long-term knowledge, and shared organizational information.
 
 ## Why Five Layers?

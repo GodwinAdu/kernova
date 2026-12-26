@@ -3,8 +3,6 @@ title: Custom Tools
 description: Give your agents superpowers with custom tool definitions.
 ---
 
-# Custom Tools
-
 Tools are functions that agents can call during execution. Define them in `agents/tools/` and reference them by name in your agent definitions.
 
 ## Defining a Tool

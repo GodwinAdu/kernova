@@ -3,8 +3,6 @@ title: Tools & Plugins
 description: Give your agents the ability to do things — search, calculate, call APIs.
 ---
 
-# Tools & Plugins
-
 Without tools, an AI agent can only generate text. With tools, it can **do things** — search databases, send emails, call APIs, read files, perform calculations, or anything else you can code.
 
 ## How It Works (The Mental Model)

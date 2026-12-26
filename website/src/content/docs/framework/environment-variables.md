@@ -3,8 +3,6 @@ title: Environment Variables
 description: How to manage secrets and configuration across dev and production.
 ---
 
-# Environment Variables
-
 Environment variables hold your API keys, database URLs, and other secrets. Kernova loads them differently in development vs production.
 
 ## Development (Local)

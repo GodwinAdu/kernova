@@ -3,8 +3,6 @@ title: "Step 6: Deploy to Production"
 description: "Deploy your autonomous DevOps agent to Kernova Cloud with environment variables, domains, and monitoring."
 ---
 
-# Step 6: Deploy to Production
-
 Your DevOps agent is complete. It has:
 
 - ✅ An intelligent agent that diagnoses infrastructure problems

@@ -3,8 +3,6 @@ title: Defining Agents
 description: Create AI agents using file-based routing.
 ---
 
-# Defining Agents
-
 Agents are defined as files in the `agents/` directory. Each file becomes an API endpoint automatically.
 
 ## File-Based Routing

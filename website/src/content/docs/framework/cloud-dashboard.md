@@ -3,8 +3,6 @@ title: Cloud Dashboard Guide
 description: Navigate the Kernova Cloud dashboard — projects, deployments, monitoring, billing.
 ---
 
-# Cloud Dashboard Guide
-
 The [Kernova Cloud dashboard](https://kernovacloud.com/dashboard) is where you manage your deployed projects, monitor health, configure secrets, and handle billing.
 
 :::tip[Looking for Cloud documentation?]

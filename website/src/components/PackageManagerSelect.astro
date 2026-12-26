@@ -1,0 +1,50 @@
+---
+/**
+ * The package manager the docs show commands for, as a pill at the front of the header's right
+ * side (and at the top of the mobile menu). The tabs above each block of commands set it too.
+ */
+import { Icon } from '@astrojs/starlight/components';
+
+const managers = [
+  { value: 'npm', label: 'npm', icon: 'npm' },
+  { value: 'pnpm', label: 'pnpm', icon: 'pnpm' },
+  { value: 'yarn', label: 'Yarn', icon: 'puzzle' },
+  { value: 'bun', label: 'Bun', icon: 'bun' },
+] as const;
+---
+
+<kernova-pm-select class="kn-pill-select kn-pm-select" title="Show install and run commands for">
+  <span class="kn-pm-label">Install with</span>
+  {managers.map(m => <Icon name={m.icon} class={`kn-pm-icon kn-pm-${m.value}`} />)}
+  {managers.map(m => <span class={`kn-pill-value kn-pm-${m.value}`}>{m.label}</span>)}
+  <select aria-label="Package manager for commands" autocomplete="off">
+    {managers.map(m => <option value={m.value} selected={m.value === 'npm'}>{m.label}</option>)}
+  </select>
+  <Icon name="down-caret" class="kn-pill-caret" />
+</kernova-pm-select>
+
+<script>
+  import { PM_STORAGE_KEY, readPackageManager, setPackageManager } from '../package-manager-choice';
+
+  class PackageManagerSelect extends HTMLElement {
+    connectedCallback() {
+      const select = this.querySelector('select');
+      if (!select) return;
+      select.value = readPackageManager();
+      select.addEventListener('change', () => setPackageManager(select.value));
+    }
+  }
+  customElements.define('kernova-pm-select', PackageManagerSelect);
+
+  // The tabs above each block of commands
+  document.addEventListener('click', event => {
+    const tab = (event.target as Element | null)?.closest?.('.pm-tab');
+    const choice = tab?.getAttribute('data-pm-choice');
+    if (choice) setPackageManager(choice);
+  });
+
+  // Another browser tab changed the choice
+  window.addEventListener('storage', event => {
+    if (event.key === PM_STORAGE_KEY && event.newValue) setPackageManager(event.newValue, { store: false });
+  });
+</script>

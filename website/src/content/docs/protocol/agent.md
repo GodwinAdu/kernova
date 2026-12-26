@@ -3,8 +3,6 @@ title: "NP-002: Agent Protocol"
 description: Defines agent registration, selection, and communication.
 ---
 
-# NP-002: Agent Protocol
-
 **Version:** 0.1.0 | **Status:** Draft
 
 Agents are capability-bearing entities that fulfill intents.

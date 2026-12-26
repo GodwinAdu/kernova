@@ -3,8 +3,6 @@ title: Identity & Auth
 description: Understand how authentication, authorization, and access control work in Kernova.
 ---
 
-# Identity & Auth
-
 In production, you can't let anyone submit intents, access memory, or manage agents without control. Kernova has **identity and authorization built in from day one** — not bolted on later.
 
 ## The Problem

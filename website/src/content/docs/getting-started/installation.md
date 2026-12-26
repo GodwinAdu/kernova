@@ -3,8 +3,6 @@ title: Installation
 description: Install Kernova and set up your environment in 2 minutes.
 ---
 
-# Installation
-
 This guide gets you from zero to a working Kernova setup in under 2 minutes.
 
 ## Step 1: Install the SDK

@@ -3,8 +3,6 @@ title: What is Kernova?
 description: Understand what Kernova is, who it's for, and how it works.
 ---
 
-# What is Kernova?
-
 Kernova is a **runtime for intelligent software**. It provides the infrastructure layer between your application and AI models — handling memory, tool execution, agent orchestration, events, security, and cost control so you can focus on building your actual product.
 
 ## Who is it for?

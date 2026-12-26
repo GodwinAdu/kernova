@@ -3,8 +3,6 @@ title: Troubleshooting
 description: Solutions to common issues when developing with the Kernova Framework.
 ---
 
-# Troubleshooting
-
 ## Installation & Setup
 
 ### `npx create-kernova-app` fails with permission errors

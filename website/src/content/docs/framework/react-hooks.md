@@ -3,8 +3,6 @@ title: React Hooks
 description: Connect your frontend to agents with zero configuration.
 ---
 
-# React Hooks
-
 The framework provides React hooks that auto-connect to your agents. No API URL configuration needed — they detect the environment automatically.
 
 ## Setup

@@ -3,8 +3,6 @@ title: "Step 1: Project Setup"
 description: "Create the multi-agent project structure."
 ---
 
-# Step 1: Project Setup
-
 ## Create the Project
 
 ```bash

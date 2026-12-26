@@ -3,8 +3,6 @@ title: "Tutorial: Autonomous DevOps Agent"
 description: "Build a production-grade DevOps agent with schedules, triggers, approvals, channels, and durable workflows."
 ---
 
-# Tutorial: Autonomous DevOps Agent
-
 **Difficulty:** Advanced  
 **Time:** 45 minutes  
 **What you'll build:** An autonomous agent that monitors infrastructure, responds to incidents, runs scheduled checks, and coordinates with your team via Slack — with human approval for dangerous actions.

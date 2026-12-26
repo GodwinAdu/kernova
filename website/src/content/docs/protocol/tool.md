@@ -3,8 +3,6 @@ title: "NP-005: Tool Protocol"
 description: Tool registration, discovery, and execution.
 ---
 
-# NP-005: Tool Protocol
-
 **Version:** 0.1.0 | **Status:** Draft
 
 Tools are functions agents can call during reasoning.

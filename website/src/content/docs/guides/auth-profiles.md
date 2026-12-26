@@ -3,8 +3,6 @@ title: "Auth Profiles"
 description: Manage multiple API keys per provider with automatic rotation, rate-limit cooldown, and priority-based selection.
 ---
 
-# Auth Profiles
-
 Auth Profiles let you register **multiple API keys per provider** and rotate between them automatically. When a key hits a rate limit, it's put on exponential-backoff cooldown while the system seamlessly switches to the next available key.
 
 ## Why You Need This

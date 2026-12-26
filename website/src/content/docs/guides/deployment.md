@@ -3,8 +3,6 @@ title: Deploying to Production
 description: Deploy your Kernova application with Docker or Node.js.
 ---
 
-# Deploying to Production
-
 ## Using the CLI
 
 ```bash

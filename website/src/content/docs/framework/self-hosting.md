@@ -3,8 +3,6 @@ title: Self-Hosting
 description: Run Kernova on your own infrastructure without Kernova Cloud.
 ---
 
-# Self-Hosting
-
 You don't have to use Kernova Cloud. The framework runs anywhere Node.js runs.
 
 This page is for running a Kernova app on servers you manage. Its advice on Docker volumes, Kubernetes and scaling is for your own setup; Kernova Cloud runs apps its own way and does not use Kubernetes.

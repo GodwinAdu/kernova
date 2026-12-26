@@ -3,8 +3,6 @@ title: "Step 4: Build the Chat UI"
 description: "Customize the frontend with React hooks that connect to your agent."
 ---
 
-# Step 4: Build the Chat UI
-
 The scaffolded `app/chat/page.tsx` already works, but let's build a more polished version to understand how the React hooks work.
 
 ## Understanding the Hook

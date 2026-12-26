@@ -3,8 +3,6 @@ title: Multi-Agent Systems
 description: Build systems where specialized agents collaborate, delegate, and orchestrate.
 ---
 
-# Multi-Agent Systems
-
 A single agent can only do so much. Real-world applications need **specialized agents that collaborate** — a researcher that finds information, a writer that creates content, a reviewer that checks quality.
 
 ## Why Multiple Agents?

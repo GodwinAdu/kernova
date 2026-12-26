@@ -3,8 +3,6 @@ title: "Step 5: Deploy Nova"
 description: "Ship your personal assistant to the internet."
 ---
 
-# Step 5: Deploy Nova
-
 Let's put Nova on the internet so you can access it from anywhere.
 
 ## Push to GitHub

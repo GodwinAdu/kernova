@@ -3,8 +3,6 @@ title: Kernova Framework
 description: Full-stack AI agent framework — build frontends and agent backends in one project.
 ---
 
-# Kernova Framework
-
 The Kernova Framework is a **full-stack AI agent framework** built on top of Next.js and `@kernova/core`. It lets you define agents, tools, and a React frontend in a single project — then deploy everything with one command.
 
 <div class="not-content kn-pills">

@@ -3,8 +3,6 @@ title: "NP-001: Intent Protocol"
 description: Defines the Intent object — the fundamental unit of work.
 ---
 
-# NP-001: Intent Protocol
-
 **Version:** 0.1.0 | **Status:** Draft
 
 The Intent is the fundamental unit of work in Kernova. It replaces prompts with a structured, trackable, governable object.

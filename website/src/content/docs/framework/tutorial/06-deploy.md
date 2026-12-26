@@ -3,8 +3,6 @@ title: "Step 6: Deploy to Production"
 description: "Ship your support bot to Kernova Cloud with one command."
 ---
 
-# Step 6: Deploy to Production
-
 Your support bot works locally. Let's put it on the internet.
 
 ## Sign Up for Kernova Cloud

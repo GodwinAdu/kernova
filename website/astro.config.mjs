@@ -21,8 +21,11 @@ export default defineConfig({
         baseUrl: 'https://github.com/GodwinAdu/kernova/edit/main/website/',
       },
       customCss: ['./src/styles/custom.css'],
-      // The header's version, package-manager and theme menus
-      components: { ThemeSelect: './src/components/HeaderControls.astro' },
+      // The version pill beside the title, and the package-manager pill in the header
+      components: {
+        SiteTitle: './src/components/SiteTitle.astro',
+        SocialIcons: './src/components/SocialIcons.astro',
+      },
       head: [
         {
           // The reader's package manager, set before the page paints (src/package-manager-choice.ts)

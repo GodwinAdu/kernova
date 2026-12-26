@@ -3,8 +3,6 @@ title: Create a Project
 description: Scaffold a new full-stack Kernova project in seconds.
 ---
 
-# Create a Project
-
 ## Using npx (recommended)
 
 ```bash

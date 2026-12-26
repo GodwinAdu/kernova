@@ -3,8 +3,6 @@ title: Human-in-the-Loop
 description: Add approval checkpoints for sensitive agent actions.
 ---
 
-# Human-in-the-Loop
-
 Agents sometimes need human approval before executing sensitive actions — sending money, deleting data, or making external API calls with real consequences.
 
 ## The Concept

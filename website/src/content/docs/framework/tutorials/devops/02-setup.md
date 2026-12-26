@@ -3,8 +3,6 @@ title: "Step 1: Project Setup"
 description: "Create the project structure for an autonomous agent."
 ---
 
-# Step 1: Project Setup
-
 ## Create the Project
 
 ```bash

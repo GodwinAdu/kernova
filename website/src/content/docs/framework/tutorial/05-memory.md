@@ -3,8 +3,6 @@ title: "Step 5: Add Memory"
 description: "Give your agent persistent memory so it remembers users across sessions."
 ---
 
-# Step 5: Add Memory
-
 Right now, if you close the browser and come back, the agent has no memory of your previous conversation. Let's fix that.
 
 ## How Memory Works

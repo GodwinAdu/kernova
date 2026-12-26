@@ -3,8 +3,6 @@ title: Authentication
 description: Protect your agents with API keys, user sessions, or custom auth.
 ---
 
-# Authentication
-
 By default, your agent endpoints are open (no auth required). In production, you'll want to protect them. Kernova supports multiple auth strategies.
 
 ## Strategy 1: API Key Authentication

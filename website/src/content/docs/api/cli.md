@@ -3,8 +3,6 @@ title: "@kernova/cli"
 description: Complete reference for the Kernova command-line interface — every command, flag, and workflow explained with examples.
 ---
 
-# @kernova/cli
-
 The Kernova CLI is your primary interface for creating, developing, running, and managing autonomous agent applications. It handles the full lifecycle: from scaffolding a new project to running a production daemon with hot-reloadable agent configs.
 
 ## Installation

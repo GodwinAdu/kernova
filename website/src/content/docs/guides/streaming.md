@@ -3,8 +3,6 @@ title: Streaming Responses
 description: Real-time token-by-token streaming from LLMs.
 ---
 
-# Streaming Responses
-
 Kernova supports streaming LLM responses token-by-token so users see output immediately instead of waiting for the full response.
 
 ## SDK Streaming

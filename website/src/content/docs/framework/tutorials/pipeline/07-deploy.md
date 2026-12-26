@@ -3,8 +3,6 @@ title: "Step 6: Test & Deploy"
 description: "Test the full pipeline and deploy to production."
 ---
 
-# Step 6: Test & Deploy
-
 ## Full Pipeline Test
 
 Start the dev server:

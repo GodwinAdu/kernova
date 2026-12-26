@@ -3,8 +3,6 @@ title: "Step 2: Define Nova's Personality"
 description: "Give your assistant a name, personality, and behavioral rules."
 ---
 
-# Step 2: Define Nova's Personality
-
 The default agent is generic — "a helpful AI assistant." Let's give it a real personality.
 
 ## Why Personality Matters

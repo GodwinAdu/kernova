@@ -3,8 +3,6 @@ title: Skills
 description: Folders of instructions, reference files and scripts that give an agent expertise, loaded only when a request needs them.
 ---
 
-# Skills
-
 Instead of building a new agent for every job, give one agent **skills**. A skill is a folder holding a `SKILL.md` file with instructions, plus any reference files and scripts the work needs. Kernova follows the open [Agent Skills](https://agentskills.io) standard, so a skill written for Claude Code or another agent that supports it works in Kernova too, and the other way round.
 
 Skills are loaded in stages, so an agent can have many of them while its prompt stays small:
@@ -25,7 +23,7 @@ skills/
         └── check.py        # run only when scripts are enabled
 ```
 
-```markdown
+```text
 ---
 name: brand-voice
 description: Write in the Acme brand voice. Use for any marketing copy, social post or customer email.

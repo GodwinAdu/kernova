@@ -3,8 +3,6 @@ title: CLI Reference
 description: Complete reference for all kernova CLI commands.
 ---
 
-# CLI Reference
-
 The `kernova` CLI is your primary tool for developing and deploying Kernova applications.
 
 ## Installation

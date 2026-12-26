@@ -3,8 +3,6 @@ title: Multi-Agent Architecture
 description: Build systems where multiple agents collaborate, delegate, and specialize.
 ---
 
-# Multi-Agent Architecture
-
 Real-world applications often need multiple agents working together. A support bot delegates billing questions to a billing agent. A development team has a lead who assigns tasks to specialists. A research pipeline chains researcher → analyzer → writer.
 
 Kernova gives you **two approaches**:

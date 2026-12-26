@@ -3,8 +3,6 @@ title: "NP-003: Memory Protocol"
 description: Five-layer memory system specification.
 ---
 
-# NP-003: Memory Protocol
-
 **Version:** 0.1.0 | **Status:** Draft
 
 ## Layers

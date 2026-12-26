@@ -3,8 +3,6 @@ title: "Step 3: Build Custom Tools"
 description: "Give your agent the ability to search a knowledge base and create support tickets."
 ---
 
-# Step 3: Build Custom Tools
-
 Tools are functions that your agent can call. The LLM decides when to use them based on their descriptions.
 
 We need two tools for our support bot:

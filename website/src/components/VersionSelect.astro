@@ -1,0 +1,38 @@
+---
+/**
+ * The docs version, as a pill beside the site title. The latest version is read from
+ * @kernova/core's package.json; earlier versions open their docs at their git tag.
+ */
+import { Icon } from '@astrojs/starlight/components';
+import { OLDER_DOCS, currentVersion, docsAtTag, minorOf } from '../versions.mjs';
+
+const current = currentVersion();
+const label = current ? `v${minorOf(current)}` : 'Latest';
+---
+
+<kernova-version-select class="kn-pill-select" title="Docs version">
+  <span class="kn-pill-value">{label}</span>
+  {current && <span class="kn-pill-tag">latest</span>}
+  <select aria-label="Docs version" autocomplete="off">
+    <option value="" selected>{label}{current ? ' (latest)' : ''}</option>
+    {OLDER_DOCS.map(({ version, tag }) => <option value={docsAtTag(tag)}>v{version} ↗</option>)}
+    <option value="/versions/">All releases</option>
+  </select>
+  <Icon name="down-caret" class="kn-pill-caret" />
+</kernova-version-select>
+
+<script>
+  class VersionSelect extends HTMLElement {
+    connectedCallback() {
+      const select = this.querySelector('select');
+      select?.addEventListener('change', () => {
+        const target = select.value;
+        select.value = '';
+        if (!target) return;
+        if (target.startsWith('http')) window.open(target, '_blank', 'noopener');
+        else window.location.href = target;
+      });
+    }
+  }
+  customElements.define('kernova-version-select', VersionSelect);
+</script>

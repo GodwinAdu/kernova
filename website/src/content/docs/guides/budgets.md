@@ -3,8 +3,6 @@ title: Budget & Rate Limiting
 description: Control costs and prevent abuse with token budgets and rate limits.
 ---
 
-# Budget & Rate Limiting
-
 Kernova enforces spending and rate limits to prevent runaway costs.
 
 ## Setting Budgets

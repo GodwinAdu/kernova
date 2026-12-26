@@ -3,8 +3,6 @@ title: "NP-006: Identity Protocol"
 description: Authentication, authorization, and access control.
 ---
 
-# NP-006: Identity Protocol
-
 **Version:** 0.1.0 | **Status:** Draft
 
 ## Authentication

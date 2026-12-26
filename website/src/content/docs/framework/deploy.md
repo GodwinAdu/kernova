@@ -3,8 +3,6 @@ title: Deploy to Kernova Cloud
 description: Ship your agent app, or any other app, to production with one command.
 ---
 
-# Deploy to Kernova Cloud
-
 [Kernova Cloud](https://kernovacloud.com) is the official hosting platform for Kernova apps. It's purpose-built for AI agents: sandboxed builds, isolated runtimes, persistent memory, and the agent registry for cross-team collaboration.
 
 :::note[Why Kernova Cloud?]
