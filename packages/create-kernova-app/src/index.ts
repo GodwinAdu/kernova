@@ -229,7 +229,7 @@ function rows(pairs: Array<[string, string]>): string {
 }
 
 function whatYouGet(framework: Framework, template: Template): string {
-  const agents = template === 'multi-agent' ? 'support + researcher, as a team' : template === 'minimal' ? 'one agent' : 'an assistant with a web-search tool';
+  const agents = template === 'multi-agent' ? 'support + researcher, as a team' : template === 'minimal' ? 'one agent' : 'an assistant that searches the web, free';
   const ui = { next: 'Next.js app with a chat page', react: 'React app with a chat page', expo: 'Expo app in mobile/', none: 'none, agents only' }[framework];
   return rows([
     ['agents/', agents],

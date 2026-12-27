@@ -64,7 +64,7 @@ export function createWebSearchTool(provider?: WebSearchProvider): ToolDefinitio
   return {
     id: 'web-search',
     name: 'Web Search',
-    description: 'Perform web searches using a configurable search provider.',
+    description: 'Search the web for current information. Returns titles, URLs and snippets; read a result in full with web-read.',
     parameters: {
       type: 'object',
       properties: {
@@ -98,10 +98,12 @@ export function createWebSearchTool(provider?: WebSearchProvider): ToolDefinitio
           };
         }
 
+        const source = (searchProvider as { lastSource?: string }).lastSource;
         return {
           query,
           results,
           resultCount: results.length,
+          ...(source && { source }),
         };
       } catch (error) {
         return {

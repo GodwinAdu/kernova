@@ -71,7 +71,7 @@ async function main() {
     dataDir: './pipeline-data',
     builtInTools: {
       enabled: ['web-search', 'http-fetch', 'file-write', 'date-time'],
-      // web-search also needs a backend: webSearchProvider (see the Built-in Tools guide)
+      // web-search is free with no key; a TAVILY_API_KEY or EXA_API_KEY gives more searches
       sandboxDir: OUTPUT_DIR,
     },
   });

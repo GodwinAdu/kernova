@@ -57,7 +57,7 @@ export function scaffoldProject(options: ScaffoldOptions): void {
   writeFileSync(join(projectDir, 'agents', 'assistant.agent.ts'), generateStarterAgent());
 
   // Write starter tool
-  writeFileSync(join(projectDir, 'agents', 'tools', 'web-search.ts'), generateStarterTool());
+  writeFileSync(join(projectDir, 'agents', 'tools', 'word-count.ts'), generateStarterTool());
 
   // Write memory schema
   writeFileSync(join(projectDir, 'memory', 'conversations.ts'), generateMemorySchema());
@@ -192,7 +192,8 @@ export default defineAgent({
     Be concise, friendly, and accurate in your responses.
     Use your tools when needed to provide better answers.
   \`,
-  tools: ['web-search'],
+  // Built in and free: search the web, then read a page in full
+  tools: ['web-search', 'web-read', 'word-count'],
   memory: {
     type: 'conversational',
     ttl: '7d',
@@ -204,35 +205,28 @@ export default defineAgent({
 function generateStarterTool(): string {
   return `import { defineTool } from '@kernova/framework';
 
+// An example tool: agents call it by listing 'word-count' in their tools.
+// (web-search and web-read are built in, and free: no tool file needed.)
 export default defineTool({
-  name: 'web-search',
-  description: 'Search the web for current information',
+  name: 'word-count',
+  description: 'Count the words and characters in a piece of text',
   parameters: {
-    query: {
+    text: {
       type: 'string',
-      description: 'The search query',
+      description: 'The text to count',
       required: true,
     },
-    limit: {
-      type: 'number',
-      description: 'Max results to return',
-      default: 5,
-    },
   },
-  execute: async ({ query, limit }, ctx) => {
-    ctx.log(\`Searching for: \${query}\`);
-
-    // Placeholder — replace with your search implementation
+  execute: async ({ text }) => {
+    const value = String(text);
     return {
-      results: [
-        { title: \`Result for "\${query}"\`, url: 'https://example.com', snippet: 'Example result' },
-      ],
+      words: value.trim() ? value.trim().split(/\\s+/).length : 0,
+      characters: value.length,
     };
   },
 });
 `;
 }
-
 function generateMemorySchema(): string {
   return `import { defineMemory } from '@kernova/framework';
 

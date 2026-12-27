@@ -129,7 +129,15 @@ export async function createServer(options: ServerOptions = {}) {
         model: config.model.model,
       },
     } : undefined,
-    builtInTools: config.builtInTools,
+    // An app's own web-search or web-read tool takes the place of the built-in one
+    builtInTools: {
+      appName: config.name,
+      ...config.builtInTools,
+      disabled: [
+        ...(config.builtInTools?.disabled ?? []),
+        ...tools.map(t => t.name).filter(name => name === 'web-search' || name === 'web-read'),
+      ],
+    },
     toolPolicy: config.toolPolicy,
     // An extra model call grades each answer; off unless enabled here or on an agent
     reflection: config.reflection,

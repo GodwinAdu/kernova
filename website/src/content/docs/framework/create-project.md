@@ -104,8 +104,7 @@ my-app/
 │       └── page.tsx       # Chat page using useAgentStream
 ├── agents/
 │   ├── assistant.agent.ts # Your first agent
-│   └── tools/
-│       └── web-search.ts  # Example tool
+│   └── tools/             # Your tools (web-search and web-read are built in and free)
 ├── memory/
 │   └── conversations.ts   # Memory schema
 ├── kernova.config.ts      # Project configuration
