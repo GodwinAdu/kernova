@@ -64,7 +64,7 @@ export { DEFAULT_LOOP_CONFIG } from './agent-loop/index.js';
 export { ContextEngine } from './context/context-engine.js';
 
 export { ModelRouter } from './models/model-router.js';
-export type { ModelRouterConfig, EmbeddingConfig } from './models/model-router.js';
+export type { ModelRouterConfig, EmbeddingConfig, FreeReport } from './models/model-router.js';
 export { CooldownTracker, ModelFailoverError, classifyModelError, describeExhaustion } from './models/failover.js';
 export type { ModelTarget, FailureKind, ModelFailure, FailoverAttempt } from './models/failover.js';
 export {
@@ -374,7 +374,7 @@ export type { PermissionCheck, PermissionResult, Role } from './identity/permiss
 export { SessionManager } from './identity/session-manager.js';
 export type { Session, CreateSessionOptions } from './identity/session-manager.js';
 
-export { BudgetManager, BudgetExceededError, InMemoryBudgetStore, SqliteBudgetStore } from './governance/budget-manager.js';
+export { BudgetManager, BudgetExceededError, InMemoryBudgetStore, SqliteBudgetStore, estimateCostUsd } from './governance/budget-manager.js';
 export type { BudgetConfig, IdentityBudget, UsageRecord, BudgetCheckResult, BudgetReservation, BudgetStore, BudgetTotals, BudgetManagerOptions } from './governance/budget-manager.js';
 
 export * from './utils.js';

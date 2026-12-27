@@ -1758,6 +1758,15 @@ function buildRoutes(
 
   // ─── Metrics ─────────────────────────────────────────────────────
 
+  // What the free models served this month, and the money that saved (Studio, `kernova dev`)
+  routes.push({
+    method: 'GET',
+    pattern: /^\/(v1\/)?free-models$/,
+    handler: async (_req, res) => {
+      sendJson(res, 200, kernel.models.freeReport());
+    },
+  });
+
   routes.push({
     method: 'GET',
     pattern: /^\/metrics$/,

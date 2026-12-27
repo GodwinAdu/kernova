@@ -101,6 +101,10 @@ Semantic search across all memory layers: working, session, longterm, organizati
 
 Health banner, request metrics, token breakdown (input/output/context/tool), and latency stats. Auto-refreshes every 5 seconds.
 
+### Free Models
+
+What the free models answered for the app this month, and what that saved: a running "Saved in December" total, estimated at $3 per million tokens on a paid model. Each free model the app can use shows its requests and tokens today and this month, and how much of its tightest free limit it has used. It reads `GET /v1/free-models`, which a framework app also answers at `/free-models`.
+
 ### Logs
 
 Terminal-style log viewer that formats events as structured log entries with level, source, message, and trace ID. Filter by level (debug, info, warn, error).

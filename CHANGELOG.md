@@ -9,6 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **See what the free models saved** (`@kernova/core`, `@kernova/framework`, `@kernova/cli`, Studio). Kernova adds up the requests and tokens the free models answered this month and what they would have cost on a paid model (about $3 per million tokens):
+  - `kernova dev` shows a `free` line, and the `f` key shows it again;
+  - `kernova models free` shows the month's total (`thisMonth` in `--json`);
+  - Studio has a Free Models page, with each model's use against its free limit;
+  - apps answer `GET /free-models` (the core gateway `GET /v1/free-models`), and `kernel.models.freeReport()` returns it in code.
 - **Triggers can take a `filter`** (`@kernova/framework`). Only events whose data match it start a run: `filter: { channelType: 'whatsapp' }`. A list means any of its values, and a key can be a path (`'sender.id'`). It works in `triggers/*.ts` and in an agent's `triggers`. Before, `filter` was accepted but ignored, so every matching event started a run.
 - **Schedules report the runs they missed** (`@kernova/framework`). When the app starts again, each cron time that passed while it was stopped (up to a week back) is logged and sent as a `scheduler.job.missed` event. With `catchUp: true` on a schedule or cron trigger, the task runs once at start to make up for them. Before, missed times were skipped without a word.
 

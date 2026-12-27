@@ -108,6 +108,14 @@ kernova models free                    # your chain, today's use, and which keys
 kernova models free --profile tools    # the chain for agents with tools
 ```
 
+### See what you saved
+
+Kernova counts what the free models answer, and what it would have cost on a paid model (about $3 per million tokens):
+
+- **`kernova dev`** shows it as you work: `✓ free  1,240 requests, 2.1M tokens this month: about $6.30 saved`. Press `f` to see it again.
+- **Studio** has a Free Models page: the month's total, and each model's use against its free limit.
+- **`GET /free-models`** on your app returns it as JSON, for your own dashboard. In code, `kernel.models.freeReport()`.
+
 ## Free and paid together
 
 Free models are not all-or-nothing:
