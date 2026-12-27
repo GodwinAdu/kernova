@@ -1,0 +1,285 @@
+---
+title: Free Models in Your Tools
+description: Use Kernova's free models in Claude Code, Cursor, VS Code, the OpenAI SDK, Ollama clients and anything else that speaks an AI API, with one command.
+---
+
+`kernova free` puts Kernova's free models on your computer, behind one address that speaks the OpenAI, Anthropic, Gemini and Ollama APIs. Point a tool at it, and the tool runs on free models: Kernova picks the best one your keys allow, and moves to the next when one is busy or used up.
+
+You don't need a Kernova project, and you don't need a key to start.
+
+## 1. Start it
+
+```bash
+npx @kernova/cli free
+```
+
+Or, with the CLI installed (`npm i -g @kernova/cli`), just `kernova free`. You'll see:
+
+```
+  ◆ K E R N O V A  v1.8.0  ·  free
+
+  ✓ free     ready in 0.2s  ·  9 free models · profile smart
+  ✓ keys     Groq, Google Gemini
+
+  ╭──────────────────────────────────────────────────────────────╮
+  │  Address     http://127.0.0.1:4141                           │
+  │  OpenAI      base URL http://127.0.0.1:4141/v1 · key: any    │
+  │  Anthropic   base URL http://127.0.0.1:4141                  │
+  │  Ollama      host http://127.0.0.1:4141                      │
+  │  Gemini      base URL http://127.0.0.1:4141                  │
+  ╰──────────────────────────────────────────────────────────────╯
+
+  Claude Code: ANTHROPIC_BASE_URL=http://127.0.0.1:4141 ANTHROPIC_AUTH_TOKEN=kernova claude
+  Ctrl+C to stop
+```
+
+Leave it running in its own terminal. Each request shows up as a line:
+
+```
+  14:02:11 ✓ /v1/messages             claude-cli · 200 · 2.3s
+```
+
+Check it from another terminal:
+
+```bash
+curl http://127.0.0.1:4141/health
+```
+
+## 2. Add free keys (recommended)
+
+With no keys, the keyless models answer: they work, but they're weak and slow, and others may see your prompts. A free key or two makes a big difference. Put them in `~/.kernova/.env` (`C:\Users\<you>\.kernova\.env` on Windows), so they work from any folder:
+
+```bash
+# ~/.kernova/.env
+GROQ_API_KEY=gsk_...          # free: https://console.groq.com/keys
+GEMINI_API_KEY=AIza...        # free: https://aistudio.google.com/apikey
+OPENROUTER_API_KEY=sk-or-...  # free models: https://openrouter.ai/keys
+```
+
+Restart `kernova free` after adding keys. `kernova models free` lists every free provider, its limits, and where to get its key. Keys are also read from the environment and from the current folder's `.env.local` and `.env`.
+
+## 3. Connect your tools
+
+### Claude Code
+
+Claude Code talks to the Anthropic API, so set its base URL to the address. The token can be any text (or your `--token`, see [below](#other-machines-and-tokens)).
+
+**macOS / Linux:**
+
+```bash
+ANTHROPIC_BASE_URL=http://127.0.0.1:4141 ANTHROPIC_AUTH_TOKEN=kernova claude
+```
+
+**Windows (PowerShell):**
+
+```powershell
+$env:ANTHROPIC_BASE_URL="http://127.0.0.1:4141"; $env:ANTHROPIC_AUTH_TOKEN="kernova"; claude
+```
+
+**Every time, without typing it:** add the two variables to Claude Code's settings file, `~/.claude/settings.json`:
+
+```json
+{
+  "env": {
+    "ANTHROPIC_BASE_URL": "http://127.0.0.1:4141",
+    "ANTHROPIC_AUTH_TOKEN": "kernova"
+  }
+}
+```
+
+Claude Code asks for Claude models by name; any name Kernova doesn't know uses the free chain (`--profile`, smart by default). Agentic coding needs models that call tools well: start with `kernova free --profile tools`, and add a Groq or Gemini key.
+
+### Cursor
+
+In **Settings → Models**:
+
+1. Under **OpenAI API Key**, enter any text (for example `kernova`) and turn the key on.
+2. Turn on **Override OpenAI Base URL** and enter `http://127.0.0.1:4141/v1`.
+3. Add a model named `free` (or `free:fast`, `free:tools`) and select it.
+
+:::caution
+Cursor sends some requests from its own servers rather than from your computer, and those can't reach `127.0.0.1`. If chat in Cursor gets no answer, that's why: use an extension that calls the model from your computer (Continue, below), or Claude Code.
+:::
+
+### VS Code with Continue
+
+In Continue's `config.yaml`:
+
+```yaml
+models:
+  - name: Kernova free
+    provider: openai
+    model: free
+    apiBase: http://127.0.0.1:4141/v1
+    apiKey: kernova
+```
+
+Other VS Code extensions with an "OpenAI-compatible" provider take the same three settings: base URL `http://127.0.0.1:4141/v1`, any API key, model `free`.
+
+### OpenAI SDK (JavaScript)
+
+```typescript
+import OpenAI from 'openai';
+
+const client = new OpenAI({ baseURL: 'http://127.0.0.1:4141/v1', apiKey: 'kernova' });
+
+const answer = await client.chat.completions.create({
+  model: 'free',
+  messages: [{ role: 'user', content: 'Explain recursion in one paragraph.' }],
+});
+console.log(answer.choices[0].message.content);
+console.log('answered by', answer.model);   // e.g. groq/openai/gpt-oss-120b
+
+// Streaming works too
+const stream = await client.chat.completions.create({
+  model: 'free:fast',
+  messages: [{ role: 'user', content: 'Write a haiku about Accra.' }],
+  stream: true,
+});
+for await (const chunk of stream) process.stdout.write(chunk.choices[0]?.delta?.content ?? '');
+```
+
+### OpenAI SDK (Python)
+
+```python
+from openai import OpenAI
+
+client = OpenAI(base_url="http://127.0.0.1:4141/v1", api_key="kernova")
+
+answer = client.chat.completions.create(
+    model="free",
+    messages=[{"role": "user", "content": "Explain recursion in one paragraph."}],
+)
+print(answer.choices[0].message.content)
+```
+
+Frameworks built on the OpenAI SDK (LangChain's `ChatOpenAI`, LlamaIndex, the Vercel AI SDK's OpenAI provider) take the same base URL and key.
+
+### Anthropic SDK
+
+```typescript
+import Anthropic from '@anthropic-ai/sdk';
+
+const client = new Anthropic({ baseURL: 'http://127.0.0.1:4141', apiKey: 'kernova' });
+
+const message = await client.messages.create({
+  model: 'free',
+  max_tokens: 500,
+  messages: [{ role: 'user', content: 'Give me three names for a bakery.' }],
+});
+console.log(message.content);
+```
+
+### Ollama clients
+
+Anything that talks to Ollama (Open WebUI, the `ollama` libraries, editor plugins) can use Kernova as its Ollama server: set the host to `http://127.0.0.1:4141`.
+
+```typescript
+import { Ollama } from 'ollama';
+
+const ollama = new Ollama({ host: 'http://127.0.0.1:4141' });
+const reply = await ollama.chat({ model: 'free', messages: [{ role: 'user', content: 'Hello!' }] });
+console.log(reply.message.content);
+```
+
+`/api/tags` lists the model names, so model pickers show `free`, `free:fast` and the rest.
+
+### Gemini SDK
+
+```typescript
+import { GoogleGenAI } from '@google/genai';
+
+const ai = new GoogleGenAI({ apiKey: 'kernova', httpOptions: { baseUrl: 'http://127.0.0.1:4141' } });
+const result = await ai.models.generateContent({ model: 'free', contents: 'Summarise the water cycle.' });
+console.log(result.text);
+```
+
+### curl
+
+```bash
+curl http://127.0.0.1:4141/v1/chat/completions \
+  -H "Content-Type: application/json" \
+  -d '{"model": "free", "messages": [{"role": "user", "content": "Say hello"}]}'
+```
+
+## Model names
+
+| Name | What answers |
+|---|---|
+| `free` or `free:smart` | The strongest free model with quota left |
+| `free:fast` | The fastest |
+| `free:tools` | Only models that call tools: coding agents, function calling |
+| `free:vision` | Only models that see images |
+| `groq:openai/gpt-oss-120b` | That provider's model, when you have its key |
+| anything else | The `--profile` chain (smart by default) |
+
+`GET /v1/models` lists the names your keys allow. The answer's `model` field says which model really answered.
+
+## Options
+
+```bash
+kernova free --port 8080          # another port (or KERNOVA_FREE_PORT)
+kernova free --profile fast       # the chain for names Kernova doesn't know
+kernova free --profile tools      # for coding agents
+```
+
+## What it saved
+
+Kernova counts every free request against each provider's limits, in `~/.kernova/free/kernova.db`, so it skips a model before its quota runs out. It also adds up what the month's requests would have cost on a paid model, at about $3 per million tokens:
+
+```bash
+curl http://127.0.0.1:4141/free-models
+```
+
+```json
+{
+  "month": "2026-12",
+  "requests": 1240,
+  "tokens": 2104330,
+  "savedUsd": 6.31,
+  "costPerMillionTokens": 3,
+  "models": [
+    {
+      "provider": "groq",
+      "model": "openai/gpt-oss-120b",
+      "name": "GPT-OSS 120B (Groq)",
+      "tier": "free",
+      "today": { "requests": 41, "tokens": 88213 },
+      "month": { "requests": 512, "tokens": 1003420 },
+      "usedFraction": 0.04
+    }
+  ]
+}
+```
+
+Ctrl+C prints the same total: `✓ free  1,240 requests, 2.1M tokens this month: about $6.31 saved`.
+
+## Other machines and tokens
+
+By default `kernova free` listens on `127.0.0.1`: only programs on your computer can reach it. It also refuses requests from web pages (any request with an `Origin` header), so a site you visit can't spend your quota.
+
+To use it from another machine (a laptop using your desktop's keys, say), listen on all addresses and set a token:
+
+```bash
+kernova free --host 0.0.0.0 --token my-long-secret
+```
+
+Clients then send the token as their API key: `apiKey: 'my-long-secret'`, `ANTHROPIC_AUTH_TOKEN=my-long-secret`, or `Authorization: Bearer my-long-secret`. Without `--token`, Kernova won't start on another address. Only do this on a network you trust: the server speaks plain HTTP.
+
+## Good to know
+
+- **Free tiers have limits.** A day of heavy agentic coding can use up a free tier; Kernova moves between providers, and more keys means more room.
+- **Free tiers may keep your prompts.** Gemini's free tier may use prompts to improve Google's products, and some OpenRouter hosts log them. Don't send private code or secrets to free models. See [Honest limits](/concepts/free-models/#honest-limits).
+- **Free models are good, not the best.** For hard coding work, a paid model is still stronger; `kernova free` is for everything else, and for trying things at no cost.
+- **Inside a Kernova app**, you don't need `kernova free`: set `model: 'free'`, or turn on the [model API](/guides/gateway/#model-api-the-apps-models-for-other-tools) to share the app's models with other tools.
+
+## Troubleshooting
+
+| You see | What to do |
+|---|---|
+| `Port 4141 is in use` | Another copy is running, or another program uses the port: `kernova free --port 4142` |
+| `kernova free answers tools on this computer, not web pages` | A browser page called it. Call it from code or a tool instead |
+| `No free model is set up` | Add a free key to `~/.kernova/.env` and restart |
+| `…can take this request (tool calls)` | None of your free models call tools: add a Groq or Gemini key |
+| Slow answers with no keys | Keyless models queue for volunteers' machines. Add a free key |
+| `401 Unauthorized` | You started it with `--token`: send that token as the API key |

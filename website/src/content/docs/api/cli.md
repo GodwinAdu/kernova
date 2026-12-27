@@ -334,7 +334,7 @@ See [Free Models, Built In](/guides/providers/#free-models-built-in).
 
 ## `kernova free`
 
-Free AI models on your computer, for the tools you already use. It starts a local server at `http://127.0.0.1:4141` that speaks the OpenAI, Anthropic, Gemini and Ollama APIs, and answers with Kernova's free chain: the free models your keys allow, then keyless ones. When a model is busy or used up, the next one answers. No project is needed.
+Free AI models on your computer, for the tools you already use. **Step-by-step setup for each tool, with code: [Free Models in Your Tools](/guides/free-models-in-your-tools/).** It starts a local server at `http://127.0.0.1:4141` that speaks the OpenAI, Anthropic, Gemini and Ollama APIs, and answers with Kernova's free chain: the free models your keys allow, then keyless ones. When a model is busy or used up, the next one answers. No project is needed.
 
 ```bash
 kernova free [--port 4141] [--profile smart|fast|tools] [--host <address> --token <secret>]

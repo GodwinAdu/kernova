@@ -114,7 +114,27 @@ Kernova counts what the free models answer, and what it would have cost on a pai
 
 - **`kernova dev`** shows it as you work: `✓ free  1,240 requests, 2.1M tokens this month: about $6.30 saved`. Press `f` to see it again.
 - **Studio** has a Free Models page: the month's total, and each model's use against its free limit.
-- **`GET /free-models`** on your app returns it as JSON, for your own dashboard. In code, `kernel.models.freeReport()`.
+- **`GET /free-models`** on your app returns it as JSON, for your own dashboard. In code, `kernel.models.freeReport()`:
+
+```json
+{
+  "month": "2026-12",
+  "requests": 1240,
+  "tokens": 2104330,
+  "savedUsd": 6.31,
+  "costPerMillionTokens": 3,
+  "models": [
+    {
+      "provider": "groq", "model": "openai/gpt-oss-120b", "name": "GPT-OSS 120B (Groq)", "tier": "free",
+      "today": { "requests": 41, "tokens": 88213 },
+      "month": { "requests": 512, "tokens": 1003420 },
+      "usedFraction": 0.04
+    }
+  ]
+}
+```
+
+`savedUsd` is an estimate: the month's free tokens at about $3 per million. `usedFraction` is how much of the model's tightest free limit is used (0 to 1; `null` when its limit isn't known). A provider whose models share one limit shows `"sharedLimits": true`, and each of its models shows the provider's total.
 
 ## Free and paid together
 
@@ -132,7 +152,7 @@ export default defineConfig({
 - **Free as the backup:** the paid model answers; when it's down or out of quota, the free models do.
 - **Free for the simple agents:** give a triage or summary agent `model: 'free:fast'`, and keep the paid model for the agent that needs it.
 - **Free for everything else:** embeddings, transcription (Groq, Cloudflare Whisper), speech (Gemini) and images (Cloudflare FLUX) have free options too.
-- **Free models in your other tools:** `kernova free` gives Claude Code, Cursor, an OpenAI SDK or an Ollama client free models at `http://127.0.0.1:4141`, with no project ([`kernova free`](/api/cli/#kernova-free)). Inside an app, the [model API](/guides/gateway/#model-api-the-apps-models-for-other-tools) does the same with the app's chain.
+- **Free models in your other tools:** `kernova free` gives Claude Code, Cursor, an OpenAI SDK or an Ollama client free models at `http://127.0.0.1:4141`, with no project ([Free Models in Your Tools](/guides/free-models-in-your-tools/)). Inside an app, the [model API](/guides/gateway/#model-api-the-apps-models-for-other-tools) does the same with the app's chain.
 
 ## Honest limits
 

@@ -43,6 +43,7 @@ This page is built from [`CHANGELOG.md`](https://github.com/GodwinAdu/kernova/bl
 
 ### Documentation
 
+- **New guide: Free Models in Your Tools.** Step-by-step setup of `kernova free` for Claude Code (including a permanent setting), Cursor, VS Code with Continue, the OpenAI, Anthropic, Ollama and Gemini SDKs (JavaScript and Python), and curl, with model names, a sample `/free-models` response, safe use from other machines, and troubleshooting.
 - **Core Concepts has six new pages,** and its pages are now in the order to learn them:
   - **The Kernel:** how a request becomes an answer.
   - **Models:** providers, chains and what the router adds.
