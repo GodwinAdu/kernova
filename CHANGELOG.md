@@ -26,6 +26,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **`kernova deploy` from Git Bash on Windows** (`@kernova/cli`). It stopped with "Packaging failed", because Git's `tar` took the drive letter in the path for another computer. It now uses Windows' own `tar`.
 - **Budgets count free-model calls as $0** (`@kernova/core`, `@kernova/framework`). They were estimated at about $3 per million tokens, so an agent on free models could reach its `maxCostUsd` without spending anything. Their tokens still count toward token limits.
 
 ### Documentation

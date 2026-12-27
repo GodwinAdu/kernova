@@ -8,7 +8,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { projectNameOf, uploadExcludes } from '../commands/deploy.js';
+import { projectNameOf, tarCommand, uploadExcludes } from '../commands/deploy.js';
 
 const root = mkdtempSync(join(tmpdir(), 'kernova-deploy-'));
 afterAll(() => rmSync(root, { recursive: true, force: true }));
@@ -39,8 +39,8 @@ describe('kernova deploy for any project', () => {
       '.kernovaignore': '# not for the cloud\n/drafts/\n\n!keep-me\n',
     });
     const archive = join(root, 'upload.tar.gz');
-    execFileSync('tar', ['-czf', archive, ...uploadExcludes(dir).map(p => `--exclude=${p}`), '-C', dir, '.']);
-    const files = execFileSync('tar', ['-tzf', archive], { encoding: 'utf-8' }).split(/\r?\n/).map(f => f.replace(/^\.\//, '')).filter(f => f && !f.endsWith('/'));
+    execFileSync(tarCommand(), ['-czf', archive, ...uploadExcludes(dir).map(p => `--exclude=${p}`), '-C', dir, '.']);
+    const files = execFileSync(tarCommand(), ['-tzf', archive], { encoding: 'utf-8' }).split(/\r?\n/).map(f => f.replace(/^\.\//, '')).filter(f => f && !f.endsWith('/'));
     expect(files.sort()).toEqual(['.kernovaignore', 'app.py', 'dist/index.html', 'notes.txt', 'requirements.txt', 'static/site.css']);
   });
 

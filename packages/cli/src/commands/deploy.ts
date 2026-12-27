@@ -259,11 +259,21 @@ export function projectNameOf(projectRoot: string, hasConfigJson = existsSync(jo
   return (named ?? basename(projectRoot)).replace(/^@[^/]+\//, '') || 'kernova-app';
 }
 
+/**
+ * The system's tar. On Windows, its own by full path: in Git Bash, "tar" is Git's GNU tar,
+ * which takes the C: of an archive path for the name of another computer
+ */
+export function tarCommand(env: NodeJS.ProcessEnv = process.env): string {
+  if (process.platform !== 'win32') return 'tar';
+  const own = join(env.SystemRoot ?? env.SYSTEMROOT ?? 'C:\\Windows', 'System32', 'tar.exe');
+  return existsSync(own) ? own : 'tar';
+}
+
 /** Packs the project with the system's tar (on Windows 10+, macOS, and Linux alike) */
 function packProject(projectRoot: string, archive: string): Promise<void> {
   return new Promise((resolvePack, reject) => {
     const args = ['-czf', archive, ...uploadExcludes(projectRoot).map(p => `--exclude=${p}`), '-C', projectRoot, '.'];
-    const child = spawn('tar', args, { stdio: ['ignore', 'ignore', 'pipe'] });
+    const child = spawn(tarCommand(), args, { stdio: ['ignore', 'ignore', 'pipe'] });
     let stderr = '';
     child.stderr.on('data', d => { stderr += d; });
     child.on('error', err => reject(new Error(`tar isn't available: ${err.message}`)));
