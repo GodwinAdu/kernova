@@ -5,7 +5,7 @@ import { useState, useRef, useEffect } from 'react';
 import Link from 'next/link';
 
 export default function ChatPage() {
-  const { messages, send, isStreaming, streamingContent, abort, clear } = useAgentStream('assistant');
+  const { messages, send, isStreaming, streamingContent, abort, clear, error } = useAgentStream('assistant');
   const [input, setInput] = useState('');
   const scrollRef = useRef<HTMLDivElement>(null);
 
@@ -151,6 +151,14 @@ export default function ChatPage() {
                     <p className="whitespace-pre-wrap break-words">{streamingContent}<span className="inline-block w-[3px] h-[18px] bg-violet-500 ml-0.5 animate-typing rounded-full" /></p>
                   </div>
                 </div>
+              </div>
+            )}
+
+            {/* The agent couldn't answer: say why, rather than nothing */}
+            {error && !isStreaming && (
+              <div role="alert" className="animate-fade-in rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-600 dark:text-red-400">
+                <p className="font-medium">The assistant couldn&apos;t answer.</p>
+                <p className="mt-1 break-words opacity-90">{error.message}</p>
               </div>
             )}
 

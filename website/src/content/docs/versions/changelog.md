@@ -45,6 +45,12 @@ This page is built from [`CHANGELOG.md`](https://github.com/GodwinAdu/kernova/bl
 
 - **`kernova dev` shows each output line once and under its label.** Multi-line output came through with only its first line labelled.
 - **`kernova dev` reports a failed agent start straight away.** It no longer waits 60 seconds.
+- **A chat with no API keys showed nothing when the free models failed.** Four problems combined:
+  - **The chat page didn't show errors.** The new-project chat pages (Next.js, React and the two older scaffolds) now show the error when the assistant can't answer. Before, the page just stopped.
+  - **Streaming didn't fall back to models without tools.** When every model that takes tools fails before writing anything (LLM7 out of its daily allowance, say), streaming now asks the models without tools, AI Horde among them, as the non-streaming path already did. Both the failure and the retry are logged in the terminal.
+  - **A stream could wait forever.** AI Horde answers at once, then sends only keep-alive notes while a request waits in its queue. The time limit now runs until the answer's first event, not just until the server first replies.
+  - **AI Horde's wait was too long for a chat.** It is now 90 seconds, down from 180.
+- **When only the keyless free models were there to try,** the error now says how to get steady answers: add a free key (`GROQ_API_KEY` or `GEMINI_API_KEY`), and run `kernova models free` to see the list.
 
 ## [2.5.0] — 2026-12-26
 

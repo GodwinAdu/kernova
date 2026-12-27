@@ -221,3 +221,18 @@ describe('ModelFallbackManager', () => {
     expect(JSON.stringify(result)).toContain('answer from anthropic/claude');
   });
 });
+
+describe('ModelFailoverError', () => {
+  it('says how to get steady answers when only the keyless free models were tried', () => {
+    const keyless = new ModelFailoverError([
+      { provider: 'llm7', model: 'gemma4:31b', kind: 'quota', message: 'allowance reached' },
+      { provider: 'aihorde', model: 'koboldcpp/gemma-4-E4B-it', kind: 'timeout', message: 'timed out' },
+    ]);
+    expect(keyless.message).toContain('add a free key to .env.local (GROQ_API_KEY or GEMINI_API_KEY)');
+    const mixed = new ModelFailoverError([
+      { provider: 'groq', model: 'llama', kind: 'rate_limit', message: 'slow down' },
+      { provider: 'llm7', model: 'gemma4:31b', kind: 'quota', message: 'allowance reached' },
+    ]);
+    expect(mixed.message).not.toContain('add a free key');
+  });
+});
