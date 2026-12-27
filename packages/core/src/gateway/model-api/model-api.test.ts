@@ -151,6 +151,88 @@ describe('model API', () => {
     });
   });
 
+  describe('OpenAI Responses (Codex)', () => {
+    const user = (text: string) => ({ type: 'message', role: 'user', content: [{ type: 'input_text', text }] });
+
+    it('reads a Codex conversation: instructions, tools of each kind, calls and their results', async () => {
+      const { rec, call } = await start();
+      const res = await call('/v1/responses', {
+        model: 'gpt-5-codex',
+        instructions: 'You are a coding agent.',
+        max_output_tokens: 50,
+        reasoning: { effort: 'low' },
+        text: { format: { type: 'json_schema', name: 'out', strict: true, schema: { type: 'object' } } },
+        tools: [
+          { type: 'function', name: 'shell', description: 'Run a command', parameters: weatherTool.schema, strict: false },
+          { type: 'custom', name: 'apply_patch', description: 'Edit files', format: { type: 'grammar', syntax: 'lark', definition: 'start: patch' } },
+          { type: 'namespace', name: 'mcp__docs', tools: [{ type: 'function', name: 'search', parameters: weatherTool.schema }] },
+          { type: 'web_search' },
+        ],
+        input: [
+          { type: 'message', role: 'developer', content: [{ type: 'input_text', text: 'Be brief.' }] },
+          { type: 'message', role: 'user', content: [{ type: 'input_text', text: 'Fix it' }, { type: 'input_image', image_url: 'data:image/png;base64,AA==' }] },
+          { type: 'reasoning', summary: [], encrypted_content: 'x' },
+          { type: 'message', role: 'assistant', content: [{ type: 'output_text', text: 'Looking.' }] },
+          { type: 'function_call', call_id: 'c1', name: 'shell', arguments: '{"city":"Accra"}' },
+          { type: 'custom_tool_call', call_id: 'c2', name: 'apply_patch', input: '*** Begin Patch' },
+          { type: 'function_call', call_id: 'c3', name: 'search', namespace: 'mcp__docs', arguments: '{}' },
+          { type: 'function_call_output', call_id: 'c1', output: 'ok' },
+          { type: 'custom_tool_call_output', call_id: 'c2', output: [{ type: 'input_text', text: 'Done' }] },
+        ],
+      });
+      expect(res.status).toBe(200);
+      expect(await res.json()).toMatchObject({
+        object: 'response', status: 'completed', model: 'rec/rec-1',
+        output: [{ type: 'message', role: 'assistant', content: [{ type: 'output_text', text: 'hello' }] }],
+        usage: { input_tokens: 10, output_tokens: 5, total_tokens: 15 },
+      });
+      const req = rec.calls[0];
+      expect(req).toMatchObject({ maxTokens: 50, reasoning: { effort: 'low' }, responseFormat: { type: 'json_schema', name: 'out', strict: true } });
+      expect(req.tools!.map(t => t.name)).toEqual(['shell', 'apply_patch', 'mcp__docs__search']);
+      expect(req.tools![1].description).toContain('start: patch');
+      expect(req.messages).toEqual([
+        { role: 'system', content: 'You are a coding agent.\n\nBe brief.' },
+        { role: 'user', content: 'Fix it', parts: [{ type: 'text', text: 'Fix it' }, { type: 'image', url: 'data:image/png;base64,AA==' }] },
+        {
+          role: 'assistant', content: 'Looking.', toolCalls: [
+            { id: 'c1', name: 'shell', arguments: { city: 'Accra' } },
+            { id: 'c2', name: 'apply_patch', arguments: { input: '*** Begin Patch' } },
+            { id: 'c3', name: 'mcp__docs__search', arguments: {} },
+          ],
+        },
+        { role: 'tool', toolCallId: 'c1', content: 'ok' },
+        { role: 'tool', toolCallId: 'c2', content: 'Done' },
+      ]);
+    });
+
+    it('streams text, numbered, ending with response.completed', async () => {
+      const { call } = await start();
+      const all = await events(await call('/v1/responses', { model: 'x', stream: true, input: 'hi' }));
+      expect(all.map(e => e.event)).toEqual([
+        'response.created', 'response.output_item.added', 'response.content_part.added', 'response.output_text.delta', 'response.output_text.delta',
+        'response.output_text.done', 'response.content_part.done', 'response.output_item.done', 'response.completed',
+      ]);
+      expect(all.every((e, i) => e.data.type === e.event && e.data.sequence_number === i)).toBe(true);
+      expect(all.at(-1)!.data.response).toMatchObject({ status: 'completed', output: [{ content: [{ text: 'hello' }] }], usage: { total_tokens: 15 } });
+    });
+
+    it('streams a call back as the kind of tool it was', async () => {
+      const { call } = await start();
+      const done = async (tool: unknown) => (await events(await call('/v1/responses', { model: 'x', stream: true, input: [user('weather?')], tools: [tool] })))
+        .find(e => e.event === 'response.output_item.done')!.data.item;
+      expect(await done({ type: 'function', name: 'weather', parameters: weatherTool.schema })).toMatchObject({ type: 'function_call', call_id: 'call_w', name: 'weather', arguments: '{"city":"Accra"}' });
+      expect(await done({ type: 'custom', name: 'weather' })).toMatchObject({ type: 'custom_tool_call', call_id: 'call_w', name: 'weather', input: '{"city":"Accra"}' });
+    });
+
+    it('refuses what needs stored responses, and empty input', async () => {
+      const { call } = await start();
+      const res = await call('/v1/responses', { model: 'x', previous_response_id: 'resp_1', input: 'hi' });
+      expect(res.status).toBe(400);
+      expect((await res.json()).error.message).toMatch(/whole conversation/);
+      expect((await call('/v1/responses', { model: 'x', input: [] })).status).toBe(400);
+    });
+  });
+
   describe('Anthropic (Claude Code)', () => {
     it('reads system, tool use and tool results, and answers with a tool_use block', async () => {
       const { rec, call } = await start();

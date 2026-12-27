@@ -12,7 +12,7 @@
  *   kernova free --profile fast    smart (default), fast or tools
  *   kernova free --host 0.0.0.0 --token <secret>   reachable from other machines (token required)
  *
- *   kernova free connect [tool...]    point Claude Code, Continue, OpenCode, Aider or Cline at it
+ *   kernova free connect [tool...]    point Claude Code, Codex, Continue, OpenCode, Aider or Cline at it
  *   kernova free disconnect [tool...] put their settings back
  *   kernova free status               what is connected, and whether the server is running
  *   kernova free run <tool> [args]    start a tool on the free models for one session
@@ -252,7 +252,7 @@ export async function handleFree(args: string[]): Promise<void> {
     ['Gemini', `base URL ${base}`],
   ])) console.log(line);
   console.log('');
-  if (!connected.length) console.log(`  ${paint.dim('Set up your tools:')} kernova free connect  ${paint.dim('(Claude Code, Continue, OpenCode, Aider, Cline)')}`);
+  if (!connected.length) console.log(`  ${paint.dim('Set up your tools:')} kernova free connect  ${paint.dim('(Claude Code, Codex, Continue, OpenCode, Aider, Cline)')}`);
   console.log(`  ${paint.dim('Claude Code:')} ${claude}`);
   console.log(`  ${paint.dim('Model names:')} free, free:fast, free:tools, or provider:model (any other name: free:${options.profile})`);
   if (!isLoopback(options.host)) console.log(`  ${paint.yellow('▲')} Reachable from other machines; clients must send the token.`);
@@ -294,7 +294,7 @@ function readBody(req: IncomingMessage, limit: number): Promise<string | null> {
 function printFreeHelp(): void {
   console.log(`
   Usage: kernova free [options]
-         kernova free connect [tool...]     Set up Claude Code, Continue, OpenCode, Aider, Cline
+         kernova free connect [tool...]     Set up Claude Code, Codex, Continue, OpenCode, Aider, Cline
          kernova free disconnect [tool...]  Put their settings back
          kernova free status                What is connected; is the server running
          kernova free run <tool> [args]     One session on the free models, no settings changed

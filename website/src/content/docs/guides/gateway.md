@@ -138,7 +138,7 @@ const kernel = new KernovaKernel({
 
 | Format | Endpoints (under `/models`) |
 |---|---|
-| OpenAI | `POST /v1/chat/completions`, `GET /v1/models` |
+| OpenAI | `POST /v1/chat/completions`, `POST /v1/responses`, `GET /v1/models` |
 | Anthropic | `POST /v1/messages`, `POST /v1/messages/count_tokens` (an estimate) |
 | Gemini | `POST /v1beta/models/{model}:generateContent`, `:streamGenerateContent` (`?alt=sse` or a JSON array), `GET /v1beta/models` |
 | Ollama | `POST /api/chat` (streams NDJSON unless `stream: false`), `GET /api/tags` |
@@ -146,6 +146,8 @@ const kernel = new KernovaKernel({
 **What's passed through:**
 - **Requests:** messages, images, tools and tool results, temperature, token limits, stop sequences and JSON output.
 - **Streaming:** each format's own.
+
+- **Responses API:** what Codex uses. Function tools, custom (free-text) tools and MCP tool groups all work. Responses aren't stored, so send the whole conversation each time: `previous_response_id` gets a 400. Tools that OpenAI runs itself, such as `web_search`, are left out.
 
 **Picking the model:**
 - **By name:** `free`, `free:fast`, `free:tools`, `free:vision`, a provider (`groq`), or a provider and model (`groq:openai/gpt-oss-120b`).

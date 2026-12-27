@@ -12,6 +12,7 @@
 
 import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { basename, delimiter, dirname, join } from 'node:path';
+import { isDeepStrictEqual } from 'node:util';
 
 export const FREE_MODEL_NAMES = ['free', 'free:fast', 'free:tools', 'free:vision'] as const;
 export const DEFAULT_FREE_PORT = 4141;
@@ -32,7 +33,7 @@ export interface LineKeyChange { key: string; had: boolean; oldLine?: string; li
 
 export type Change =
   | { kind: 'json'; file: string; created: boolean; keys: JsonKeyChange[] }
-  | { kind: 'yaml-keys'; file: string; created: boolean; keys: LineKeyChange[] }
+  | { kind: 'lines'; file: string; created: boolean; keys: LineKeyChange[] }
   | { kind: 'block'; file: string; created: boolean };
 
 export interface Connection { tool: string; base: string; at: string; backups: string[]; changes: Change[] }
@@ -49,7 +50,7 @@ export interface FreeTool {
   /** Make the changes; each returns what was there before */
   connect(ctx: ToolContext): Change[];
   /** For `kernova free run`: the command and the environment that points it at Kernova for one session */
-  run?: { command: string; args: string[]; env(ctx: ToolContext): Record<string, string> };
+  run?: { command: string; args(ctx: ToolContext): string[]; env(ctx: ToolContext): Record<string, string> };
   /** One line on what happens next, shown after connecting */
   next: string;
 }
@@ -76,7 +77,15 @@ export function onPath(command: string, env: NodeJS.ProcessEnv): string | undefi
 const v1 = (ctx: ToolContext) => `${ctx.base}/v1`;
 const claudeDir = (ctx: ToolContext) => ctx.env.CLAUDE_CONFIG_DIR?.trim() || join(ctx.home, '.claude');
 const opencodeDir = (ctx: ToolContext) => join(ctx.env.XDG_CONFIG_HOME?.trim() || join(ctx.home, '.config'), 'opencode');
+const codexDir = (ctx: ToolContext) => ctx.env.CODEX_HOME?.trim() || join(ctx.home, '.codex');
 const clineDir = (ctx: ToolContext) => ctx.env.CLINE_DIR?.trim() || join(ctx.home, '.cline');
+
+const opencodeProvider = (ctx: ToolContext) => ({
+  npm: '@ai-sdk/openai-compatible',
+  name: 'Kernova free',
+  options: { baseURL: v1(ctx), apiKey: ctx.token },
+  models: Object.fromEntries(FREE_MODEL_NAMES.map(name => [name, { name: `Kernova ${name}` }])),
+});
 
 // ── The tools ──────────────────────────────────────────────────────────
 
@@ -95,10 +104,47 @@ export const FREE_TOOLS: FreeTool[] = [
     ],
     run: {
       command: 'claude',
-      args: [],
+      args: () => [],
       env: ctx => ({ ANTHROPIC_BASE_URL: ctx.base, ANTHROPIC_AUTH_TOKEN: ctx.token }),
     },
     next: 'Start claude as usual. Every model name it asks for is answered by the free chain.',
+  },
+  {
+    id: 'codex',
+    name: 'Codex',
+    aliases: ['codex-cli', 'openai-codex'],
+    files: ctx => [join(codexDir(ctx), 'config.toml')],
+    installed: ctx => existsSync(codexDir(ctx)) || !!onPath('codex', ctx.env),
+    connect: ctx => {
+      const file = join(codexDir(ctx), 'config.toml');
+      // Checked before anything is written: TOML doesn't allow the same table twice
+      if (readLines(file).some(l => /^\s*\[\s*model_providers\s*\.\s*["']?kernova["']?\s*\]/.test(l))) {
+        throw new Error(`${file} already has its own [model_providers.kernova]: remove it, then connect again`);
+      }
+      return [
+        setTomlKeys(file, [['model', 'free'], ['model_provider', 'kernova']]),
+        appendBlock(file, [
+          '[model_providers.kernova]',
+          'name = "Kernova free"',
+          `base_url = ${JSON.stringify(v1(ctx))}`,
+          'wire_api = "responses"',
+          `experimental_bearer_token = ${JSON.stringify(ctx.token)}`,
+        ]),
+      ];
+    },
+    run: {
+      command: 'codex',
+      args: ctx => [
+        ['model', 'free'],
+        ['model_provider', 'kernova'],
+        ['model_providers.kernova.name', 'Kernova'],
+        ['model_providers.kernova.base_url', v1(ctx)],
+        ['model_providers.kernova.wire_api', 'responses'],
+        ['model_providers.kernova.experimental_bearer_token', ctx.token],
+      ].flatMap(([key, value]) => ['-c', `${key}=${value}`]),
+      env: () => ({}),
+    },
+    next: 'Start codex as usual. It warns that it has no details for the model "free": that is expected.',
   },
   {
     id: 'continue',
@@ -132,15 +178,15 @@ export const FREE_TOOLS: FreeTool[] = [
     installed: ctx => existsSync(opencodeDir(ctx)) || !!onPath('opencode', ctx.env),
     connect: ctx => [
       setJson(join(opencodeDir(ctx), 'opencode.json'), [
-        [['provider', 'kernova'], {
-          npm: '@ai-sdk/openai-compatible',
-          name: 'Kernova free',
-          options: { baseURL: v1(ctx), apiKey: ctx.token },
-          models: Object.fromEntries(FREE_MODEL_NAMES.map(name => [name, { name: `Kernova ${name}` }])),
-        }],
+        [['provider', 'kernova'], opencodeProvider(ctx)],
         [['model'], 'kernova/free'],
       ]),
     ],
+    run: {
+      command: 'opencode',
+      args: () => [],
+      env: ctx => ({ OPENCODE_CONFIG_CONTENT: JSON.stringify({ provider: { kernova: opencodeProvider(ctx) }, model: 'kernova/free' }) }),
+    },
     next: 'Start opencode: kernova/free is the default model (/models lists free:fast, free:tools, free:vision).',
   },
   {
@@ -158,7 +204,7 @@ export const FREE_TOOLS: FreeTool[] = [
     ],
     run: {
       command: 'aider',
-      args: ['--model', 'openai/free'],
+      args: () => ['--model', 'openai/free'],
       env: ctx => ({ OPENAI_API_BASE: v1(ctx), OPENAI_API_KEY: ctx.token }),
     },
     next: 'Start aider as usual.',
@@ -304,7 +350,37 @@ export function setYamlKeys(file: string, sets: Array<[string, string]>): Change
     return { key, had: false, line };
   });
   writeLines(file, lines);
-  return { kind: 'yaml-keys', file, created, keys };
+  return { kind: 'lines', file, created, keys };
+}
+
+/** Set top-level `key = "value"` lines, which in TOML must come before the first [table] */
+export function setTomlKeys(file: string, sets: Array<[string, string]>): Change {
+  const created = !existsSync(file);
+  const lines = readLines(file);
+  const added: string[] = [];
+  const keys: LineKeyChange[] = sets.map(([key, value]) => {
+    const line = `${key} = ${JSON.stringify(value)}`;
+    const table = lines.findIndex(l => /^\s*\[\[?[\w\s."'-]+\]\]?\s*(#.*)?$/.test(l));
+    const at = lines.slice(0, table < 0 ? undefined : table).findIndex(l => new RegExp(`^\\s*["']?${key}["']?\\s*=`).test(l));
+    if (at < 0) {
+      added.push(line);
+      return { key, had: false, line };
+    }
+    const oldLine = lines[at];
+    lines[at] = line;
+    return { key, had: true, oldLine, line };
+  });
+  writeLines(file, [...added, ...lines]);
+  return { kind: 'lines', file, created, keys };
+}
+
+/** Add lines at the end of a file, between kernova markers */
+export function appendBlock(file: string, block: string[]): Change {
+  const created = !existsSync(file);
+  const lines = readLines(file);
+  removeBlock(lines);
+  writeLines(file, [...lines, START, ...block, END]);
+  return { kind: 'block', file, created };
 }
 
 /** Add an item to a top-level YAML list, between kernova markers */
@@ -339,7 +415,10 @@ function removeBlock(lines: string[]): boolean {
 
 // ── Undo ───────────────────────────────────────────────────────────────
 
-const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+/** Equal whatever the order of the keys: tools rewrite their settings files in their own order */
+const same = (a: unknown, b: unknown) => isDeepStrictEqual(a, b);
+/** An entry under Kernova's own name is Kernova's to remove, also when the tool has added to it */
+const ours = (path: string[]) => path.length > 1 && path[path.length - 1] === 'kernova';
 
 /** Put one change back. Returns notes about anything left alone. */
 export function undoChange(change: Change): string[] {
@@ -354,7 +433,7 @@ export function undoChange(change: Change): string[] {
     }
     for (const key of change.keys) {
       const now = getPath(data, key.path);
-      if (!now.had || !same(now.value, key.value)) {
+      if (!now.had || !(ours(key.path) || same(now.value, key.value))) {
         notes.push(`${key.path.join('.')} in ${change.file} was changed since; left as it is`);
         continue;
       }
@@ -366,7 +445,7 @@ export function undoChange(change: Change): string[] {
     return notes;
   }
   const lines = readLines(change.file);
-  if (change.kind === 'yaml-keys') {
+  if (change.kind === 'lines') {
     for (const key of change.keys) {
       const at = lines.indexOf(key.line);
       if (at < 0) {
@@ -438,7 +517,7 @@ export function connectTool(tool: FreeTool, ctx: ToolContext, now = new Date()):
   }
   ledger.connections[tool.id] = { tool: tool.id, base: ctx.base, at: now.toISOString(), backups, changes };
   writeLedger(ctx.home, ledger);
-  return { tool, files: changes.map(c => c.file), backups, reconnected: !!previous };
+  return { tool, files: [...new Set(changes.map(c => c.file))], backups, reconnected: !!previous };
 }
 
 /** Put a tool's settings back as they were. Returns notes, or null if it wasn't connected. */

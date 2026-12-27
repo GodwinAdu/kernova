@@ -74,12 +74,13 @@ It lists the tools it knows and which ones it found on your computer, and asks w
   Use the free models in your tools (http://127.0.0.1:4141)
 
    1. Claude Code  found
-   2. Continue     found
-   3. OpenCode     not found
-   4. Aider        found
-   5. Cline CLI    not found
+   2. Codex        not found
+   3. Continue     found
+   4. OpenCode     not found
+   5. Aider        found
+   6. Cline CLI    not found
 
-  Connect which? (numbers or names; Enter for 1 2 4)
+  Connect which? (numbers or names; Enter for 1 3 5)
 
   ✓ claude   Claude Code connected  ·  ~/.claude/settings.json
       Start claude as usual. Every model name it asks for is answered by the free chain.
@@ -94,6 +95,7 @@ Or name them: `kernova free connect claude continue`, or `kernova free connect -
 | Tool | What `connect` changes |
 |---|---|
 | `claude`: Claude Code | `ANTHROPIC_BASE_URL` and `ANTHROPIC_AUTH_TOKEN` under `env` in `~/.claude/settings.json` (or `$CLAUDE_CONFIG_DIR`) |
+| `codex`: Codex | `model`, `model_provider` and a `[model_providers.kernova]` table in `~/.codex/config.toml` (or `$CODEX_HOME`) |
 | `continue`: Continue (VS Code, JetBrains, `cn`) | A "Kernova free" model added to `models` in `~/.continue/config.yaml` |
 | `opencode`: OpenCode | A `kernova` provider, and `kernova/free` as the default model, in `~/.config/opencode/opencode.json` |
 | `aider`: Aider | `openai-api-base`, `openai-api-key` and `model: openai/free` in `~/.aider.conf.yml` |
@@ -120,6 +122,7 @@ kernova free status
   ✓ free     running at http://127.0.0.1:4141  ·  9 free models
   ✓ claude   Claude Code: connected
   ✓ continue Continue: connected
+  ◌ codex    Codex: not found
   ◌ opencode OpenCode: not found
   ✓ aider    Aider: connected
   ◌ cline    Cline CLI: not found
@@ -137,11 +140,13 @@ To try the free models without changing any settings:
 
 ```bash
 kernova free run claude
+kernova free run codex
+kernova free run opencode
 kernova free run aider
 kernova free run --profile tools claude --resume   # options before the name are Kernova's, after it the tool's
 ```
 
-It starts the tool pointed at the free models for that session only. If `kernova free` isn't running, it starts it for the session and stops it when the tool exits. `run` works with Claude Code and Aider, which take their settings from the environment; the other tools read files, so use `connect` for them.
+It starts the tool pointed at the free models for that session only. If `kernova free` isn't running, it starts it for the session and stops it when the tool exits. `run` works with Claude Code, Codex, OpenCode and Aider. Continue and Cline read their settings only from files, so use `connect` for them.
 
 ### By hand
 
@@ -176,6 +181,23 @@ $env:ANTHROPIC_BASE_URL="http://127.0.0.1:4141"; $env:ANTHROPIC_AUTH_TOKEN="kern
 
 Claude Code asks for Claude models by name; any name Kernova doesn't know uses the free chain (`--profile`, smart by default). Agentic coding needs models that call tools well: start with `kernova free --profile tools`, and add a Groq or Gemini key.
 
+### Codex
+
+`kernova free connect codex`, or add this to `~/.codex/config.toml` (the first two lines above any `[table]`):
+
+```toml
+model = "free"
+model_provider = "kernova"
+
+[model_providers.kernova]
+name = "Kernova free"
+base_url = "http://127.0.0.1:4141/v1"
+wire_api = "responses"
+experimental_bearer_token = "kernova"
+```
+
+Codex warns that it has no metadata for the model `free`. That's expected: it doesn't know the name, and uses its defaults.
+
 ### Cursor
 
 In **Settings → Models**:
@@ -186,6 +208,8 @@ In **Settings → Models**:
 
 :::caution
 Cursor sends some requests from its own servers rather than from your computer, and those can't reach `127.0.0.1`. If chat in Cursor gets no answer, that's why: use an extension that calls the model from your computer (Continue, below), or Claude Code.
+
+For Cursor to work every time, the models need a public address: deploy a Kernova app with your free keys, turn on its [model API](/guides/gateway/#model-api-the-apps-models-for-other-tools), and use `https://<your-app>.kernova.site/models/v1` as the base URL with the app's gateway token as the key.
 :::
 
 ### VS Code with Continue
