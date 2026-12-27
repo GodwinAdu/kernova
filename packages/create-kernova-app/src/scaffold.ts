@@ -783,7 +783,9 @@ export default function Chat() {
         body: JSON.stringify({ input: userMsg.content, threadId: 'main' }),
       });
       const data = await res.json();
-      setMessages(prev => [...prev, { id: \`a_\${Date.now()}\`, role: 'assistant', content: data.content || '' }]);
+      // An error from the agent (no model could answer, say) is shown, not an empty reply
+      const content = data.content || (data.error ? \`The assistant couldn't answer: \${data.message || data.error}\` : '');
+      setMessages(prev => [...prev, { id: \`a_\${Date.now()}\`, role: 'assistant', content }]);
     } catch {
       setMessages(prev => [...prev, { id: \`a_\${Date.now()}\`, role: 'assistant', content: 'Error connecting to server.' }]);
     } finally {

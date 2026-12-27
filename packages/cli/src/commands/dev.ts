@@ -18,11 +18,12 @@
 import { existsSync, readFileSync, mkdirSync, writeFileSync } from 'node:fs';
 import { resolve, join } from 'node:path';
 import { createRequire } from 'node:module';
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { tsxCli } from '../tsx.js';
 import type { ChildProcess } from 'node:child_process';
 import { networkInterfaces } from 'node:os';
-import { printBanner, success, info, warn, error } from '../ui.js';
+import { printBanner, success, info, warn, error, paint, colour } from '../ui.js';
+import { LineSplitter, readAgentLine, readAppLine, agentSummary, appSummary, seconds, statusLine, box, logLine, shortcuts, type AgentFacts, type AppFacts } from '../dev-ui.js';
 import { parseEnv } from '../env-file.js';
 import { findFreeLLMAPI, isFreeLLMAPI, rootUrl, startManagedFreeLLMAPI, withFreeFallback, DESKTOP_PORT } from '../freellmapi.js';
 
@@ -58,7 +59,7 @@ export async function handleDev(args: string[]): Promise<void> {
   const projectRoot = resolve(process.cwd());
   const project = detectProjectType(projectRoot);
 
-  printBanner();
+  printBanner('dev');
 
   // Parse flags
   const agentsOnly = args.includes('--agents-only');
@@ -66,6 +67,7 @@ export async function handleDev(args: string[]): Promise<void> {
   const port = getPort(args) || 3000;
   const agentPort = getAgentPort(args) || 4555;
   const free = args.includes('--free');
+  const verbose = args.includes('--verbose');
 
   if (project.mode === 'legacy') {
     // Fall back to legacy DevServer from @kernova/core
@@ -84,13 +86,8 @@ export async function handleDev(args: string[]): Promise<void> {
     warn('  Anyone on this network can reach them. Use `auth` in kernova.config.ts so only your app gets in.');
   }
 
-  if (project.mode === 'agents-only' || agentsOnly) {
-    await runAgentsDev(projectRoot, agentPort, freeModels);
-    return;
-  }
-
-  // Full-stack mode
-  await runFullStackDev(projectRoot, port, agentPort, appOnly, freeModels);
+  const withApp = project.mode === 'fullstack' && !agentsOnly;
+  await runDev(projectRoot, { port, agentPort, agents: !appOnly || !withApp, app: withApp, verbose }, freeModels);
 }
 
 interface FreeModels {
@@ -156,159 +153,273 @@ async function prepareFreeModels(projectRoot: string, managed: boolean): Promise
   return { env: {} };
 }
 
-async function runFullStackDev(
-  projectRoot: string,
-  port: number,
-  agentPort: number,
-  appOnly: boolean,
-  freeModels: FreeModels = { env: {} },
-): Promise<void> {
-  const processes: ChildProcess[] = [];
+interface DevOptions {
+  port: number;
+  agentPort: number;
+  /** Run the agent server */
+  agents: boolean;
+  /** Run Next.js */
+  app: boolean;
+  /** Every line of both servers' output, as it comes */
+  verbose: boolean;
+}
 
-  console.log('  ┌──────────────────────────────────────────┐');
-  console.log('  │  🚀 Kernova Full-Stack Dev Server        │');
-  console.log('  └──────────────────────────────────────────┘');
-  console.log('');
+/**
+ * Starts the agent server and/or Next.js, shows one status line each and a box of links once they
+ * answer, then their logs under a coloured name. In a terminal, o opens the app, r restarts the
+ * agents, c clears the screen and q (or Ctrl+C) stops everything.
+ */
+async function runDev(projectRoot: string, options: DevOptions, freeModels: FreeModels = { env: {} }): Promise<void> {
+  const { port, agentPort, verbose } = options;
+  const agentFacts: AgentFacts = {};
+  const appFacts: AppFacts = {};
+  let started = false;
+  let agentProcess: ChildProcess | null = null;
+  let appProcess: ChildProcess | null = null;
+  let stopping = false;
+  let reloadStart = 0;
+  let failure: string | null = null;
+  /** Lines held back at startup, shown if the agent server doesn't come up */
+  const held: string[] = [];
+  const childColour = colour ? { FORCE_COLOR: '1' } : {};
 
-  // 1. Start agent backend (port 4555)
-  if (!appOnly) {
-    info('Starting agent backend...');
-    const agentProcess = spawn(process.execPath, tsxWatchArgs(resolveAgentEntry(projectRoot)), {
+  const show = (name: 'agents' | 'app', text: string) => {
+    console.log(started ? logLine(name, text) : logLine(name, text).replace(/^  \S+ /, '  '));
+  };
+
+  const pipeLines = (child: ChildProcess, onLine: (line: string) => void) => {
+    for (const stream of [child.stdout, child.stderr]) {
+      const lines = new LineSplitter();
+      stream?.on('data', (data: Buffer) => { for (const line of lines.push(data.toString())) onLine(line); });
+      stream?.on('end', () => { for (const line of lines.flush()) onLine(line); });
+    }
+  };
+
+  const onAgentLine = (line: string) => {
+    if (line.includes('ExperimentalWarning')) return;
+    if (verbose) { if (line.trim()) show('agents', line); return; }
+    const read = readAgentLine(line, agentFacts);
+    switch (read.kind) {
+      case 'hide':
+        if (!started) held.push(line);
+        return;
+      case 'show':
+        // The server indents its lines for a terminal of its own
+        show('agents', read.text ?? line.replace(/^ {1,4}(?=\S)/, '').trimEnd());
+        return;
+      case 'failed':
+        failure = read.text ?? line;
+        show('agents', paint.red(failure));
+        return;
+      case 'reload':
+        if (!started) return;
+        reloadStart = Date.now();
+        console.log(statusLine('wait', 'agents', `reloading${read.text ? ` ${paint.dim(`(${read.text} changed)`)}` : ''}`));
+        return;
+      case 'ready':
+        if (started && reloadStart) {
+          console.log(statusLine('ok', 'agents', `reloaded in ${seconds(Date.now() - reloadStart)}`, agentSummary(agentFacts)));
+          reloadStart = 0;
+        }
+    }
+  };
+
+  const onAppLine = (line: string) => {
+    if (line.includes('ExperimentalWarning')) return;
+    if (verbose) { if (line.trim()) show('app', line); return; }
+    const read = readAppLine(line, appFacts);
+    if (read.kind === 'show') show('app', line.trim());
+    if (read.kind === 'ready') appReady?.();
+  };
+
+  const startAgents = () => {
+    failure = null;
+    const child = spawn(process.execPath, tsxWatchArgs(resolveAgentEntry(projectRoot)), {
       cwd: projectRoot,
-      stdio: 'pipe',
-      env: {
-        ...process.env,
-        ...freeModels.env,
-        KERNOVA_PORT: String(agentPort),
-        NODE_ENV: 'development',
-      },
+      stdio: ['ignore', 'pipe', 'pipe'],
+      env: { ...process.env, ...childColour, ...freeModels.env, KERNOVA_PORT: String(agentPort), NODE_ENV: 'development' },
     });
+    pipeLines(child, onAgentLine);
+    agentProcess = child;
+    return child;
+  };
 
-    agentProcess.stdout?.on('data', (data) => {
-      const msg = data.toString().trim();
-      if (msg) console.log(`  [agents] ${msg}`);
-    });
-
-    agentProcess.stderr?.on('data', (data) => {
-      const msg = data.toString().trim();
-      if (msg && !msg.includes('ExperimentalWarning')) {
-        console.error(`  [agents] ${msg}`);
-      }
-    });
-
-    processes.push(agentProcess);
-
-    // Report the backend as running only once it answers, and say so when it doesn't start
-    const state = await waitForAgentServer(agentProcess, agentPort);
+  /** Waits for the agent server and prints its status line */
+  const agentsUp = async (child: ChildProcess, label: string) => {
+    const since = Date.now();
+    const state = await waitForAgentServer(child, agentPort, 60_000, () => failure !== null);
     if (state === 'ready') {
-      success(`Agent backend running on port ${agentPort} (internal)`);
-    } else if (state === 'exited') {
-      error('Agent backend failed to start; see the [agents] output above.');
-    } else {
-      warn(`Agent backend is still starting on port ${agentPort}; requests will fail until it's up.`);
+      console.log(statusLine('ok', 'agents', `${label} in ${seconds(Date.now() - since)}`, agentSummary(agentFacts)));
+      return true;
+    }
+    if (!verbose && held.length) {
+      for (const line of held) if (line.trim()) show('agents', paint.dim(line.trim()));
+    }
+    console.log(statusLine('fail', 'agents', state === 'timeout'
+      ? `not answering on port ${agentPort} after 60s`
+      : 'could not start: see the output above'));
+    return false;
+  };
+
+  // 1. The agent server
+  let health: HealthInfo | null = null;
+  if (options.agents) {
+    console.log(statusLine('wait', 'agents', 'starting…'));
+    const child = startAgents();
+    if (await agentsUp(child, 'ready')) health = await readHealth(agentPort);
+    held.length = 0;
+  }
+
+  // 2. Next.js
+  let appReady: (() => void) | null = null;
+  if (options.app) {
+    const since = Date.now();
+    const next = nextDevCommand(projectRoot, port);
+    const ready = new Promise<'ready' | 'exited' | 'timeout'>((resolve) => {
+      appReady = () => resolve('ready');
+      setTimeout(() => resolve('timeout'), 120_000).unref();
+      const child = spawn(next.command, next.args, {
+        cwd: projectRoot,
+        stdio: ['ignore', 'pipe', 'pipe'],
+        shell: next.shell,
+        env: {
+          ...process.env,
+          ...childColour,
+          KERNOVA_URL: `http://localhost:${agentPort}`,
+          NEXT_PUBLIC_KERNOVA_URL: `http://localhost:${agentPort}`,
+        },
+      });
+      pipeLines(child, onAppLine);
+      child.once('exit', (code) => {
+        resolve('exited');
+        if (!stopping) {
+          console.log(statusLine('fail', 'app', `Next.js stopped${code ? ` (exit code ${code})` : ''}`));
+          void shutdown(1);
+        }
+      });
+      appProcess = child;
+    });
+    const state = await ready;
+    appReady = null;
+    if (state === 'ready') {
+      console.log(statusLine('ok', 'app', `ready in ${appFacts.readyIn ? seconds(appFacts.readyIn) : seconds(Date.now() - since)}`, appSummary(appFacts)));
+    } else if (state === 'timeout') {
+      console.log(statusLine('warn', 'app', 'still starting', appSummary(appFacts)));
     }
   }
 
-  // 2. Start Next.js frontend (port 3000) — this is what the user sees
-  info('Starting frontend...');
-  const next = nextDevCommand(projectRoot, port);
-  const nextProcess = spawn(next.command, next.args, {
-    cwd: projectRoot,
-    stdio: 'pipe',
-    shell: next.shell,
-    env: {
-      ...process.env,
-      KERNOVA_URL: `http://localhost:${agentPort}`,
-      NEXT_PUBLIC_KERNOVA_URL: `http://localhost:${agentPort}`,
-    },
-  });
-
-  nextProcess.stdout?.on('data', (data) => {
-    const msg = data.toString().trim();
-    if (msg) console.log(`  [app]    ${msg}`);
-  });
-
-  nextProcess.stderr?.on('data', (data) => {
-    const msg = data.toString().trim();
-    if (msg && !msg.includes('ExperimentalWarning')) {
-      console.error(`  [app]    ${msg}`);
+  // 3. Models, links and keys
+  if (agentFacts.keyless) {
+    console.log(statusLine('warn', 'models', 'no AI keys: keyless free models (weak, not private)', 'a free key: kernova models free'));
+  }
+  const links = () => {
+    const rows: Array<[string, string]> = [];
+    const firstAgent = health?.agents[0]?.route;
+    if (options.app) {
+      rows.push(['App', paint.cyan(`http://localhost:${port}`)]);
+      if (existsSync(join(projectRoot, 'app', 'chat'))) rows.push(['Chat', paint.cyan(`http://localhost:${port}/chat`)]);
+      const network = appFacts.network ?? (lanAddresses()[0] ? `http://${lanAddresses()[0]}:${port}` : undefined);
+      if (network) rows.push(['Network', network]);
+      if (options.agents) rows.push(['Agents', `http://localhost:${port}/api/agents/${firstAgent ?? '*'}`]);
+    } else {
+      rows.push(['Agents', paint.cyan(`http://127.0.0.1:${agentPort}/agents/${firstAgent ?? '<name>'}`)]);
+      rows.push(['Stream', `http://127.0.0.1:${agentPort}/agents/${firstAgent ?? '<name>'}/stream`]);
     }
-  });
+    if (options.agents) rows.push(['Health', paint.dim(`http://127.0.0.1:${agentPort}/health`)]);
+    console.log('');
+    for (const line of box(rows)) console.log(line);
+    if (process.stdin.isTTY) console.log(shortcuts(options.agents));
+    else console.log(`  ${paint.dim('Ctrl+C to stop')}`);
+    console.log('');
+  };
+  links();
+  started = true;
 
-  processes.push(nextProcess);
-
-  console.log('');
-  console.log('  ════════════════════════════════════════════');
-  console.log('');
-  success(`Ready at http://localhost:${port}`);
-  console.log('');
-  console.log(`    App:     http://localhost:${port}`);
-  console.log(`    Chat:    http://localhost:${port}/chat`);
-  console.log(`    Agents:  http://localhost:${port}/api/agents/*`);
-  if (!appOnly) console.log(`    Health:  http://127.0.0.1:${agentPort}/health  (backend, this machine only)`);
-  console.log('');
-  info('All requests go through one URL. No CORS needed.');
-  info('Press Ctrl+C to stop.');
-  console.log('');
-
-  // Graceful shutdown
-  let stopping = false;
-  const shutdown = async () => {
+  // Stopping
+  const shutdown = async (code = 0) => {
     if (stopping) return;
     stopping = true;
+    if (process.stdin.isTTY) { try { process.stdin.setRawMode(false); } catch { /* not a terminal any more */ } }
     console.log('');
-    info('Shutting down...');
-    for (const proc of processes) {
-      proc.kill();
-    }
+    console.log(statusLine('wait', 'stopping', ''));
+    for (const child of [appProcess, agentProcess]) if (child) killTree(child);
     await freeModels.stop?.().catch(() => {});
-    success('Stopped.');
-    process.exit(0);
+    console.log(statusLine('ok', 'stopped', ''));
+    process.exit(code);
   };
+  process.on('SIGINT', () => { void shutdown(0); });
+  process.on('SIGTERM', () => { void shutdown(0); });
 
-  process.on('SIGINT', shutdown);
-  process.on('SIGTERM', shutdown);
+  // Keys
+  if (process.stdin.isTTY) {
+    process.stdin.setRawMode(true);
+    process.stdin.resume();
+    process.stdin.on('data', (data: Buffer) => {
+      const key = data.toString();
+      if (key === '\u0003' || key === 'q') { void shutdown(0); return; }
+      if (key === 'o') { openInBrowser(options.app ? `http://localhost:${port}` : `http://127.0.0.1:${agentPort}/health`); return; }
+      if (key === 'c') { console.clear(); printBanner('dev'); links(); return; }
+      if (key === 'r' && options.agents && agentProcess) {
+        const old = agentProcess;
+        console.log(statusLine('wait', 'agents', 'restarting…'));
+        killTree(old);
+        void (async () => {
+          await waitForExit(old, 5000);
+          if (stopping) return;
+          started = true;
+          await agentsUp(startAgents(), 'restarted');
+        })();
+      }
+    });
+  }
 
   // Keep alive
   await new Promise(() => {});
 }
 
-async function runAgentsDev(projectRoot: string, port: number, freeModels: FreeModels = { env: {} }): Promise<void> {
-  console.log('  ┌──────────────────────────────────────────┐');
-  console.log('  │  🧠 Kernova Agent Dev Server             │');
-  console.log('  └──────────────────────────────────────────┘');
-  console.log('');
+interface HealthInfo {
+  agents: Array<{ route: string; name: string }>;
+}
 
-  const entryFile = resolveAgentEntry(projectRoot);
+/** The agent server's /health answer: its agents' routes */
+async function readHealth(port: number): Promise<HealthInfo | null> {
+  try {
+    const response = await fetch(`http://127.0.0.1:${port}/health`, { signal: AbortSignal.timeout(2000) });
+    const body = await response.json() as Partial<HealthInfo>;
+    return { agents: Array.isArray(body.agents) ? body.agents : [] };
+  } catch {
+    return null;
+  }
+}
 
-  const agentProcess = spawn(process.execPath, tsxWatchArgs(entryFile), {
-    cwd: projectRoot,
-    stdio: 'inherit',
-    env: {
-      ...process.env,
-      ...freeModels.env,
-      KERNOVA_PORT: String(port),
-      NODE_ENV: 'development',
-    },
+/** Stops a child and the processes it started (tsx runs the server in a child of its own) */
+function killTree(child: ChildProcess): void {
+  if (child.exitCode !== null || child.pid === undefined) return;
+  if (process.platform === 'win32') {
+    spawnSync('taskkill', ['/pid', String(child.pid), '/T', '/F'], { stdio: 'ignore' });
+  } else {
+    child.kill('SIGTERM');
+  }
+}
+
+function waitForExit(child: ChildProcess, timeoutMs: number): Promise<void> {
+  if (child.exitCode !== null || child.signalCode !== null) return Promise.resolve();
+  return new Promise((resolve) => {
+    const timer = setTimeout(resolve, timeoutMs);
+    child.once('exit', () => { clearTimeout(timer); resolve(); });
   });
+}
 
-  const stop = async (code: number) => {
-    agentProcess.kill();
-    await freeModels.stop?.().catch(() => {});
-    process.exit(code);
-  };
-
-  agentProcess.on('close', (code) => {
-    if (code !== 0) {
-      error(`Agent server exited with code ${code}`);
-    }
-    void stop(code || 0);
-  });
-
-  process.on('SIGINT', () => { void stop(0); });
-  process.on('SIGTERM', () => { void stop(0); });
-
-  await new Promise(() => {});
+/** Opens a URL in the default browser */
+function openInBrowser(url: string): void {
+  const [command, args] = process.platform === 'win32'
+    ? ['explorer.exe', [url]]
+    : process.platform === 'darwin' ? ['open', [url]] : ['xdg-open', [url]];
+  try {
+    spawn(command, args as string[], { stdio: 'ignore', detached: true }).on('error', () => {}).unref();
+  } catch {
+    // No browser to open
+  }
 }
 
 async function runLegacyDev(projectRoot: string): Promise<void> {
@@ -476,12 +587,13 @@ async function waitForAgentServer(
   child: ChildProcess,
   port: number,
   timeoutMs = 60_000,
+  failed: () => boolean = () => false,
 ): Promise<'ready' | 'exited' | 'timeout'> {
   let exited = child.exitCode !== null;
   child.once('exit', () => { exited = true; });
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
-    if (exited) return 'exited';
+    if (exited || failed()) return 'exited';
     try {
       const response = await fetch(`http://127.0.0.1:${port}/health`, { signal: AbortSignal.timeout(1000) });
       if (response.ok) return 'ready';

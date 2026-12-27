@@ -26,14 +26,37 @@ This page is built from [`CHANGELOG.md`](https://github.com/GodwinAdu/kernova/bl
 
 ## [Unreleased]
 
+### Changed
+
+- **`kernova dev` shows a clear, compact screen** (CLI).
+  - A one-line header with the version.
+  - One status line each for the agents (with their counts, memory and skills), the app (Next.js version and bundler) and the models (a warning when no AI keys are set).
+  - A box with the links: app, chat, network address, agents and health.
+  - Then the two servers' logs, each line with the time and a coloured `agents` or `app` label.
+  - The startup details that the status lines and the box sum up (route list, counts, Next.js's own address lines) are no longer printed twice. `--verbose` shows every line.
+- **The CLI's header is one line** (`◆ K E R N O V A  v1.8.0`) instead of a box, and its marks are coloured in a terminal. `NO_COLOR` turns colour off.
+
 ### Added
 
+- **Keys in `kernova dev`:** `o` opens the app in the browser, `r` restarts the agents, `c` clears the screen, and `q` stops both servers.
+- **`kernova dev` reports agent reloads:** after you save a file it shows that the agents are reloading, and how long the reload took.
 - **create-kernova-app helps you get a free AI key.** A new question, "AI models: add a free key?", offers:
   - **Groq** (recommended) or **Gemini.** The installer opens the provider's key page, takes the key you paste (hidden as you type), checks it with the provider, and writes it to `.env.local`.
   - **A key you already have set:** `GROQ_API_KEY` or `GEMINI_API_KEY` in your shell.
   - **Skip:** the keyless free models answer while you develop.
 
   Kernova has no keys to hand out: a shared key would be in every project's code and run out at once. Set `BROWSER=none` to stop the installer opening the page. With `--yes` there is no question.
+
+### Fixed
+
+- **`kernova dev` shows each output line once and under its label.** Multi-line output came through with only its first line labelled.
+- **`kernova dev` reports a failed agent start straight away.** It no longer waits 60 seconds.
+- **A chat with no API keys showed nothing when the free models failed.** Four problems combined:
+  - **The chat page didn't show errors.** The new-project chat pages (Next.js, React and the two older scaffolds) now show the error when the assistant can't answer. Before, the page just stopped.
+  - **Streaming didn't fall back to models without tools.** When every model that takes tools fails before writing anything (LLM7 out of its daily allowance, say), streaming now asks the models without tools, AI Horde among them, as the non-streaming path already did. Both the failure and the retry are logged in the terminal.
+  - **A stream could wait forever.** AI Horde answers at once, then sends only keep-alive notes while a request waits in its queue. The time limit now runs until the answer's first event, not just until the server first replies.
+  - **AI Horde's wait was too long for a chat.** It is now 90 seconds, down from 180.
+- **When only the keyless free models were there to try,** the error now says how to get steady answers: add a free key (`GROQ_API_KEY` or `GEMINI_API_KEY`), and run `kernova models free` to see the list.
 
 ## [2.5.0] — 2026-12-26
 

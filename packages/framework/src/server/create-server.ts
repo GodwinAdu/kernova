@@ -1140,24 +1140,36 @@ function buildRoutes(
           // answer every message twice (doubling the wait, and the cost, for reasoning models).
           let toolCalls: unknown[] | undefined;
           let providerData: Record<string, unknown> | undefined;
-          for await (const chunk of modelRouter.stream({
-            messages,
-            ...streamModel,
-            tools: toolSpecs,
-          })) {
-            // Leading blank lines (some models start with them) are dropped
-            const piece = fullContent ? chunk.content : chunk.content?.replace(/^\s+/, '');
-            if (piece) {
-              fullContent += piece;
-              stream.write(JSON.stringify({
-                choices: [{ delta: { content: piece } }],
-              }));
+          const streamAnswer = async (tools: typeof toolSpecs) => {
+            for await (const chunk of modelRouter.stream({
+              messages,
+              ...streamModel,
+              tools,
+            })) {
+              // Leading blank lines (some models start with them) are dropped
+              const piece = fullContent ? chunk.content : chunk.content?.replace(/^\s+/, '');
+              if (piece) {
+                fullContent += piece;
+                stream.write(JSON.stringify({
+                  choices: [{ delta: { content: piece } }],
+                }));
+              }
+              if (chunk.done) {
+                toolCalls = chunk.toolCalls;
+                providerData = chunk.providerData;
+                break;
+              }
             }
-            if (chunk.done) {
-              toolCalls = chunk.toolCalls;
-              providerData = chunk.providerData;
-              break;
-            }
+          };
+          try {
+            await streamAnswer(toolSpecs);
+          } catch (err) {
+            // Every model that takes tools failed before writing anything (the keyless free
+            // ones, out of their daily allowance, say): ask the models without tools, as the
+            // kernel does when it isn't streaming, rather than leave the user with no answer
+            if (!toolSpecs || fullContent) throw err;
+            console.warn(`  [agent:${agent.definition.name}] Streaming with tools failed, retrying without tools: ${(err as Error).message}`);
+            await streamAnswer(undefined);
           }
 
           // The model asked for tools → the kernel runs them (with permissions, the agent loop,
@@ -1213,6 +1225,8 @@ function buildRoutes(
           }
 
         } catch (err) {
+          // Logged here too: the chat shows it only if the page reads the hook's `error`
+          console.error(`  [agent:${agent.definition.name}] Streaming failed: ${(err as Error).message}`);
           stream.write(JSON.stringify({ error: (err as Error).message }));
         } finally {
           stream.end();
