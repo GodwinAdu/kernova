@@ -127,14 +127,21 @@ export interface AgentDefinition {
   skills?: string[];
   /** MCP servers this agent needs */
   mcp?: string[];
-  /** Schedule for autonomous execution */
-  schedule?: string | { cron: string; goal: string }[];
+  /**
+   * Schedule for autonomous execution. With catchUp, a time missed while the app was stopped
+   * runs once at start (missed times are always logged and sent as `scheduler.job.missed`).
+   */
+  schedule?: string | { cron: string; goal: string; catchUp?: boolean }[];
   /** Proactive triggers */
   triggers?: Array<{
     event: string;
     goal: string;
     priority?: 'critical' | 'high' | 'medium' | 'low';
     cooldown?: number;
+    /** Only fire for events whose data matches (see defineTrigger's filter) */
+    filter?: Record<string, unknown>;
+    /** For a cron event: run once at start for times missed while stopped */
+    catchUp?: boolean;
   }>;
   /** Budget limits for this agent */
   budget?: {

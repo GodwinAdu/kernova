@@ -105,8 +105,8 @@ export default defineAgent({
 | `middleware` | string[] | all middleware | Names of the [middleware](/framework/middleware) to run (`[]` = none) |
 | `skills` | string[] | — | [Skills](/framework/skills) the agent can use: `SKILL.md` folders (loaded when a request needs them) or `defineSkill` modules (instructions, knowledge, tools, MCP servers added up front) |
 | `mcp` | string[] | — | [MCP servers](/framework/mcp-integration) whose tools this agent can use |
-| `schedule` | string/array | — | Cron schedules: `[{ cron, goal }]` (a string runs with a generic goal) |
-| `triggers` | array | — | `[{ event, goal, priority?, cooldown? }]`: run when a kernel event matches `event` (a glob like `deploy.*`), a cron expression, or an interval (`schedule.5m`) |
+| `schedule` | string/array | — | Cron schedules: `[{ cron, goal, catchUp? }]` (a string runs with a generic goal). Times missed while the app was stopped are logged and sent as `scheduler.job.missed`; `catchUp: true` runs the task once at start for them |
+| `triggers` | array | — | `[{ event, goal, priority?, cooldown?, filter? }]`: run when a kernel event matches `event` (a glob like `deploy.*`), a cron expression, or an interval (`schedule.5m`). `filter` (event triggers) matches the event's data, e.g. `{ channelType: 'whatsapp' }` |
 | `budget` | object | — | `{ maxRequestsPerMinute?, maxTokens?, maxCostUsd? }`. Requests over the limit get `429`; tokens and estimated cost are counted per calendar month (UTC) and saved in `kernova-data/agent-budgets.json`, so they survive restarts |
 | `reflection` | object | project setting (off) | `{ enabled, threshold?, maxAttempts? }`: an extra model call grades each answer and regenerates weak ones |
 | `timeoutMs` | number | `120000` | How long one request to this agent may take, in ms. Past it the request fails with "Agent ... timed out after N ms". `0` turns the limit off. The model call already sent isn't cancelled; its answer is dropped |

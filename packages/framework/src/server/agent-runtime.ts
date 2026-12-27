@@ -466,7 +466,10 @@ export class AgentBudgets {
     }
   }
 
-  /** Record the tokens a request used */
+  /**
+   * Record the tokens a request used. Free models report a cost of 0, which is kept; only a
+   * usage with no cost at all is estimated.
+   */
   record(agent: string, usage: { totalTokens: number; estimatedCostUsd?: number }): void {
     if (!this.budgets.has(agent)) return;
     const used = this.monthUsage(agent);

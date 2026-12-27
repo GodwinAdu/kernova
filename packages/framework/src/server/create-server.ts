@@ -11,7 +11,7 @@ import { mkdirSync } from 'node:fs';
 import { createServer as createHttpServer } from 'node:http';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import {
-  ApprovalManager, KernovaKernel, RateLimiter, setLongInterval, SkillLibrary, skillsPlugin, SKILL_TOOL_NAMES,
+  ApprovalManager, generateId, KernovaKernel, now, RateLimiter, setLongInterval, SkillLibrary, skillsPlugin, SKILL_TOOL_NAMES,
   type LongTimer,
 } from '@kernova/core';
 import { loadConfig } from './load-config.js';
@@ -24,6 +24,7 @@ import { createUserMemory } from './user-memory.js';
 import { parseInstructions, selectInstructions } from './dynamic-instructions.js';
 import { createWebSocketServer } from './websocket.js';
 import { cronMatches, getNextCronTime } from './cron.js';
+import { matchesFilter, missedCronTimes, readLastCheck, writeLastCheck } from './trigger-schedule.js';
 import { discoverMiddleware, type DiscoveredMiddleware } from './middleware-pipeline.js';
 import { prepareArguments, toJsonSchema as toolParametersSchema } from './tool-schema.js';
 import { createToolStore } from './tool-store.js';
@@ -533,12 +534,13 @@ export async function createServer(options: ServerOptions = {}) {
     const schedules = typeof schedule === 'string'
       ? [{ cron: schedule, goal: `Run your scheduled task: ${agent.definition.description || agent.definition.name}` }]
       : schedule ?? [];
-    schedules.forEach((s, i) => discoveredTriggers.push({
+    schedules.forEach((s: { cron: string; goal: string; catchUp?: boolean }, i) => discoveredTriggers.push({
       name: `${agent.route}:schedule:${i + 1}`, event: `cron:${s.cron}`, agent: agent.route, goal: s.goal,
+      catchUp: s.catchUp,
     }));
     (triggers ?? []).forEach((t, i) => discoveredTriggers.push({
       name: `${agent.route}:trigger:${i + 1}`, event: t.event, agent: agent.route, goal: t.goal,
-      priority: t.priority, cooldown: t.cooldown,
+      priority: t.priority, cooldown: t.cooldown, filter: t.filter, catchUp: t.catchUp,
     }));
   }
 
@@ -580,7 +582,7 @@ export async function createServer(options: ServerOptions = {}) {
 
   // Start autonomous scheduler for triggers
   const stopTriggers = discoveredTriggers.length > 0
-    ? startTriggerScheduler(discoveredTriggers, kernel, agentRouteMap, agentBudgets)
+    ? startTriggerScheduler(discoveredTriggers, kernel, agentRouteMap, agentBudgets, `${projectRoot}/kernova-data/trigger-schedule.json`)
     : () => {};
 
   // Build route table
@@ -1957,10 +1959,13 @@ function startTriggerScheduler(
   triggers: Array<{
     name: string; event: string; agent: string; goal: string; priority?: string; cooldown?: number;
     enabled?: boolean; when?: () => boolean | Promise<boolean>;
+    filter?: Record<string, unknown>; catchUp?: boolean;
   }>,
   kernel: KernovaKernel,
   agentRouteMap: Map<string, string>,
   agentBudgets: AgentBudgets,
+  /** Where the last check of the cron triggers is noted, to find the times missed while stopped */
+  statePath?: string,
 ): () => void {
   const lastFired = new Map<string, number>();
   // A trigger doesn't fire again while its previous run is going (so it can't react to its own events)
@@ -2019,6 +2024,10 @@ function startTriggerScheduler(
     }
   };
 
+  const startedAt = new Date();
+  const lastCheck = statePath ? readLastCheck(statePath) : undefined;
+  const cronTriggers: Array<{ trigger: (typeof triggers)[number]; expr: string }> = [];
+
   for (const trigger of triggers) {
     if (trigger.enabled === false) {
       console.log(`  ⏸ Trigger: "${trigger.name}" is disabled`);
@@ -2029,10 +2038,28 @@ function startTriggerScheduler(
     if (trigger.event.includes(' ') || trigger.event.startsWith('@') || trigger.event.startsWith('cron:')) {
       const cronExpr = trigger.event.startsWith('cron:') ? trigger.event.slice(5).trim() : trigger.event;
       console.log(`  ⏰ Trigger: "${trigger.name}" → cron: ${cronExpr}`);
-      // Check every minute if the cron expression matches
-      timers.push(setLongInterval(() => {
-        if (cronMatches(cronExpr)) void fire(trigger, 60_000, 'trigger:cron');
-      }, 60_000));
+      if (trigger.filter) console.warn(`  ⚠ Trigger: "${trigger.name}" has a filter, but filters apply only to event triggers`);
+      cronTriggers.push({ trigger, expr: cronExpr });
+      // Times that passed while the app was stopped: reported, and run once with catchUp
+      const missed = lastCheck ? missedCronTimes(cronExpr, lastCheck, startedAt) : [];
+      if (missed.length) {
+        const last = missed[missed.length - 1];
+        console.warn(`  ⏰ Trigger: "${trigger.name}" missed ${missed.length} run${missed.length === 1 ? '' : 's'} while the app was stopped (last at ${last.toISOString()})${trigger.catchUp ? ': running it now' : ''}`);
+        kernel.events.publish({
+          id: generateId('evt'),
+          eventType: 'scheduler.job.missed',
+          category: 'system',
+          severity: 'warn',
+          timestamp: now(),
+          subjectId: trigger.name,
+          subjectType: 'scheduled_job',
+          actorId: 'scheduler',
+          correlationId: trigger.name,
+          data: { jobName: trigger.name, missedAt: last.toISOString(), count: missed.length, lastCheckAt: lastCheck!.toISOString(), catchUp: trigger.catchUp === true },
+          metadata: { schemaVersion: '1.0.0', source: 'framework-triggers', environment: 'runtime' },
+        });
+        if (trigger.catchUp) setTimeout(() => void fire(trigger, 60_000, 'trigger:catch-up'), 1000).unref?.();
+      }
       continue;
     }
 
@@ -2045,9 +2072,24 @@ function startTriggerScheduler(
       continue;
     }
 
-    // Event pattern on the kernel's event bus
-    console.log(`  ⚡ Trigger: "${trigger.name}" → on ${trigger.event}`);
-    subscriptions.push(kernel.events.subscribe([trigger.event], () => void fire(trigger, 1000, 'trigger:event')));
+    // Event pattern on the kernel's event bus; a filter picks events by their data
+    console.log(`  ⚡ Trigger: "${trigger.name}" → on ${trigger.event}${trigger.filter ? ` where ${JSON.stringify(trigger.filter)}` : ''}`);
+    subscriptions.push(kernel.events.subscribe([trigger.event], (event) => {
+      if (!matchesFilter(event.data, trigger.filter)) return;
+      void fire(trigger, 1000, 'trigger:event');
+    }));
+  }
+
+  // Every minute: run the cron triggers that match, then note the time of the check,
+  // so the next start can find the times missed while the app was stopped
+  if (cronTriggers.length > 0) {
+    if (statePath) writeLastCheck(statePath, startedAt);
+    timers.push(setLongInterval(() => {
+      for (const { trigger, expr } of cronTriggers) {
+        if (cronMatches(expr)) void fire(trigger, 60_000, 'trigger:cron');
+      }
+      if (statePath) writeLastCheck(statePath, new Date());
+    }, 60_000));
   }
 
   return () => {

@@ -19,6 +19,8 @@ export interface DiscoveredTrigger {
   cooldown?: number;
   enabled?: boolean;
   when?: () => boolean | Promise<boolean>;
+  filter?: Record<string, unknown>;
+  catchUp?: boolean;
   filePath: string;
 }
 
@@ -53,6 +55,8 @@ export async function discoverTriggers(projectRoot: string): Promise<DiscoveredT
             priority: def.priority,
             cooldown: def.cooldown,
             enabled: def.enabled,
+            ...(def.filter && typeof def.filter === 'object' && { filter: def.filter }),
+            ...(def.catchUp === true && { catchUp: true }),
             ...(typeof def.when === 'function' && { when: def.when }),
             filePath,
           });

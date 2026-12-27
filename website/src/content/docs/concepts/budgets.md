@@ -37,7 +37,7 @@ A request to an agent over its limit gets HTTP `429`. An intent that doesn't fit
 2. **Between model calls,** a running intent is checked against what it has really used. Once it reaches a limit, its next model call isn't made.
 3. **When it ends,** its real use is charged and its reservation released.
 
-The cost of each call is the provider's own figure when it reports one, otherwise an estimate of about $3 per million tokens.
+The cost of each call is the provider's own figure when it reports one, $0 for a free model, otherwise an estimate of about $3 per million tokens.
 
 ## Usage survives restarts
 
@@ -47,9 +47,9 @@ Every refusal by the kernel is an [event](/concepts/events/) (`governance.budget
 
 ## Budgets and free models
 
-Calls to [free models](/concepts/free-models/) cost you nothing, but budgets don't know that yet. They estimate about $3 per million tokens for any call whose provider reports no cost, free models included. With free models:
-- **token limits are exact;**
-- **cost limits count more than you really spend**, so set them with that in mind.
+Calls to [free models](/concepts/free-models/) cost you nothing, and budgets count them that way: their tokens count toward token limits, and their cost counts as $0. An agent on `free:fast` with `maxCostUsd: 5` never uses up its cost limit; give it `maxTokens` too if you want to cap how much it does.
+
+The check before an intent starts still reserves an estimate, since it can't know yet which model will answer. That reservation is released when the intent ends, and only the real cost is kept.
 
 The free tiers' own limits are counted separately, per model, so that Kernova can skip a model before it runs out. Free models are a good fit for agents that run unattended, on a [schedule or a trigger](/concepts/triggers/).
 

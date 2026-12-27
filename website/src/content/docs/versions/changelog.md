@@ -26,6 +26,15 @@ This page is built from [`CHANGELOG.md`](https://github.com/GodwinAdu/kernova/bl
 
 ## [Unreleased]
 
+### Added
+
+- **Triggers can take a `filter`** (`@kernova/framework`). Only events whose data match it start a run: `filter: { channelType: 'whatsapp' }`. A list means any of its values, and a key can be a path (`'sender.id'`). It works in `triggers/*.ts` and in an agent's `triggers`. Before, `filter` was accepted but ignored, so every matching event started a run.
+- **Schedules report the runs they missed** (`@kernova/framework`). When the app starts again, each cron time that passed while it was stopped (up to a week back) is logged and sent as a `scheduler.job.missed` event. With `catchUp: true` on a schedule or cron trigger, the task runs once at start to make up for them. Before, missed times were skipped without a word.
+
+### Fixed
+
+- **Budgets count free-model calls as $0** (`@kernova/core`, `@kernova/framework`). They were estimated at about $3 per million tokens, so an agent on free models could reach its `maxCostUsd` without spending anything. Their tokens still count toward token limits.
+
 ### Documentation
 
 - **Core Concepts has six new pages,** and its pages are now in the order to learn them:
