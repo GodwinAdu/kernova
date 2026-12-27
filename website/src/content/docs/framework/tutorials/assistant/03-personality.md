@@ -58,7 +58,7 @@ export default defineAgent({
     - Provide recommendations based on what you know about the user
   `,
 
-  tools: ['web-search'],
+  tools: ['web-search', 'web-read'],
   
   memory: {
     type: 'persistent',   // Memories survive across sessions
@@ -92,8 +92,8 @@ This is the **system prompt**. It shapes everything about how the agent behaves.
 4. **List capabilities** — What can it help with?
 5. **Handle edge cases** — What if it doesn't know? What if it's unsure?
 
-### `tools: ['web-search']`
-Which tools the agent can call. The name matches the `name` field in `agents/tools/web-search.ts`. The agent decides when to use tools based on the context.
+### `tools: ['web-search', 'web-read']`
+Which tools the agent can call. These two are built in and free: `web-search` searches the web with no key needed, and `web-read` reads a result in full. Your own tools in `agents/tools/` are listed by their `name`. The agent decides when to use tools based on the context.
 
 ### `memory: { type: 'persistent', ttl: '90d' }`
 - `persistent` — Memories are stored to disk and survive restarts

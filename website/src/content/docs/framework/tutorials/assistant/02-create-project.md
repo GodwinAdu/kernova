@@ -32,8 +32,7 @@ nova-assistant/
 │       └── page.tsx          ← The chat interface
 ├── agents/                   ← Your AI backend
 │   ├── assistant.agent.ts    ← The agent definition
-│   └── tools/
-│       └── web-search.ts     ← Web search tool
+│   └── tools/                ← Your own tools (web search is built in)
 ├── memory/
 │   └── conversations.ts      ← Memory schema
 ├── kernova.config.ts         ← Project settings

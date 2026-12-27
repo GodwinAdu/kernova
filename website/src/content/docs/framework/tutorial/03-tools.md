@@ -11,7 +11,7 @@ We need two tools for our support bot:
 
 ## Create the Knowledge Base Tool
 
-Delete the existing `agents/tools/web-search.ts` and create a new file:
+Create a new file in `agents/tools/`:
 
 ```typescript
 // agents/tools/search-kb.ts

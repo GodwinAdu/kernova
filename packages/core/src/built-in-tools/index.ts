@@ -21,6 +21,8 @@ import { createFileWriteTool } from './file-write.js';
 import { createShellExecTool } from './shell-exec.js';
 import { createDateTimeTool } from './date-time.js';
 import { createWebSearchTool } from './web-search.js';
+import { createWebReadTool } from './web-read.js';
+import { createFreeSearch } from './free-search.js';
 import { createJsonParseTool } from './json-parse.js';
 import { createMathEvalTool } from './math-eval.js';
 import { createRegexMatchTool } from './regex-match.js';
@@ -51,6 +53,7 @@ export const DEFAULT_BUILT_IN_TOOLS: readonly string[] = [
   'http-fetch',
   'date-time',
   'web-search',
+  'web-read',
   'json-parse',
   'math-eval',
   'regex-match',
@@ -80,8 +83,18 @@ export interface BuiltInToolConfig {
   /** http-fetch settings: private-network access, response size cap, timeout. */
   httpFetch?: HttpFetchOptions;
 
-  /** Search backend for the web-search tool. Without one, web-search is not offered to agents. */
-  webSearchProvider?: WebSearchProvider;
+  /**
+   * Search backend for the web-search tool. By default it's Kernova's free search: the search
+   * services the app has keys for, then the keyless ones (see FREE_SEARCH_PROVIDERS).
+   * `false` turns web-search off; so does KERNOVA_SEARCH=off.
+   */
+  webSearchProvider?: WebSearchProvider | false;
+
+  /** In production, keyless search services whose terms aim at personal use stay off unless named in KERNOVA_FREE_ALLOW */
+  production?: boolean;
+
+  /** The app's name, which some keyless search services ask for */
+  appName?: string;
 
   /** ModelRouter instance for vision-capable tools (image-describe). */
   modelRouter?: ModelRouter;
@@ -115,10 +128,14 @@ export class BuiltInToolRegistry {
       createCodeEvalTool(config.codeEvalTimeout),
     ];
 
-    // Add web-search only when there is a provider to search with
-    if (config.webSearchProvider) {
-      this.allTools.push(createWebSearchTool(config.webSearchProvider));
+    // web-search: the app's own provider, or the free search (off when there's nothing to search with)
+    const searchProvider = config.webSearchProvider === false
+      ? undefined
+      : config.webSearchProvider ?? createFreeSearch({ production: config.production, appName: config.appName });
+    if (searchProvider) {
+      this.allTools.push(createWebSearchTool(searchProvider));
     }
+    this.allTools.push(createWebReadTool(config.httpFetch));
 
     // Add image-describe tool if ModelRouter is available
     if (config.modelRouter) {
