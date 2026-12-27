@@ -11,6 +11,11 @@
  *   kernova free --port 8080
  *   kernova free --profile fast    smart (default), fast or tools
  *   kernova free --host 0.0.0.0 --token <secret>   reachable from other machines (token required)
+ *
+ *   kernova free connect [tool...]    point Claude Code, Continue, OpenCode, Aider or Cline at it
+ *   kernova free disconnect [tool...] put their settings back
+ *   kernova free status               what is connected, and whether the server is running
+ *   kernova free run <tool> [args]    start a tool on the free models for one session
  */
 
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
@@ -30,6 +35,8 @@ import { loadEnvFiles } from '../env-file.js';
 import { printBanner, paint } from '../ui.js';
 import { box, statusLine, seconds } from '../dev-ui.js';
 import { compact, money } from '../free-savings.js';
+import { connectedTools } from '../free-tools.js';
+import { FREE_SUBCOMMANDS, handleFreeTools } from './free-connect.js';
 
 export interface FreeOptions {
   port: number;
@@ -94,20 +101,23 @@ export function apiPath(pathname: string): string {
   return pathname === MODEL_API_PREFIX || pathname.startsWith(`${MODEL_API_PREFIX}/`) ? pathname.slice(MODEL_API_PREFIX.length) || '/' : pathname;
 }
 
-export async function handleFree(args: string[]): Promise<void> {
-  const options = parseFreeArgs(args);
-  if (options.help) {
-    printFreeHelp();
-    return;
-  }
+export interface FreeServer {
+  base: string;
+  kernel: KernovaKernel;
+  /** The free providers with a key set up */
+  keyed: string[];
+  /** How many free models can answer */
+  usable: number;
+  close(): Promise<void>;
+}
 
+/** Start the local free model server. `log` prints a line per request. */
+export async function startFreeServer(options: FreeOptions, log = true): Promise<FreeServer> {
   // Keys: the environment first, then ~/.kernova/.env, then this folder's .env files
   const kernovaHome = join(homedir(), '.kernova');
   loadEnvFiles(kernovaHome, process.env, ['.env']);
   loadEnvFiles(resolve(process.cwd()));
 
-  const started = Date.now();
-  printBanner('free');
   const kernel = new KernovaKernel({
     // Personal use on this computer: keyless providers are allowed, as while developing
     environment: 'development',
@@ -167,7 +177,7 @@ export async function handleFree(args: string[]): Promise<void> {
 
     const since = Date.now();
     res.on('finish', () => {
-      if (method !== 'POST') return;
+      if (!log || method !== 'POST') return;
       const who = String(req.headers['user-agent'] ?? '').split(/[\s/]/)[0] || 'client';
       const mark = res.statusCode < 400 ? paint.green('✓') : paint.red('✗');
       console.log(`  ${paint.dim(new Date().toTimeString().slice(0, 8))} ${mark} ${apiPath(url.pathname).padEnd(24)} ${paint.dim(`${who} · ${res.statusCode} · ${seconds(Date.now() - since)}`)}`);
@@ -183,13 +193,51 @@ export async function handleFree(args: string[]): Promise<void> {
     server.listen(options.port, options.host, () => resolveListen());
   });
 
-  const base = `http://${options.host.includes(':') ? `[${options.host}]` : options.host === '0.0.0.0' ? '127.0.0.1' : options.host}:${options.port}`;
+  return {
+    base: baseOf(options),
+    kernel,
+    keyed: keyed.map(p => p.name),
+    usable: usable.length,
+    close: async () => {
+      server.close();
+      await kernel.stop().catch(() => {});
+    },
+  };
+}
+
+/** The address tools use for a server started with these options */
+export function baseOf(options: Pick<FreeOptions, 'host' | 'port'>): string {
+  const host = options.host.includes(':') ? `[${options.host}]` : options.host === '0.0.0.0' ? '127.0.0.1' : options.host;
+  return `http://${host}:${options.port}`;
+}
+
+export async function handleFree(args: string[]): Promise<void> {
+  if (args[0] && (FREE_SUBCOMMANDS as readonly string[]).includes(args[0])) {
+    await handleFreeTools(args[0], args.slice(1));
+    return;
+  }
+  const options = parseFreeArgs(args);
+  if (options.help) {
+    printFreeHelp();
+    return;
+  }
+
+  const started = Date.now();
+  printBanner('free');
+  const { base, kernel, keyed, usable, close } = await startFreeServer(options);
+  const connected = connectedTools(homedir());
+
   const token = options.token ?? 'kernova';
-  console.log(statusLine('ok', 'free', `ready in ${seconds(Date.now() - started)}`, `${usable.length} free model${usable.length === 1 ? '' : 's'} · profile ${options.profile}`));
+  console.log(statusLine('ok', 'free', `ready in ${seconds(Date.now() - started)}`, `${usable} free model${usable === 1 ? '' : 's'} · profile ${options.profile}`));
   if (!keyed.length) {
     console.log(statusLine('warn', 'keys', 'no free keys: keyless models only (weak, not private)', 'a free key: kernova models free'));
   } else {
-    console.log(statusLine('ok', 'keys', keyed.map(p => p.name).join(', ')));
+    console.log(statusLine('ok', 'keys', keyed.join(', ')));
+  }
+  if (connected.length) {
+    const moved = connected.filter(c => c.connection.base !== base);
+    console.log(statusLine(moved.length ? 'warn' : 'ok', 'tools', `connected: ${connected.map(c => c.tool.name).join(', ')}`,
+      moved.length ? `set up for ${moved[0].connection.base}: kernova free connect ${moved.map(c => c.tool.id).join(' ')}` : undefined));
   }
   const win = process.platform === 'win32';
   const claude = win
@@ -204,6 +252,7 @@ export async function handleFree(args: string[]): Promise<void> {
     ['Gemini', `base URL ${base}`],
   ])) console.log(line);
   console.log('');
+  if (!connected.length) console.log(`  ${paint.dim('Set up your tools:')} kernova free connect  ${paint.dim('(Claude Code, Continue, OpenCode, Aider, Cline)')}`);
   console.log(`  ${paint.dim('Claude Code:')} ${claude}`);
   console.log(`  ${paint.dim('Model names:')} free, free:fast, free:tools, or provider:model (any other name: free:${options.profile})`);
   if (!isLoopback(options.host)) console.log(`  ${paint.yellow('▲')} Reachable from other machines; clients must send the token.`);
@@ -214,8 +263,7 @@ export async function handleFree(args: string[]): Promise<void> {
     const report = kernel.models.freeReport();
     console.log('');
     console.log(statusLine('ok', 'free', `${report.requests.toLocaleString('en-US')} requests, ${compact(report.tokens)} tokens this month: about ${money(report.savedUsd)} saved`));
-    server.close();
-    await kernel.stop().catch(() => {});
+    await close();
     process.exit(0);
   };
   process.on('SIGINT', () => void stop());
@@ -246,6 +294,10 @@ function readBody(req: IncomingMessage, limit: number): Promise<string | null> {
 function printFreeHelp(): void {
   console.log(`
   Usage: kernova free [options]
+         kernova free connect [tool...]     Set up Claude Code, Continue, OpenCode, Aider, Cline
+         kernova free disconnect [tool...]  Put their settings back
+         kernova free status                What is connected; is the server running
+         kernova free run <tool> [args]     One session on the free models, no settings changed
 
   Free AI models on this computer, for Claude Code, Cursor, OpenAI SDKs and Ollama clients.
   Keys come from the environment, ~/.kernova/.env and this folder's .env files

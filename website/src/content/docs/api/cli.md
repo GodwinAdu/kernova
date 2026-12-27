@@ -334,7 +334,7 @@ See [Free Models, Built In](/guides/providers/#free-models-built-in).
 
 ## `kernova free`
 
-Free AI models on your computer, for the tools you already use. It starts a local server at `http://127.0.0.1:4141` that speaks the OpenAI, Anthropic, Gemini and Ollama APIs, and answers with Kernova's free chain: the free models your keys allow, then keyless ones. When a model is busy or used up, the next one answers. No project is needed.
+Free AI models on your computer, for the tools you already use. **Step-by-step setup for each tool, with code: [Free Models in Your Tools](/guides/free-models-in-your-tools/).** It starts a local server at `http://127.0.0.1:4141` that speaks the OpenAI, Anthropic, Gemini and Ollama APIs, and answers with Kernova's free chain: the free models your keys allow, then keyless ones. When a model is busy or used up, the next one answers. No project is needed.
 
 ```bash
 kernova free [--port 4141] [--profile smart|fast|tools] [--host <address> --token <secret>]
@@ -355,6 +355,7 @@ kernova free [--port 4141] [--profile smart|fast|tools] [--host <address> --toke
   Claude Code: ANTHROPIC_BASE_URL=http://127.0.0.1:4141 ANTHROPIC_AUTH_TOKEN=kernova claude
 ```
 
+- **Set up your tools in one step:** `kernova free connect` writes the settings for Claude Code, Continue, OpenCode, Aider and the Cline CLI; `kernova free disconnect` puts them back. See [below](#kernova-free-connect).
 - **Claude Code:** set `ANTHROPIC_BASE_URL` to the address and `ANTHROPIC_AUTH_TOKEN` to anything (your token with `--token`). In PowerShell: `$env:ANTHROPIC_BASE_URL="http://127.0.0.1:4141"; $env:ANTHROPIC_AUTH_TOKEN="kernova"; claude`.
 - **OpenAI SDKs, Cursor and other OpenAI tools:** base URL `http://127.0.0.1:4141/v1`, any API key.
 - **Ollama clients:** host `http://127.0.0.1:4141`.
@@ -363,6 +364,32 @@ kernova free [--port 4141] [--profile smart|fast|tools] [--host <address> --toke
 - **Use is counted** in `~/.kernova/free/kernova.db`, against each free limit. `GET /free-models` shows this month's use and what it saved; Ctrl+C prints it too.
 - **Safety:** it listens on `127.0.0.1` only, and refuses requests from web pages (any request with an `Origin` header), so a site you visit can't spend your quota. To reach it from other machines, `--host 0.0.0.0` needs `--token` (or `KERNOVA_FREE_TOKEN`), which clients send as a Bearer token or `x-api-key`.
 - **Free tiers' terms apply:** some free tiers may keep prompts (see [Honest limits](/concepts/free-models/#honest-limits)). Don't send private code or data to them.
+
+### `kernova free connect`
+
+Writes your coding tools' settings so they use `kernova free`, and puts them back when you're done.
+
+```bash
+kernova free connect [tool...] [--all] [--port 4141]   # with no names, asks which
+kernova free disconnect [tool...]                      # with no names, every connected tool
+kernova free status [--port 4141]                      # what's connected; is the server running
+kernova free run [--profile <name>] <tool> [args...]   # one session, no settings changed
+```
+
+| Tool | Settings changed |
+|---|---|
+| `claude` | `env.ANTHROPIC_BASE_URL`, `env.ANTHROPIC_AUTH_TOKEN` in `~/.claude/settings.json` (`$CLAUDE_CONFIG_DIR` when set) |
+| `continue` | A "Kernova free" entry in `models`, `~/.continue/config.yaml` |
+| `opencode` | `provider.kernova` and `model` in `~/.config/opencode/opencode.json` (`$XDG_CONFIG_HOME` when set) |
+| `aider` | `openai-api-base`, `openai-api-key`, `model` in `~/.aider.conf.yml` |
+| `cline` | `providers.kernova` and `lastUsedProvider` in `~/.cline/data/settings/providers.json` (`$CLINE_DIR` when set) |
+
+- **Undo is exact.** Each setting's earlier value is kept in `~/.kernova/free/connections.json`, and `disconnect` restores it (or removes the setting if Kernova added it). A setting changed since is left alone. Files are also copied to `~/.kernova/free/backups/` before the first change.
+- **Connecting again** (for a new `--port`, say) updates the settings and keeps the original values for undo.
+- **Files Kernova won't rewrite:** a JSON file with comments, and a Continue setup still on `config.json`. `connect` says so and changes nothing.
+- **`run`** works with `claude` and `aider`: it starts the tool with the address in its environment for that session, and starts `kernova free` for the session if it isn't running.
+- The tools send `kernova` as their key, or `KERNOVA_FREE_TOKEN` when it's set.
+- **Not on the list:** Cursor sends requests from its own servers, which can't reach your computer. Codex now uses OpenAI's Responses API, which `kernova free` doesn't serve yet.
 
 ---
 

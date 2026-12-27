@@ -81,6 +81,8 @@ export function printHelp(): void {
     models free         The free models this project can use, in the order they're tried
     free                Free models for Claude Code, Cursor and OpenAI/Ollama tools, at
                           http://127.0.0.1:4141 (no project needed)
+    free connect        Set up Claude Code, Continue, OpenCode, Aider or Cline to use them
+                          (free disconnect undoes it; free run claude: one session only)
     connect freellmapi  Use free models from a running FreeLLMAPI (desktop app or server)
 
   Build & deploy:

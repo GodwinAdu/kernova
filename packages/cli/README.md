@@ -47,6 +47,8 @@ Requirements: Node.js **22+**. New projects use free models, so no AI key is nee
 | [`kernova login` / `logout`](#kernova-login) | Manage Kernova Cloud credentials |
 | [`kernova logs`, `deployments`, `rollback`, `restart`, `env`](#work-with-a-deployed-project) | Work with a project on Kernova Cloud |
 | [`kernova doctor`](#kernova-doctor) | Test every configured AI provider |
+| [`kernova free`](https://docs-app.kernova.site/guides/free-models-in-your-tools/) | Free models at a local address, for the tools you already use |
+| [`kernova free connect`](https://docs-app.kernova.site/guides/free-models-in-your-tools/) | Set up Claude Code, Continue, OpenCode, Aider or the Cline CLI to use them (`disconnect` undoes it) |
 | [`kernova connect freellmapi`](#kernova-connect-freellmapi) | Use free models from a running FreeLLMAPI |
 | [`kernova serve`](#kernova-serve) | Run agents as a long-lived daemon |
 | [`kernova studio`](#kernova-studio) | Open the admin dashboard |
