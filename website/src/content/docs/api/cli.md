@@ -43,6 +43,7 @@ After installation, the `kernova` command is available globally.
 | `kernova status` | Show project + runtime status |
 | `kernova doctor` | Test every configured AI provider |
 | `kernova models free` | The free models this project can use, in the order they're tried |
+| `kernova free` | Free models for Claude Code, Cursor, OpenAI SDKs and Ollama clients, at a local address (no project needed) |
 | `kernova deploy [target]` | Deploy to Kernova Cloud, or generate production deployment artifacts |
 | `kernova login` / `logout` | Sign in to Kernova Cloud with an API key, or sign out |
 | `kernova whoami`, `projects`, `logs`, `deployments`, `rollback`, `restart`, `env` | Work with a project on Kernova Cloud |
@@ -328,6 +329,40 @@ kernova models free [--profile smart|fast|tools] [--json]
 ```
 
 See [Free Models, Built In](/guides/providers/#free-models-built-in).
+
+---
+
+## `kernova free`
+
+Free AI models on your computer, for the tools you already use. It starts a local server at `http://127.0.0.1:4141` that speaks the OpenAI, Anthropic, Gemini and Ollama APIs, and answers with Kernova's free chain: the free models your keys allow, then keyless ones. When a model is busy or used up, the next one answers. No project is needed.
+
+```bash
+kernova free [--port 4141] [--profile smart|fast|tools] [--host <address> --token <secret>]
+```
+
+```
+  ✓ free     ready in 0.2s  ·  9 free models · profile smart
+  ✓ keys     Groq, Google Gemini
+
+  ╭──────────────────────────────────────────────────────────────╮
+  │  Address     http://127.0.0.1:4141                           │
+  │  OpenAI      base URL http://127.0.0.1:4141/v1 · key: any    │
+  │  Anthropic   base URL http://127.0.0.1:4141                  │
+  │  Ollama      host http://127.0.0.1:4141                      │
+  │  Gemini      base URL http://127.0.0.1:4141                  │
+  ╰──────────────────────────────────────────────────────────────╯
+
+  Claude Code: ANTHROPIC_BASE_URL=http://127.0.0.1:4141 ANTHROPIC_AUTH_TOKEN=kernova claude
+```
+
+- **Claude Code:** set `ANTHROPIC_BASE_URL` to the address and `ANTHROPIC_AUTH_TOKEN` to anything (your token with `--token`). In PowerShell: `$env:ANTHROPIC_BASE_URL="http://127.0.0.1:4141"; $env:ANTHROPIC_AUTH_TOKEN="kernova"; claude`.
+- **OpenAI SDKs, Cursor and other OpenAI tools:** base URL `http://127.0.0.1:4141/v1`, any API key.
+- **Ollama clients:** host `http://127.0.0.1:4141`.
+- **Model names:** `free`, `free:fast`, `free:tools`, or a provider's model (`groq:openai/gpt-oss-120b`). Any other name, like the one a tool sends by default, uses the `--profile` chain.
+- **Keys** come from the environment, `~/.kernova/.env`, and the current folder's `.env.local` and `.env`. Put your free keys in `~/.kernova/.env` to use them from any folder. `kernova models free` lists the keys worth getting.
+- **Use is counted** in `~/.kernova/free/kernova.db`, against each free limit. `GET /free-models` shows this month's use and what it saved; Ctrl+C prints it too.
+- **Safety:** it listens on `127.0.0.1` only, and refuses requests from web pages (any request with an `Origin` header), so a site you visit can't spend your quota. To reach it from other machines, `--host 0.0.0.0` needs `--token` (or `KERNOVA_FREE_TOKEN`), which clients send as a Bearer token or `x-api-key`.
+- **Free tiers' terms apply:** some free tiers may keep prompts (see [Honest limits](/concepts/free-models/#honest-limits)). Don't send private code or data to them.
 
 ---
 
