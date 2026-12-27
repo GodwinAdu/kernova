@@ -24,6 +24,17 @@ This page is built from [`CHANGELOG.md`](https://github.com/GodwinAdu/kernova/bl
 | [`create-kernova-app`](https://www.npmjs.com/package/create-kernova-app) | 1.5.0 | Create a full-stack Kernova AI agent app |
 | [`kernova`](https://www.npmjs.com/package/kernova) | 1.0.1 | The Kernova CLI: run `npx kernova` to create, develop, and deploy AI agent apps |
 
+## [Unreleased]
+
+### Added
+
+- **create-kernova-app helps you get a free AI key.** A new question, "AI models: add a free key?", offers:
+  - **Groq** (recommended) or **Gemini.** The installer opens the provider's key page, takes the key you paste (hidden as you type), checks it with the provider, and writes it to `.env.local`.
+  - **A key you already have set:** `GROQ_API_KEY` or `GEMINI_API_KEY` in your shell.
+  - **Skip:** the keyless free models answer while you develop.
+
+  Kernova has no keys to hand out: a shared key would be in every project's code and run out at once. Set `BROWSER=none` to stop the installer opening the page. With `--yes` there is no question.
+
 ## [2.5.0] — 2026-12-26
 
 Releases: `@kernova/types` 1.4.0, `@kernova/core` 2.5.0, `@kernova/sdk` 2.3.0, `@kernova/framework` 2.5.0, `@kernova/cli` 1.7.0, `create-kernova-app` 1.5.0, `kernova` 1.0.1, `@kernova/client` 0.1.1, `@kernova/expo` 0.1.1.

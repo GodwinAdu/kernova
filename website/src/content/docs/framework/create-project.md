@@ -11,7 +11,39 @@ cd my-app
 npm run dev
 ```
 
-It asks what you want (the name, the frontend, a starting point, the package manager, whether to install and to make a Git repository; arrow keys to choose, Enter to confirm), shows your choices to review, then creates the project, installs its dependencies with the installer's output in a live panel, and makes a Git repository with a first commit. It ends with the commands to run. Open http://localhost:3000: the chat answers with free models, no API key needed.
+The installer asks what you want (arrow keys to choose, Enter to confirm):
+- the project's name;
+- the frontend;
+- a starting point;
+- the package manager;
+- whether to install the dependencies and make a Git repository;
+- whether to add a free AI key.
+
+It shows your choices to review, then:
+- creates the project;
+- installs its dependencies, with the installer's output in a live panel;
+- makes a Git repository with a first commit;
+- ends with the commands to run.
+
+Open http://localhost:3000 and the chat answers with free models.
+
+### A free AI key
+
+Kernova has no AI keys to hand out, so the installer helps you get your own free one:
+
+| Choice | What happens |
+|---|---|
+| **Get a free Groq key** (recommended) | Opens [console.groq.com/keys](https://console.groq.com/keys). Sign in (free, no card), create a key and paste it. Fast, and its models use tools. |
+| **Get a free Gemini key** | Opens [aistudio.google.com/apikey](https://aistudio.google.com/apikey). On the free tier, Google may read your prompts. |
+| **Use the key you have set** | Shown when `GROQ_API_KEY` or `GEMINI_API_KEY` is already set in your shell. |
+| **Skip for now** | The keyless free models answer while you develop. They're slow, share daily limits and aren't private, and they're off in production. |
+
+- The installer checks the key with the provider before saving it. A key the provider refuses can be pasted again, or skipped with Enter.
+- The key goes in `.env.local`, which the project's `.gitignore` keeps out of Git. The installer never prints it.
+- Set `BROWSER=none` to stop it opening the page.
+- With `--yes`, or when no one is at the keyboard, the step is skipped.
+
+You can add a key later in `.env.local` at any time. `kernova models free` lists the providers.
 
 Pick your package manager with the menu above a command block: the project is made with the one that runs `create-kernova-app`. With pnpm, Yarn or Bun it installs with that one, and the commands it prints are its own (`pnpm dev`). Each gets the settings it needs:
 
