@@ -131,7 +131,15 @@ export async function createServer(options: ServerOptions = {}) {
         model: config.model.model,
       },
     } : undefined,
-    builtInTools: config.builtInTools,
+    // An app's own web-search or web-read tool takes the place of the built-in one
+    builtInTools: {
+      appName: config.name,
+      ...config.builtInTools,
+      disabled: [
+        ...(config.builtInTools?.disabled ?? []),
+        ...tools.map(t => t.name).filter(name => name === 'web-search' || name === 'web-read'),
+      ],
+    },
     toolPolicy: config.toolPolicy,
     // An extra model call grades each answer; off unless enabled here or on an agent
     reflection: config.reflection,
@@ -1773,6 +1781,15 @@ function buildRoutes(
   });
 
   // ─── Metrics ─────────────────────────────────────────────────────
+
+  // What the free models served this month, and the money that saved (Studio, `kernova dev`)
+  routes.push({
+    method: 'GET',
+    pattern: /^\/(v1\/)?free-models$/,
+    handler: async (_req, res) => {
+      sendJson(res, 200, kernel.models.freeReport());
+    },
+  });
 
   routes.push({
     method: 'GET',

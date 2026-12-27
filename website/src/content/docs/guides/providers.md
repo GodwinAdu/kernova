@@ -62,6 +62,7 @@ Or, without a config, `KERNOVA_MODEL=free` in `.env`. Requests go to the best fr
 | smart (default) | `free` or `free:smart` | Strongest first |
 | fast | `free:fast` | Fastest first |
 | tools | `free:tools` | Only models that call tools |
+| vision | `free:vision` | Only models that see images (Gemini, Cloudflare, OpenRouter, Z.ai keys) |
 | fusion | `free:fusion` | Three models answer, a fourth merges them |
 
 **Fusion** (`free:fusion`) is for answers where quality matters more than speed or quota.

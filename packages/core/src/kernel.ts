@@ -483,6 +483,7 @@ export class KernovaKernel {
     this._builtInTools = new BuiltInToolRegistry({
       ...config.builtInTools,
       sandboxDir: config.builtInTools?.sandboxDir || join(dataDir, "workspace"),
+      production: config.builtInTools?.production ?? config.environment === "production",
       modelRouter: this.modelRouter,
     });
 

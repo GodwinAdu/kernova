@@ -24,6 +24,7 @@ import { handleStudio } from './commands/studio.js';
 import { handleDoctor } from './commands/doctor.js';
 import { handleConnect } from './commands/connect.js';
 import { handleModels } from './commands/models.js';
+import { handleFree } from './commands/free.js';
 import { handleDeployments, handleEnv, handleLogs, handleProjects, handleRestart, handleRollback, handleWhoami } from './commands/cloud.js';
 import { printHelp, printVersion, printBanner } from './ui.js';
 
@@ -48,6 +49,7 @@ const commands: Record<string, (args: string[]) => Promise<void>> = {
   doctor: handleDoctor,
   connect: handleConnect,
   models: handleModels,
+  free: handleFree,
   whoami: (args) => handleWhoami(args),
   projects: (args) => handleProjects(args),
   logs: (args) => handleLogs(args, undefined, stopOnCtrlC()),

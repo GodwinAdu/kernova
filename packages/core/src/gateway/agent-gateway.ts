@@ -178,6 +178,9 @@ export class AgentGateway {
         await this.handleMemorySearch(req, res);
       } else if (pathname === '/v1/metrics' && method === 'GET') {
         this.handleGetMetrics(res);
+      } else if (pathname === '/v1/free-models' && method === 'GET') {
+        // What the free models served this month, and what that would have cost
+        this.sendJson(res, 200, this.kernel.models.freeReport());
       } else if (pathname === '/v1/workflows' && method === 'GET') {
         this.handleGetWorkflows(res);
       } else if (pathname === '/v1/plugins' && method === 'GET') {

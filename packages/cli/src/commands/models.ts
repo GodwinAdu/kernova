@@ -29,12 +29,13 @@ import {
 } from '@kernova/core';
 import { defaultDataDir, info, warn } from '../ui.js';
 import { loadEnvFiles } from '../env-file.js';
+import { readFreeMonth, savingsText } from '../free-savings.js';
 
 export async function handleModels(args: string[]): Promise<void> {
   const [sub, ...rest] = args;
   if (sub !== 'free') {
     console.log(`
-  Usage: kernova models free [--profile smart|fast|tools] [--json]
+  Usage: kernova models free [--profile smart|fast|tools|vision] [--json]
 
   Shows the free models this project can use, in the order they're tried.`);
     if (sub && sub !== '--help' && sub !== '-h') process.exitCode = 1;
@@ -79,8 +80,10 @@ export async function handleModels(args: string[]): Promise<void> {
   const tracker = existsSync(dbPath) ? new FreeUsageTracker({ store: new SqliteFreeUsageStore(dbPath) }) : undefined;
   const usage = (m: FreeModel) => tracker?.usage(m);
 
+  const month = readFreeMonth(defaultDataDir());
+
   if (json) {
-    console.log(JSON.stringify({ profile, list: listInfo, chain: chain.map(m => ({ ...m, usage: usage(m) })), missing }, null, 2));
+    console.log(JSON.stringify({ profile, list: listInfo, chain: chain.map(m => ({ ...m, usage: usage(m) })), missing, ...(month && { thisMonth: month }) }, null, 2));
     tracker?.close();
     return;
   }
@@ -88,6 +91,7 @@ export async function handleModels(args: string[]): Promise<void> {
   console.log('');
   console.log(`  Free models, profile "${profile}" (model: { provider: 'free', model: '${profile}' })`);
   console.log(`  List of ${listInfo.issuedAt.slice(0, 10)}, ${listInfo.source === 'built-in' ? 'built in' : 'from Kernova Cloud'}`);
+  if (month) console.log(`  Free models: ${savingsText(month)} (at about $3 per million tokens on a paid model)`);
   console.log('');
   if (!chain.length) {
     warn('No free provider is set up yet, so `free` has nothing to answer with.');

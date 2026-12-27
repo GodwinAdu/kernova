@@ -73,11 +73,10 @@ export function scaffoldProject(options: ScaffoldOptions): void {
     writeFileSync(join(directory, 'agents', 'support.agent.ts'), supportAgentTemplate());
     writeFileSync(join(directory, 'agents', 'researcher.agent.ts'), researcherAgentTemplate());
     writeFileSync(join(directory, 'agents', 'tools', 'search-kb.ts'), searchKbToolTemplate());
-    writeFileSync(join(directory, 'agents', 'tools', 'web-search.ts'), webSearchToolTemplate());
     writeFileSync(join(directory, 'agents', 'teams', 'main-team.ts'), teamTemplate());
   } else {
     writeFileSync(join(directory, 'agents', 'assistant.agent.ts'), assistantAgentTemplate());
-    writeFileSync(join(directory, 'agents', 'tools', 'web-search.ts'), webSearchToolTemplate());
+    // web-search and web-read are built in: free search, no key needed
   }
 
   // An Agent Skill: only its name and description are in the agents' prompts until a request needs it
@@ -273,8 +272,9 @@ KERNOVA_DEV_TOKEN=${devToken}
 # Uncomment for PostgreSQL (recommended for production):
 # DATABASE_URL=postgresql://user:password@host:5432/dbname
 
-# Web Search (Tavily — get free key at https://tavily.com)
-TAVILY_API_KEY=your-tavily-key-here
+# Web search works with no key (Keenable). A free key gives more searches; any of these:
+# TAVILY_API_KEY=     1,000 a month free: https://app.tavily.com
+# EXA_API_KEY=        free credit each month: https://dashboard.exa.ai
 ${signIn}`;
 }
 
@@ -343,8 +343,10 @@ export default defineAgent({
     You are a helpful AI assistant powered by Kernova.
     Be concise, friendly, and accurate in your responses.
     Use your tools when needed to provide better answers.
+    For current facts, search the web, read the best result, and name your sources.
   \`,
-  tools: ['web-search'],
+  // Built in and free: search the web, then read a page in full
+  tools: ['web-search', 'web-read'],
   // Agent Skills in skills/: the agent loads one when a request needs it
   skills: ['clear-writing'],
   memory: {
@@ -385,9 +387,10 @@ export default defineAgent({
   description: 'Researches topics and provides summaries',
   instructions: \`
     You are a research assistant. When given a topic, search the web
-    for current information and provide a clear, sourced summary.
+    for current information, read the best sources in full, and provide
+    a clear summary with links to them.
   \`,
-  tools: ['web-search'],
+  tools: ['web-search', 'web-read'],
   memory: {
     type: 'persistent',
     ttl: '90d',
@@ -397,125 +400,6 @@ export default defineAgent({
 }
 
 // ─── Tool Templates ──────────────────────────────────────────────────────────
-
-function webSearchToolTemplate(): string {
-  return `import { defineTool } from '@kernova/framework';
-
-export default defineTool({
-  name: 'web-search',
-  description: 'Search the web for current, real-time information. Returns titles, URLs, and content snippets from search results.',
-  parameters: {
-    query: {
-      type: 'string',
-      description: 'The search query',
-      required: true,
-    },
-  },
-  execute: async ({ query }, ctx) => {
-    ctx.log(\`Searching web for: \${query}\`);
-
-    // If Tavily key is available, use it (better results)
-    const tavilyKey = ctx.env.TAVILY_API_KEY;
-    if (tavilyKey && tavilyKey !== 'your-tavily-key-here') {
-      try {
-        const res = await fetch('https://api.tavily.com/search', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            api_key: tavilyKey,
-            query: query as string,
-            max_results: 5,
-            include_answer: true,
-          }),
-        });
-        if (res.ok) {
-          const data = await res.json() as any;
-          return {
-            answer: data.answer || null,
-            results: (data.results || []).map((r: any) => ({
-              title: r.title,
-              url: r.url,
-              content: r.content?.slice(0, 300),
-            })),
-          };
-        }
-      } catch {}
-    }
-
-    // Fallback: DuckDuckGo instant answer API (free, no key needed)
-    try {
-      const encoded = encodeURIComponent(query as string);
-      const res = await fetch(\`https://api.duckduckgo.com/?q=\${encoded}&format=json&no_html=1&skip_disambig=1\`);
-      if (res.ok) {
-        const data = await res.json() as any;
-        const results: Array<{ title: string; url: string; content: string }> = [];
-
-        // Abstract (main answer)
-        if (data.Abstract) {
-          results.push({ title: data.Heading || 'Answer', url: data.AbstractURL || '', content: data.Abstract });
-        }
-
-        // Related topics
-        if (data.RelatedTopics) {
-          for (const topic of data.RelatedTopics.slice(0, 5)) {
-            if (topic.Text && topic.FirstURL) {
-              results.push({ title: topic.Text.slice(0, 80), url: topic.FirstURL, content: topic.Text });
-            }
-          }
-        }
-
-        if (results.length > 0) {
-          return { answer: data.Abstract || null, results };
-        }
-      }
-    } catch {}
-
-    // Final fallback: scrape DuckDuckGo HTML
-    try {
-      const encoded = encodeURIComponent(query as string);
-      const res = await fetch(\`https://html.duckduckgo.com/html/?q=\${encoded}\`, {
-        headers: { 'User-Agent': 'Mozilla/5.0 (compatible; KernovaBot/1.0)' },
-      });
-      if (res.ok) {
-        const html = await res.text();
-        const results: Array<{ title: string; url: string; content: string }> = [];
-
-        // Simple regex extraction of search results
-        const resultRegex = /<a[^>]*class="result__a"[^>]*href="([^"]*)"[^>]*>([^<]*)<\\/a>[\\s\\S]*?<a[^>]*class="result__snippet"[^>]*>([^<]*)/g;
-        let match;
-        while ((match = resultRegex.exec(html)) !== null && results.length < 5) {
-          results.push({
-            title: match[2].trim(),
-            url: match[1],
-            content: match[3].trim(),
-          });
-        }
-
-        // Alternative simpler extraction
-        if (results.length === 0) {
-          const snippetRegex = /class="result__snippet"[^>]*>([^<]+)/g;
-          const titleRegex = /class="result__a"[^>]*>([^<]+)/g;
-          const titles: string[] = [];
-          const snippets: string[] = [];
-          let m;
-          while ((m = titleRegex.exec(html)) !== null) titles.push(m[1]);
-          while ((m = snippetRegex.exec(html)) !== null) snippets.push(m[1]);
-          for (let i = 0; i < Math.min(titles.length, snippets.length, 5); i++) {
-            results.push({ title: titles[i], url: '', content: snippets[i] });
-          }
-        }
-
-        if (results.length > 0) {
-          return { results };
-        }
-      }
-    } catch {}
-
-    return { results: [], message: 'No results found. Try a different query.' };
-  },
-});
-`;
-}
 
 function searchKbToolTemplate(): string {
   return `import { defineTool } from '@kernova/framework';

@@ -71,8 +71,7 @@ support-bot/
 │       └── page.tsx          ← Chat UI (pre-built, uses useAgentStream)
 ├── agents/                   ← Your agent backend
 │   ├── assistant.agent.ts    ← Default agent (we'll replace this)
-│   └── tools/
-│       └── web-search.ts     ← Example tool (we'll replace this)
+│   └── tools/                ← Your tools go here (web-search and web-read are built in)
 ├── memory/
 │   └── conversations.ts      ← Memory schema
 ├── kernova.config.ts         ← Project configuration

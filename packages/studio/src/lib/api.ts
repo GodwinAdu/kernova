@@ -112,6 +112,31 @@ export async function fetchMetrics() {
   return data || { totalTokens: 0, totalRequests: 0, errorRate: 0, avgLatency: 0, activeAgents: 0, pendingTasks: 0, uptime: 0 };
 }
 
+// ─── Free models ────────────────────────────────────────────
+
+export interface FreeReport {
+  month: string;
+  requests: number;
+  tokens: number;
+  savedUsd: number;
+  costPerMillionTokens: number;
+  models: Array<{
+    provider: string;
+    model: string;
+    name: string;
+    tier: 'free' | 'trial' | 'keyless';
+    today: { requests: number; tokens: number };
+    month: { requests: number; tokens: number };
+    usedFraction: number | null;
+    sharedLimits?: boolean;
+  }>;
+}
+
+/** What the free models served this month and what that saved (null: the app doesn't report it) */
+export async function fetchFreeReport(): Promise<FreeReport | null> {
+  return safeRequest<FreeReport>('/v1/free-models');
+}
+
 // ─── Workflows ──────────────────────────────────────────────
 
 export async function fetchWorkflows() {

@@ -195,6 +195,32 @@ function withFusion(final: CompletionResponse, answers: CompletionResponse[], ju
 /** Any model without its own chain */
 const ANY_MODEL = '*';
 
+/** What the free models have done for an app (ModelRouter.freeReport) */
+export interface FreeReport {
+  /** The month counted, "YYYY-MM" (UTC) */
+  month: string;
+  /** Requests and tokens the free models served this month */
+  requests: number;
+  tokens: number;
+  /** What those tokens would have cost on a paid model, in US dollars (estimate) */
+  savedUsd: number;
+  /** The paid price the estimate uses */
+  costPerMillionTokens: number;
+  /** Each free model this app can use */
+  models: Array<{
+    provider: string;
+    model: string;
+    name: string;
+    tier: FreeModel['tier'];
+    today: { requests: number; tokens: number };
+    month: { requests: number; tokens: number };
+    /** Its tightest limit used, 0 to 1 (null: no known limit) */
+    usedFraction: number | null;
+    /** The provider counts all its models together; today and month are the provider's */
+    sharedLimits?: boolean;
+  }>;
+}
+
 export class ModelRouter {
   private providers: Map<ModelProviderId, ModelProvider> = new Map();
   private routing: ModelRoutingConfig;
@@ -691,16 +717,54 @@ export class ModelRouter {
     }
     if (!candidates.length) {
       const setUp = [...new Set(this.freeList.models().map(m => m.provider))].filter(id => this.freeAllowed(id) && this.providers.get(id)?.isAvailable());
-      throw new NoFreeModelError(needs ?? {}, setUp);
+      // A profile's own needs (free:tools, free:vision) count too, so the message names them
+      const profiles = [primary, ...chain].filter(t => t.provider === FREE_PROVIDER).map(t => parseFreeProfile(t.model));
+      throw new NoFreeModelError({
+        ...needs,
+        ...(profiles.includes('tools') && { tools: true }),
+        ...(profiles.includes('vision') && { vision: true }),
+      }, setUp);
     }
     return candidates;
+  }
+
+  /**
+   * What the free models have done for this app: each usable model's use today and this month,
+   * and this month's total with what it would have cost on a paid model (about $3 per million
+   * tokens, Kernova's usual estimate). For dashboards: `kernova models free`, Studio, `/free-models`.
+   */
+  freeReport(): FreeReport {
+    const total = this.freeUsage.monthTotal();
+    const models = this.freeList.models()
+      .filter(m => this.freeAllowed(m.provider) && Boolean(this.providers.get(m.provider)?.isAvailable()))
+      .map(m => {
+        const use = this.freeUsage.usage(m);
+        return {
+          provider: m.provider,
+          model: m.model,
+          name: m.name,
+          tier: m.tier,
+          today: use.day,
+          month: use.month,
+          usedFraction: this.freeUsage.usedFraction(m, this.keysOf(m.provider)),
+          ...(m.limits.sharedAcrossModels && { sharedLimits: true }),
+        };
+      });
+    return {
+      month: total.month,
+      requests: total.requests,
+      tokens: total.tokens,
+      savedUsd: Math.round(estimateCostUsd(total.tokens) * 100) / 100,
+      costPerMillionTokens: estimateCostUsd(1_000_000),
+      models,
+    };
   }
 
   /** The free models for a profile ("", "smart", "fast", "tools") that this app can use */
   private freeCandidates(profileName: string, needs: ReturnType<typeof needsOf>, threadId?: string): Candidate[] {
     // free:fusion as a fallback, or for a request it doesn't fuse, is the smart chain
     const profile = parseFreeProfile(profileName === FUSION ? '' : profileName);
-    if (!profile) throw new Error(`Unknown free model profile "${profileName}". Use free, free:smart, free:fast, free:tools, or free:fusion.`);
+    if (!profile) throw new Error(`Unknown free model profile "${profileName}". Use free, free:smart, free:fast, free:tools, free:vision, or free:fusion.`);
     const fitting = freeChain({ profile, needs, models: this.freeList.models(), available: id => this.freeAllowed(id) && Boolean(this.providers.get(id)?.isAvailable()) });
     const ordered = this.freeScorer.order(fitting, {
       profile,
