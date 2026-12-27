@@ -26,8 +26,25 @@ This page is built from [`CHANGELOG.md`](https://github.com/GodwinAdu/kernova/bl
 
 ## [Unreleased]
 
+### Changed
+
+- **`kernova dev` shows a clear, compact screen** (CLI).
+  - A one-line header with the version.
+  - One status line each for the agents (with their counts, memory and skills), the app (Next.js version and bundler) and the models (a warning when no AI keys are set).
+  - A box with the links: app, chat, network address, agents and health.
+  - Then the two servers' logs, each line with the time and a coloured `agents` or `app` label.
+  - The startup details that the status lines and the box sum up (route list, counts, Next.js's own address lines) are no longer printed twice. `--verbose` shows every line.
+- **The CLI's header is one line** (`◆ K E R N O V A  v1.8.0`) instead of a box, and its marks are coloured in a terminal. `NO_COLOR` turns colour off.
+
+### Added
+
+- **Keys in `kernova dev`:** `o` opens the app in the browser, `r` restarts the agents, `c` clears the screen, and `q` stops both servers.
+- **`kernova dev` reports agent reloads:** after you save a file it shows that the agents are reloading, and how long the reload took.
+
 ### Fixed
 
+- **`kernova dev` shows each output line once and under its label.** Multi-line output came through with only its first line labelled.
+- **`kernova dev` reports a failed agent start straight away.** It no longer waits 60 seconds.
 - **A chat with no API keys showed nothing when the free models failed.** Four problems combined:
   - **The chat page didn't show errors.** The new-project chat pages (Next.js, React and the two older scaffolds) now show the error when the assistant can't answer. Before, the page just stopped.
   - **Streaming didn't fall back to models without tools.** When every model that takes tools fails before writing anything (LLM7 out of its daily allowance, say), streaming now asks the models without tools, AI Horde among them, as the non-streaming path already did. Both the failure and the retry are logged in the terminal.
