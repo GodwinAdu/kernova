@@ -1,6 +1,8 @@
 ---
 title: Agents
 description: Understand Kernova agents — intelligent entities that fulfill intents.
+sidebar:
+  order: 3
 ---
 
 An agent in Kernova is **not just a wrapper around an LLM**. It's a structured entity with a name, capabilities, tools, memory access, and the ability to collaborate with other agents.
@@ -15,6 +17,7 @@ An agent in Kernova is **not just a wrapper around an LLM**. It's a structured e
 | No permissions | Has scoped access control |
 | No tracking | Every action emitted as an event |
 | One prompt = one response | Loops with tools until task is done |
+| Tied to one model and its bill | Any [model](/concepts/models/), with a chain behind it, and [free models](/concepts/free-models/) to start |
 
 ## Creating Agents
 
@@ -158,30 +161,31 @@ error       → Agent encountered a problem
 offline     → Agent is not available
 ```
 
-## File-Based Agents (CLI Projects)
+## File-Based Agents (Framework Projects)
 
-When using `Kernova dev`, agents live in `src/agents/`:
+In a project made with `create-kernova-app`, each agent is a file in `agents/`, and its file name is its route:
 
 ```typescript
-// src/agents/reviewer.ts
-import { defineAgent } from '@kernova/core';
+// agents/reviewer.agent.ts  →  POST /api/agents/reviewer
+import { defineAgent } from '@kernova/framework';
 
 export default defineAgent({
-  name: 'reviewer',
+  name: 'Reviewer',
   description: 'Reviews pull requests for code quality',
-  capabilities: [
-    { id: 'code-review', name: 'Code Review', description: 'Reviews code', confidence: 0.9 },
-  ],
-  tools: [],
+  model: 'free:tools',            // or any model: see Models
+  tools: ['github-search'],
+  skills: ['code-review'],
   instructions: `You are a code reviewer. Focus on:
 - Security vulnerabilities
-- Performance issues  
+- Performance issues
 - Logic errors
 Be constructive. Suggest fixes, don't just point out problems.`,
 });
 ```
 
-Save this file → the agent hot-reloads automatically. No restart needed.
+Save the file while `kernova dev` runs and the agents reload. Every field is in [Defining Agents](/framework/agents/).
+
+Older projects with `kernova.config.json` keep their agents in `src/agents/` and import `defineAgent` from `@kernova/core`; see the [Migration Guide](/framework/migration/).
 
 ## Best Practices
 

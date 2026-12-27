@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Documentation
+
+- **Core Concepts has six new pages,** and its pages are now in the order to learn them:
+  - **The Kernel:** how a request becomes an answer.
+  - **Models:** providers, chains and what the router adds.
+  - **Free Models:** how Kernova gives every app a model at no cost.
+  - **Skills, Teams, Triggers & Schedules, and Budgets & Limits.**
+- **The existing concept pages are up to date:**
+  - Agents shows the framework's `agents/*.agent.ts` files.
+  - Tools explains which models call tools, and the rescue of tool calls written as text.
+- **Free models are on the home page and in the introduction.**
+
 ## [2.5.1] — 2026-12-27
 
 Releases: `@kernova/core` 2.5.1, `@kernova/framework` 2.5.1, `@kernova/cli` 1.8.0, `create-kernova-app` 1.6.0.

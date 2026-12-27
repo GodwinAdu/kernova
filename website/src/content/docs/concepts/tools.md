@@ -1,6 +1,8 @@
 ---
 title: Tools & Plugins
 description: Give your agents the ability to do things — search, calculate, call APIs.
+sidebar:
+  order: 6
 ---
 
 Without tools, an AI agent can only generate text. With tools, it can **do things** — search databases, send emails, call APIs, read files, perform calculations, or anything else you can code.
@@ -177,13 +179,12 @@ Middleware can:
 - Post-process results after execution
 - Halt the pipeline entirely (`ctx.halt = true`)
 
-## What Providers Support Tool Calling?
+## Which Models Call Tools?
 
-| Provider | Native tool calling |
-|----------|-------------------|
-| OpenAI | ✓ Full support |
-| Anthropic | ✓ Full support |
-| DeepSeek, Groq, Mistral, etc. | ✓ Via OpenAI-compatible format |
-| Ollama (local) | Limited (depends on model) |
+Most do: OpenAI, Anthropic, Gemini, Groq, Mistral, DeepSeek and the other OpenAI-compatible providers all take tools, and Kernova sends them in each provider's own format. Local models through Ollama depend on the model.
 
-If a provider doesn't support tool calling natively, the agent still works — it just can't autonomously decide to call tools. You can still use `tools.useTool()` directly in custom executors.
+- **Requests with tools go only to models that call tools.** When a chain has models that can't, they're skipped for that request.
+- **On [free models](/concepts/free-models/),** `free:tools` uses only models that call tools.
+- **Tool calls written as text are rescued.** Open models sometimes write a tool call into their answer as text instead of making one. Kernova reads six such formats and turns them into real calls, so the agent carries on.
+
+If no model in the chain calls tools, the agent still answers, but it can't decide to use a tool. You can still call `tools.useTool()` yourself in a custom executor.

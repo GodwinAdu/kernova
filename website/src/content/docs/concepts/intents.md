@@ -1,6 +1,8 @@
 ---
 title: Intents
 description: Understand Intents — structured goals that replace raw prompts.
+sidebar:
+  order: 2
 ---
 
 An **Intent** is the core concept that makes Kernova different from raw LLM APIs. Instead of sending a text prompt and hoping for the best, you submit a structured goal that the system tracks, governs, and fulfills with evidence.
@@ -87,7 +89,7 @@ result.result.evidence = {
     { type: 'memory', ref: 'mem_123', label: 'Company revenue history' },
   ],
   confidence: 0.92,
-  reasoning: 'Analyzed 15 pages of the Q2 report using GPT-4o. Cross-referenced with stored company data.'
+  reasoning: 'Analyzed 15 pages of the Q2 report. Answered by groq/openai/gpt-oss-120b. Cross-referenced with stored company data.'
 }
 ```
 
