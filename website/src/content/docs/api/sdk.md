@@ -950,12 +950,12 @@ interface BuiltInToolConfig {
   /** http-fetch limits: private network access is blocked unless allowPrivateNetwork is true */
   httpFetch?: { allowPrivateNetwork?: boolean; maxResponseBytes?: number; timeoutMs?: number };
 
-  /** Search backend; web-search is only offered when this is set */
-  webSearchProvider?: WebSearchProvider;
+  /** Search backend for web-search; default: Kernova's free search; false turns web-search off */
+  webSearchProvider?: WebSearchProvider | false;
 }
 ```
 
-On by default (`DEFAULT_BUILT_IN_TOOLS`): `http-fetch`, `date-time`, `json-parse`, `math-eval`, `regex-match`, `image-describe`, plus `web-search` when a provider is set. Off unless listed in `enabled` (`UNSAFE_BUILT_IN_TOOLS`): `shell-exec`, `code-eval`, `file-read`, `file-write`, `database-query`. Both lists are exported by `@kernova/sdk`. See [Built-in Tools](/guides/built-in-tools).
+On by default (`DEFAULT_BUILT_IN_TOOLS`): `http-fetch`, `date-time`, `json-parse`, `math-eval`, `regex-match`, `image-describe`, `web-search` (free search, no key needed) and `web-read`. Off unless listed in `enabled` (`UNSAFE_BUILT_IN_TOOLS`): `shell-exec`, `code-eval`, `file-read`, `file-write`, `database-query`. Both lists are exported by `@kernova/sdk`. See [Built-in Tools](/guides/built-in-tools).
 
 ---
 

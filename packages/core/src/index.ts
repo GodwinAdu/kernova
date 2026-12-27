@@ -313,6 +313,9 @@ export type { BuiltInToolConfig, HttpFetchOptions } from './built-in-tools/index
 export { SandboxViolationError } from './built-in-tools/sandbox-error.js';
 export { createWebSearchTool, StubSearchProvider } from './built-in-tools/web-search.js';
 export type { WebSearchProvider, SearchResult } from './built-in-tools/web-search.js';
+export { FreeSearch, createFreeSearch, FREE_SEARCH_PROVIDERS } from './built-in-tools/free-search.js';
+export type { FreeSearchOptions, FreeSearchProviderInfo } from './built-in-tools/free-search.js';
+export { createWebReadTool, htmlToText } from './built-in-tools/web-read.js';
 
 // Agent Skills (agentskills.io): SKILL.md folders, loaded on demand
 export {

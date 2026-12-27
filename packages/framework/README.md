@@ -48,7 +48,7 @@ my-app/
 │   ├── assistant.agent.ts      # → POST /api/agents/assistant
 │   ├── sales/qualify.agent.ts  # → POST /api/agents/sales/qualify
 │   ├── tools/                  # Custom tools (auto-discovered)
-│   │   └── web-search.ts
+│   │   └── word-count.ts
 │   ├── teams/                  # Multi-agent teams
 │   └── triggers/               # Event-driven triggers
 ├── memory/                     # Memory schemas / Memory v2 config
