@@ -55,7 +55,7 @@ export function targetFor(name: unknown, isProvider: (id: string) => boolean): P
 /** The names the app's models go by, for model lists */
 export function modelNames(available: string[], freeUsable: boolean): string[] {
   const names = ['default'];
-  if (freeUsable) names.push('free', 'free:fast', 'free:tools');
+  if (freeUsable) names.push('free', 'free:fast', 'free:tools', 'free:vision');
   for (const id of available) if (id !== FREE_PROVIDER) names.push(id);
   return names;
 }

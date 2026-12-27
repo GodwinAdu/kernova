@@ -34,6 +34,7 @@ export const PROFILE_WEIGHTS: Record<FreeProfile, ScoreWeights> = {
   smart: { reliability: 0.35, speed: 0.1, strength: 0.55 },
   fast: { reliability: 0.35, speed: 0.55, strength: 0.1 },
   tools: { reliability: 0.5, speed: 0.25, strength: 0.25 },
+  vision: { reliability: 0.35, speed: 0.1, strength: 0.55 },
 };
 /** In degraded mode: "reliable" */
 export const DEGRADED_WEIGHTS: ScoreWeights = { reliability: 0.7, speed: 0.15, strength: 0.15 };

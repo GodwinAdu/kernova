@@ -361,7 +361,7 @@ export function applyFailover(kernel: KernovaKernel, config: KernovaFrameworkCon
   return parts.join('; ');
 }
 
-/** "free", "free:fast", "free:smart", "free:tools" → the free chain (core's free-catalog) */
+/** "free", "free:fast", "free:smart", "free:tools", "free:vision" → the free chain (core's free-catalog) */
 export function freeModelRef(ref: string): { provider: 'free'; model: string } | undefined {
   const match = ref.trim().match(/^free(?::(.*))?$/i);
   return match ? { provider: 'free', model: (match[1] ?? '').trim() } : undefined;

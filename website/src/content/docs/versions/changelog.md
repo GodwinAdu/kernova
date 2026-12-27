@@ -28,6 +28,7 @@ This page is built from [`CHANGELOG.md`](https://github.com/GodwinAdu/kernova/bl
 
 ### Added
 
+- **`free:vision`** (`@kernova/core`). A free profile with only models that see images, strongest first, for agents that read photos, receipts and screenshots: every request stays on those models, also when the image arrives as a link or through a tool rather than attached. With no key that gives such a model (Gemini, Cloudflare, OpenRouter, Z.ai), the error says images are needed.
 - **Triggers can take a `filter`** (`@kernova/framework`). Only events whose data match it start a run: `filter: { channelType: 'whatsapp' }`. A list means any of its values, and a key can be a path (`'sender.id'`). It works in `triggers/*.ts` and in an agent's `triggers`. Before, `filter` was accepted but ignored, so every matching event started a run.
 - **Schedules report the runs they missed** (`@kernova/framework`). When the app starts again, each cron time that passed while it was stopped (up to a week back) is logged and sent as a `scheduler.job.missed` event. With `catchUp: true` on a schedule or cron trigger, the task runs once at start to make up for them. Before, missed times were skipped without a word.
 
