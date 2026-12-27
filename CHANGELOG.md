@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.5.1] — 2026-12-27
+
+Releases: `@kernova/core` 2.5.1, `@kernova/framework` 2.5.1, `@kernova/cli` 1.8.0, `create-kernova-app` 1.6.0.
+
+A chat with no API keys now answers, or says why it can't. The installer helps you get a free AI key, and `kernova dev` has a new, compact screen.
+
+### Security
+
+- **`@kernova/core` needs `ws` 8.23.0 or later.** Earlier versions can be made to use too much memory by a flood of pings (GHSA-37g9-w4hg-h9qr). Core's WebSocket support uses `ws`.
+- **The repository's lockfile has the fixed versions** of cross-spawn, vite and ws, and Studio uses Next.js 16.5.3 instead of 16.4.4. Next.js had stopped building Studio because of 16.4.4's advisories.
+
 ### Changed
 
 - **`kernova dev` shows a clear, compact screen** (CLI).
