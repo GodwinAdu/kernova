@@ -40,6 +40,12 @@ This page is built from [`CHANGELOG.md`](https://github.com/GodwinAdu/kernova/bl
 
 - **Keys in `kernova dev`:** `o` opens the app in the browser, `r` restarts the agents, `c` clears the screen, and `q` stops both servers.
 - **`kernova dev` reports agent reloads:** after you save a file it shows that the agents are reloading, and how long the reload took.
+- **create-kernova-app helps you get a free AI key.** A new question, "AI models: add a free key?", offers:
+  - **Groq** (recommended) or **Gemini.** The installer opens the provider's key page, takes the key you paste (hidden as you type), checks it with the provider, and writes it to `.env.local`.
+  - **A key you already have set:** `GROQ_API_KEY` or `GEMINI_API_KEY` in your shell.
+  - **Skip:** the keyless free models answer while you develop.
+
+  Kernova has no keys to hand out: a shared key would be in every project's code and run out at once. Set `BROWSER=none` to stop the installer opening the page. With `--yes` there is no question.
 
 ### Fixed
 

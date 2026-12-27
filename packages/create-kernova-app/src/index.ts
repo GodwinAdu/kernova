@@ -10,13 +10,14 @@
  *   npx create-kernova-app my-app --template multi-agent --react --yes
  */
 
-import { resolve, relative } from 'node:path';
-import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { resolve, relative, join } from 'node:path';
+import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import * as p from '@clack/prompts';
 import pc from 'picocolors';
 import { banner } from './banner.js';
 import { scaffoldProject, type ScaffoldOptions } from './scaffold.js';
+import { KEY_PROVIDERS, checkKey, keyProblem, openInBrowser, setEnvKey, type KeyProvider } from './free-key.js';
 import { detectPackageManager, install, installCommand, runScript, PACKAGE_MANAGERS, type PackageManager } from './package-manager.js';
 
 type Template = ScaffoldOptions['template'];
@@ -136,6 +137,67 @@ function help(): void {
 }
 
 /** Ends the run when a prompt is cancelled (Ctrl+C, Esc) */
+interface FreeKey {
+  provider: KeyProvider;
+  key: string;
+}
+
+/**
+ * A free key from Groq or Gemini, or none. Kernova has no keys to give out, so it opens the
+ * provider's key page, takes the key the developer makes there, and checks it before saving it.
+ */
+async function askForFreeKey(): Promise<FreeKey | null> {
+  const ids = Object.keys(KEY_PROVIDERS) as KeyProvider[];
+  const inEnv = ids.filter(id => process.env[KEY_PROVIDERS[id].env]?.trim());
+  const choice = answer(await p.select<string>({
+    message: 'AI models: add a free key?',
+    options: [
+      ...inEnv.map(id => ({ value: `env:${id}`, label: `Use the ${KEY_PROVIDERS[id].env} you have set`, hint: KEY_PROVIDERS[id].name })),
+      { value: 'groq', label: 'Get a free Groq key', hint: `recommended · ${KEY_PROVIDERS.groq.hint}` },
+      { value: 'gemini', label: 'Get a free Gemini key', hint: KEY_PROVIDERS.gemini.hint },
+      { value: 'skip', label: 'Skip for now', hint: 'keyless free models: slow, shared daily limits, not private' },
+    ],
+    initialValue: inEnv.length ? `env:${inEnv[0]}` : 'groq',
+  }));
+  if (choice === 'skip') return null;
+  if (choice.startsWith('env:')) {
+    const provider = choice.slice(4) as KeyProvider;
+    return { provider, key: process.env[KEY_PROVIDERS[provider].env]!.trim() };
+  }
+
+  const provider = choice as KeyProvider;
+  const info = KEY_PROVIDERS[provider];
+  p.note([
+    `${pc.dim('1.')} Sign in at ${pc.cyan(info.url)} ${pc.dim('(free, no card)')}`,
+    `${pc.dim('2.')} Create an API key`,
+    `${pc.dim('3.')} Paste it below ${pc.dim('· it goes in .env.local, which Git ignores')}`,
+  ].join('\n'), `A free ${info.name} key`);
+  if (await openInBrowser(info.url)) p.log.message(pc.dim(`Opened ${info.url} in your browser`));
+
+  for (let tries = 0; tries < 3; tries++) {
+    const key = (answer(await p.password({
+      message: `Paste your ${info.name} API key ${pc.dim('(Enter to skip)')}`,
+      mask: '•',
+      validate: value => keyProblem(provider, value),
+    })) ?? '').trim();
+    if (!key) break;
+    const s = p.spinner();
+    s.start(`Checking the key with ${info.name}`);
+    const result = await checkKey(provider, key);
+    if (result === 'ok') {
+      s.stop(`${info.name} accepted the key`);
+      return { provider, key };
+    }
+    if (result === 'unreachable') {
+      s.stop(pc.yellow(`Couldn't reach ${info.name} to check the key: saved as it is`));
+      return { provider, key };
+    }
+    s.error(`${info.name} refused that key: copy it again, or press Enter to skip`);
+  }
+  p.log.warn(`No key added. Add one later in .env.local (${info.env}=…)`);
+  return null;
+}
+
 function answer<T>(value: T): Exclude<T, symbol> {
   if (p.isCancel(value)) {
     p.cancel('Cancelled. Nothing was created.');
@@ -234,6 +296,7 @@ async function main(): Promise<void> {
 
   const doInstall = flags.install ?? (quiet ? true : answer(await p.confirm({ message: 'Install dependencies now?', initialValue: true })));
   const doGit = flags.git ?? (quiet ? true : answer(await p.confirm({ message: 'Create a Git repository?', initialValue: true })));
+  const freeKey = quiet ? null : await askForFreeKey();
 
   const dir = resolve(process.cwd(), name);
   const where = `${relative(process.cwd(), dir) || '.'}/`;
@@ -250,7 +313,9 @@ async function main(): Promise<void> {
       ['Package manager', pm],
       ['Install', doInstall ? 'yes' : 'no'],
       ['Git', doGit ? 'yes' : 'no'],
-      ['AI models', `free ${pc.dim('(no API key needed to start)')}`],
+      ['AI models', freeKey
+        ? `free · ${KEY_PROVIDERS[freeKey.provider].name} ${pc.dim(`(${KEY_PROVIDERS[freeKey.provider].env} in .env.local)`)}`
+        : `free · keyless ${pc.dim('(add a key later: npx kernova models free)')}`],
     ]), 'Review');
     if (!answer(await p.confirm({ message: 'Create the project?', initialValue: true }))) {
       p.cancel('Cancelled. Nothing was created.');
@@ -261,6 +326,10 @@ async function main(): Promise<void> {
   const s = p.spinner();
   s.start('Writing the project files');
   scaffoldProject({ name, directory: dir, template, framework, packageManager: pm });
+  if (freeKey) {
+    const envPath = join(dir, '.env.local');
+    writeFileSync(envPath, setEnvKey(readFileSync(envPath, 'utf8'), KEY_PROVIDERS[freeKey.provider].env, freeKey.key));
+  }
   s.stop(`Project files written to ${pc.cyan(where)} ${pc.dim(`· ${frameworkLabel} · ${templateLabel}`)}`);
   p.log.message(whatYouGet(framework, template));
 
@@ -298,7 +367,9 @@ async function main(): Promise<void> {
   p.box(nextSteps(name, framework, pm, installed), title, { width: 'auto', contentPadding: 2, rounded: true, formatBorder: installFailed ? pc.yellow : pc.cyan });
 
   const tips = [
-    `${pc.cyan('◆')} ${pc.dim('Free models answer while you develop; for better ones see')} ${pc.cyan('npx kernova models free')}`,
+    freeKey
+      ? `${pc.cyan('◆')} ${pc.dim(`Your agents answer with ${KEY_PROVIDERS[freeKey.provider].name}'s free models; see them all with`)} ${pc.cyan('npx kernova models free')}`
+      : `${pc.cyan('◆')} ${pc.dim('Keyless free models answer while you develop (slow, limited); add a free key with')} ${pc.cyan('npx kernova models free')}`,
     `${pc.cyan('◆')} ${pc.dim('Ship it with')} ${pc.cyan(runScript(pm, 'deploy'))}`,
   ];
   if (framework === 'expo') tips.push(`${pc.yellow('◆')} ${pc.dim('The app signs in with a development token: use your own sign-in before you ship')}`);
