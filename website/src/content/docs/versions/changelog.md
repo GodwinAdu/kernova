@@ -24,6 +24,20 @@ This page is built from [`CHANGELOG.md`](https://github.com/GodwinAdu/kernova/bl
 | [`create-kernova-app`](https://www.npmjs.com/package/create-kernova-app) | 1.6.0 | Create a full-stack Kernova AI agent app |
 | [`kernova`](https://www.npmjs.com/package/kernova) | 1.0.1 | The Kernova CLI: run `npx kernova` to create, develop, and deploy AI agent apps |
 
+## [Unreleased]
+
+### Documentation
+
+- **Core Concepts has six new pages,** and its pages are now in the order to learn them:
+  - **The Kernel:** how a request becomes an answer.
+  - **Models:** providers, chains and what the router adds.
+  - **Free Models:** how Kernova gives every app a model at no cost.
+  - **Skills, Teams, Triggers & Schedules, and Budgets & Limits.**
+- **The existing concept pages are up to date:**
+  - Agents shows the framework's `agents/*.agent.ts` files.
+  - Tools explains which models call tools, and the rescue of tool calls written as text.
+- **Free models are on the home page and in the introduction.**
+
 ## [2.5.1] — 2026-12-27
 
 Releases: `@kernova/core` 2.5.1, `@kernova/framework` 2.5.1, `@kernova/cli` 1.8.0, `create-kernova-app` 1.6.0.

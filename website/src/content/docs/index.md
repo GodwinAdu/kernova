@@ -33,6 +33,21 @@ banner:
   </a>
 </div>
 
+## Free models, built in
+
+**Build and ship an AI app without a model bill.** Set the model to `free`, and Kernova answers with the free tiers of the providers you have keys for: Groq, Gemini, Cloudflare, OpenRouter and more. It counts each one's limits, picks the best model that has quota left, and moves on before a request can fail.
+
+```bash
+npx create-kernova-app my-app   # starts on free models, and helps you get a free key
+```
+
+- **No card, no key to start.** While you develop, an app answers even with no key at all.
+- **Free tiers, combined.** Every free model on every key you have, chosen by reliability, speed and strength.
+- **Free as a backup.** Put `fallbacks: ['free']` behind a paid model, and an outage or an empty quota never takes your app down.
+- **Kernova pays nothing and charges nothing.** The keys are yours, straight from each provider.
+
+[How free models work →](/concepts/free-models/)
+
 ## The Problem
 
 Every team building AI-powered applications ends up rebuilding the same things:
@@ -88,7 +103,8 @@ That's a working AI application with memory, tool use, and persistence. **5 minu
 | Implement function calling manually | `app.tool()` — agents use tools automatically |
 | Build auth, rate limiting, budgets | Built-in: API keys, roles, token limits |
 | No observability into AI decisions | Every action emits events, viewable in Studio |
-| Locked to one model provider | 26 providers, including Azure OpenAI, AWS Bedrock, and Vertex AI, switch with zero code changes |
+| Pay for every model call from day one | `model: 'free'`: the free tiers of Groq, Gemini, Cloudflare and more, counted and combined |
+| Locked to one model provider | 31 providers, including Azure OpenAI, AWS Bedrock, and Vertex AI, switch with zero code changes |
 | Months of infrastructure work | `npm install @kernova/sdk` — done in minutes |
 
 ## Get Started

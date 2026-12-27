@@ -1,6 +1,8 @@
 ---
 title: Events
 description: Understand the event-native architecture — how everything is tracked.
+sidebar:
+  order: 12
 ---
 
 Kernova is **event-native**. This doesn't mean "we have an event system." It means **every single action in the runtime emits a structured event** that is persisted, queryable, and streamable.

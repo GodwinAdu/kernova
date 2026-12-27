@@ -106,7 +106,7 @@ Kernova Kernel → checks permissions, checks budget
     ↓
 Agent Registry → selects the best agent for the job
     ↓
-Agent → reasons with LLM, calls tools, accesses memory
+Agent → reasons with a model (free or paid, with failover), calls tools, accesses memory
     ↓
 Result → returned with evidence trail
     ↓
@@ -115,19 +115,19 @@ Events → every step recorded in SQLite
 
 Every interaction follows this flow. It's predictable, auditable, and debuggable.
 
+[The Kernel](/concepts/kernel/) walks through each step.
+
 ## What model providers does it support?
 
-Kernova is **model-agnostic**. Set an environment variable and it works:
+Kernova is **model-agnostic**, and it can be **free**:
 
-- OpenAI (GPT-4o, GPT-4o-mini)
-- Anthropic (Claude 3.5 Sonnet, Opus, Haiku)
-- Google Gemini (2.0 Flash, 1.5 Pro)
-- DeepSeek, Groq, Mistral, Cohere, xAI/Grok
-- Together AI, OpenRouter, Fireworks, Perplexity
-- Ollama, LM Studio (local, no API key needed)
-- Any OpenAI-compatible API (via config)
+- **Free models, built in:** `model: 'free'` uses the free tiers of Groq, Gemini, Cloudflare Workers AI, OpenRouter, Z.ai and more, with each one's limits counted. With no key at all, keyless models answer while you develop. See [Free Models](/concepts/free-models/).
+- **Paid APIs:** OpenAI, Anthropic, Google Gemini, DeepSeek, Mistral, xAI, Cohere, Together AI, Fireworks, Perplexity and more.
+- **Cloud platforms:** Azure OpenAI, AWS Bedrock, Google Vertex AI.
+- **On your machine:** Ollama, LM Studio, vLLM, llama.cpp (no API key needed).
+- **Any OpenAI-compatible API** (via config).
 
-Switch providers by changing one environment variable. Your code doesn't change.
+Switch providers by changing one setting; your code doesn't change. Each model can have a chain of others behind it, so when one fails the next answers. See [Models](/concepts/models/).
 
 ## What's the developer experience like?
 

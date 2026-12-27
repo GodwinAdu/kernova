@@ -1,6 +1,8 @@
 ---
 title: Workflows
 description: Build multi-step processes with human approval, parallel execution, and error recovery.
+sidebar:
+  order: 10
 ---
 
 Real-world AI tasks are rarely one-shot. "Research a topic, write a draft, get approval, then publish" is a **multi-step process** that needs orchestration. That's what the workflow engine does.
