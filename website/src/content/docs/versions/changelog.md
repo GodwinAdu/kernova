@@ -28,6 +28,11 @@ This page is built from [`CHANGELOG.md`](https://github.com/GodwinAdu/kernova/bl
 
 ### Added
 
+- **See what the free models saved** (`@kernova/core`, `@kernova/framework`, `@kernova/cli`, Studio). Kernova adds up the requests and tokens the free models answered this month and what they would have cost on a paid model (about $3 per million tokens):
+  - `kernova dev` shows a `free` line, and the `f` key shows it again;
+  - `kernova models free` shows the month's total (`thisMonth` in `--json`);
+  - Studio has a Free Models page, with each model's use against its free limit;
+  - apps answer `GET /free-models` (the core gateway `GET /v1/free-models`), and `kernel.models.freeReport()` returns it in code.
 - **Free web search, built in** (`@kernova/core`). The `web-search` tool now works with no setup and no key. It tries the search services the app has keys for (Tavily, Exa, Linkup, Brave, a SearXNG server), then keyless ones (Keenable, and Parallel while developing); one that's out of credits or down is paused and the next answers. Results say which service answered. `KERNOVA_SEARCH` picks the services, or `off` turns search off. Before, `web-search` was offered only when the app supplied its own search backend.
 - **`web-read` tool** (`@kernova/core`). Reads a web page as clean text: title, headings, paragraphs, lists and links. It runs on the app, with `http-fetch`'s guards, so it's free and private.
 - **New apps search the web for free** (`create-kernova-app`, `kernova create`). The starter agents list `web-search` and `web-read`. The generated `agents/tools/web-search.ts` is gone: create-kernova-app's used Tavily or DuckDuckGo instant answers, and `kernova create`'s returned a made-up example result. An app's own `web-search` or `web-read` tool still takes the place of the built-in one.

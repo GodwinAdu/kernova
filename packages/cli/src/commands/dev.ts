@@ -26,6 +26,7 @@ import { printBanner, success, info, warn, error, paint, colour } from '../ui.js
 import { LineSplitter, readAgentLine, readAppLine, agentSummary, appSummary, seconds, statusLine, box, logLine, shortcuts, type AgentFacts, type AppFacts } from '../dev-ui.js';
 import { parseEnv } from '../env-file.js';
 import { findFreeLLMAPI, isFreeLLMAPI, rootUrl, startManagedFreeLLMAPI, withFreeFallback, DESKTOP_PORT } from '../freellmapi.js';
+import { readFreeMonth, savingsText } from '../free-savings.js';
 
 interface ProjectType {
   mode: 'fullstack' | 'agents-only' | 'legacy';
@@ -312,6 +313,15 @@ async function runDev(projectRoot: string, options: DevOptions, freeModels: Free
   if (agentFacts.keyless) {
     console.log(statusLine('warn', 'models', 'no AI keys: keyless free models (weak, not private)', 'a free key: kernova models free'));
   }
+  // What the free models have saved this month (from kernova-data/kernova.db)
+  const freeLine = () => {
+    const month = readFreeMonth(join(projectRoot, process.env.KERNOVA_DATA_DIR || 'kernova-data'));
+    return statusLine('ok', 'free', month ? savingsText(month) : 'no free-model requests yet', 'details: kernova models free');
+  };
+  if (options.agents) {
+    const month = readFreeMonth(join(projectRoot, process.env.KERNOVA_DATA_DIR || 'kernova-data'));
+    if (month?.requests) console.log(statusLine('ok', 'free', savingsText(month)));
+  }
   const links = () => {
     const rows: Array<[string, string]> = [];
     const firstAgent = health?.agents[0]?.route;
@@ -359,6 +369,7 @@ async function runDev(projectRoot: string, options: DevOptions, freeModels: Free
       if (key === '\u0003' || key === 'q') { void shutdown(0); return; }
       if (key === 'o') { openInBrowser(options.app ? `http://localhost:${port}` : `http://127.0.0.1:${agentPort}/health`); return; }
       if (key === 'c') { console.clear(); printBanner('dev'); links(); return; }
+      if (key === 'f' && options.agents) { console.log(freeLine()); return; }
       if (key === 'r' && options.agents && agentProcess) {
         const old = agentProcess;
         console.log(statusLine('wait', 'agents', 'restarting…'));

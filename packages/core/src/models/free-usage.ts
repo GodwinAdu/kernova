@@ -36,6 +36,8 @@ export interface FreeUsageStore {
   add(key: string, windows: string[], count: UsageCount): void;
   getLearned(key: string): LearnedLimits | undefined;
   setLearned(key: string, learned: LearnedLimits): void;
+  /** The sum of every model's use in a window (for the month's totals) */
+  total?(window: string): UsageCount;
   /** Deletes windows older than these (minute, day and month windows) */
   prune(before: { minute: string; day: string; month: string }): void;
   close?(): void;
@@ -68,6 +70,16 @@ export class InMemoryFreeUsageStore implements FreeUsageStore {
 
   setLearned(key: string, learned: LearnedLimits): void {
     this.learned.set(key, { ...learned });
+  }
+
+  total(window: string): UsageCount {
+    const sum = { ...ZERO };
+    for (const [id, row] of this.counts) {
+      if (id.slice(id.indexOf('\n') + 1) !== window) continue;
+      sum.requests += row.requests;
+      sum.tokens += row.tokens;
+    }
+    return sum;
   }
 
   prune(before: { minute: string; day: string; month: string }): void {
@@ -124,6 +136,12 @@ export class SqliteFreeUsageStore implements FreeUsageStore {
     this.db.transaction(() => {
       for (const window of windows) upsert.run(key, window, count.requests, count.tokens);
     })();
+  }
+
+  total(window: string): UsageCount {
+    const row = this.db.prepare('SELECT COALESCE(SUM(requests), 0) AS requests, COALESCE(SUM(tokens), 0) AS tokens FROM free_model_usage WHERE window = ?')
+      .get(window) as UsageCount;
+    return { requests: row.requests, tokens: row.tokens };
   }
 
   getLearned(key: string): LearnedLimits | undefined {
@@ -311,6 +329,12 @@ export class FreeUsageTracker {
       month: this.store.get(key, w.month),
       ...(learned && { learned }),
     };
+  }
+
+  /** Every free model's use this month (UTC), together: what "money saved" counts */
+  monthTotal(): UsageCount & { month: string } {
+    const month = new Date(this.clock()).toISOString().slice(0, 7);
+    return { month, ...(this.store.total?.(`mo:${month}`) ?? { ...ZERO }) };
   }
 
   close(): void {

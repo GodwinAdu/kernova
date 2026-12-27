@@ -195,6 +195,32 @@ function withFusion(final: CompletionResponse, answers: CompletionResponse[], ju
 /** Any model without its own chain */
 const ANY_MODEL = '*';
 
+/** What the free models have done for an app (ModelRouter.freeReport) */
+export interface FreeReport {
+  /** The month counted, "YYYY-MM" (UTC) */
+  month: string;
+  /** Requests and tokens the free models served this month */
+  requests: number;
+  tokens: number;
+  /** What those tokens would have cost on a paid model, in US dollars (estimate) */
+  savedUsd: number;
+  /** The paid price the estimate uses */
+  costPerMillionTokens: number;
+  /** Each free model this app can use */
+  models: Array<{
+    provider: string;
+    model: string;
+    name: string;
+    tier: FreeModel['tier'];
+    today: { requests: number; tokens: number };
+    month: { requests: number; tokens: number };
+    /** Its tightest limit used, 0 to 1 (null: no known limit) */
+    usedFraction: number | null;
+    /** The provider counts all its models together; today and month are the provider's */
+    sharedLimits?: boolean;
+  }>;
+}
+
 export class ModelRouter {
   private providers: Map<ModelProviderId, ModelProvider> = new Map();
   private routing: ModelRoutingConfig;
@@ -694,6 +720,38 @@ export class ModelRouter {
       throw new NoFreeModelError(needs ?? {}, setUp);
     }
     return candidates;
+  }
+
+  /**
+   * What the free models have done for this app: each usable model's use today and this month,
+   * and this month's total with what it would have cost on a paid model (about $3 per million
+   * tokens, Kernova's usual estimate). For dashboards: `kernova models free`, Studio, `/free-models`.
+   */
+  freeReport(): FreeReport {
+    const total = this.freeUsage.monthTotal();
+    const models = this.freeList.models()
+      .filter(m => this.freeAllowed(m.provider) && Boolean(this.providers.get(m.provider)?.isAvailable()))
+      .map(m => {
+        const use = this.freeUsage.usage(m);
+        return {
+          provider: m.provider,
+          model: m.model,
+          name: m.name,
+          tier: m.tier,
+          today: use.day,
+          month: use.month,
+          usedFraction: this.freeUsage.usedFraction(m, this.keysOf(m.provider)),
+          ...(m.limits.sharedAcrossModels && { sharedLimits: true }),
+        };
+      });
+    return {
+      month: total.month,
+      requests: total.requests,
+      tokens: total.tokens,
+      savedUsd: Math.round(estimateCostUsd(total.tokens) * 100) / 100,
+      costPerMillionTokens: estimateCostUsd(1_000_000),
+      models,
+    };
   }
 
   /** The free models for a profile ("", "smart", "fast", "tools") that this app can use */
