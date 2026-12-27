@@ -72,6 +72,7 @@ All of this happens inside your app, with nothing else to run. The steps:
 | `free` or `free:smart` | The strongest models first | Answers that need thought |
 | `free:fast` | The fastest models first | Chat, classification, short replies |
 | `free:tools` | Only models that call tools | Agents that act |
+| `free:vision` | Only models that see images, strongest first | Agents that read photos, receipts and screenshots |
 | `free:fusion` | Three models answer at once, and a fourth merges their answers | Answers where quality matters more than quota |
 
 Each agent can choose its own:
@@ -81,6 +82,16 @@ export default defineAgent({
   name: 'Triage',
   model: 'free:fast',
   instructions: 'Label each ticket as bug, question or request.',
+});
+```
+
+**Images** go to models that can see whatever the profile: a message with a photo skips the models that can't. `free:vision` goes further and keeps every request on those models, also when the image isn't attached as an image: a link to a photo in the text, or a tool that fetches one. Free models that see come from Gemini, Cloudflare, OpenRouter and Z.ai keys; the keyless ones can't.
+
+```typescript
+export default defineAgent({
+  name: 'Receipts',
+  model: 'free:vision',
+  instructions: 'Read each receipt photo: the shop, the date, the total and the items.',
 });
 ```
 

@@ -148,7 +148,7 @@ const kernel = new KernovaKernel({
 - **Streaming:** each format's own.
 
 **Picking the model:**
-- **By name:** `free`, `free:fast`, `free:tools`, a provider (`groq`), or a provider and model (`groq:openai/gpt-oss-120b`).
+- **By name:** `free`, `free:fast`, `free:tools`, `free:vision`, a provider (`groq`), or a provider and model (`groq:openai/gpt-oss-120b`).
 - **Any other name** (a client's own, such as a Claude or GPT model name) means the app's default model.
 - **Lists:** the model lists give the names available.
 

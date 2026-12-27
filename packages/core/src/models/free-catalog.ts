@@ -13,6 +13,8 @@
  * - `free` or `free:smart`: the strongest model first
  * - `free:fast`: the fastest model first
  * - `free:tools`: only models that can call tools
+ * - `free:vision`: only models that can see images, strongest first (for agents that read photos,
+ *   receipts or screenshots, also when the image comes as a link or through a tool)
  * Whatever the profile, a request is only sent to models that can take it: tool calls go to
  * models that can call tools, images to models that can see, long prompts to models with room.
  *
@@ -26,8 +28,8 @@ import type { ModelTarget } from './failover.js';
 /** The provider ID that stands for the free chain: `{ provider: 'free', model: 'fast' }` */
 export const FREE_PROVIDER = 'free';
 
-export type FreeProfile = 'smart' | 'fast' | 'tools';
-export const FREE_PROFILES: readonly FreeProfile[] = ['smart', 'fast', 'tools'];
+export type FreeProfile = 'smart' | 'fast' | 'tools' | 'vision';
+export const FREE_PROFILES: readonly FreeProfile[] = ['smart', 'fast', 'tools', 'vision'];
 
 /** When a free allowance starts again */
 export type FreeReset =
@@ -444,7 +446,7 @@ export function fits(model: FreeModel, needs: FreeNeeds = {}): boolean {
  */
 export function freeChain(options: FreeChainOptions = {}): FreeModel[] {
   const profile = options.profile ?? 'smart';
-  const needs: FreeNeeds = { ...options.needs, ...(profile === 'tools' && { tools: true }) };
+  const needs: FreeNeeds = { ...options.needs, ...(profile === 'tools' && { tools: true }), ...(profile === 'vision' && { vision: true }) };
   const models = (options.models ?? FREE_MODELS)
     .filter(m => !options.available || options.available(m.provider))
     .filter(m => fits(m, needs));

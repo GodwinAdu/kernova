@@ -35,7 +35,7 @@ export async function handleModels(args: string[]): Promise<void> {
   const [sub, ...rest] = args;
   if (sub !== 'free') {
     console.log(`
-  Usage: kernova models free [--profile smart|fast|tools] [--json]
+  Usage: kernova models free [--profile smart|fast|tools|vision] [--json]
 
   Shows the free models this project can use, in the order they're tried.`);
     if (sub && sub !== '--help' && sub !== '-h') process.exitCode = 1;

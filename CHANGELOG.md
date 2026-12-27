@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **`free:vision`** (`@kernova/core`). A free profile with only models that see images, strongest first, for agents that read photos, receipts and screenshots: every request stays on those models, also when the image arrives as a link or through a tool rather than attached. With no key that gives such a model (Gemini, Cloudflare, OpenRouter, Z.ai), the error says images are needed.
 - **`kernova free`: free AI models for the tools you already use** (`@kernova/cli`). It serves Kernova's free chain on `http://127.0.0.1:4141` in the OpenAI, Anthropic, Gemini and Ollama APIs, so Claude Code (`ANTHROPIC_BASE_URL`), Cursor, OpenAI SDKs and Ollama clients answer with free models. No project is needed; keys come from the environment, `~/.kernova/.env` and the folder's `.env` files, and keyless models answer when there are none. It listens on this computer only and refuses requests from web pages; `--host` needs `--token`. `ModelApi` is now exported from `@kernova/core`.
 - **See what the free models saved** (`@kernova/core`, `@kernova/framework`, `@kernova/cli`, Studio). Kernova adds up the requests and tokens the free models answered this month and what they would have cost on a paid model (about $3 per million tokens):
   - `kernova dev` shows a `free` line, and the `f` key shows it again;

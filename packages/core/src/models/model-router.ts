@@ -717,7 +717,13 @@ export class ModelRouter {
     }
     if (!candidates.length) {
       const setUp = [...new Set(this.freeList.models().map(m => m.provider))].filter(id => this.freeAllowed(id) && this.providers.get(id)?.isAvailable());
-      throw new NoFreeModelError(needs ?? {}, setUp);
+      // A profile's own needs (free:tools, free:vision) count too, so the message names them
+      const profiles = [primary, ...chain].filter(t => t.provider === FREE_PROVIDER).map(t => parseFreeProfile(t.model));
+      throw new NoFreeModelError({
+        ...needs,
+        ...(profiles.includes('tools') && { tools: true }),
+        ...(profiles.includes('vision') && { vision: true }),
+      }, setUp);
     }
     return candidates;
   }
@@ -758,7 +764,7 @@ export class ModelRouter {
   private freeCandidates(profileName: string, needs: ReturnType<typeof needsOf>, threadId?: string): Candidate[] {
     // free:fusion as a fallback, or for a request it doesn't fuse, is the smart chain
     const profile = parseFreeProfile(profileName === FUSION ? '' : profileName);
-    if (!profile) throw new Error(`Unknown free model profile "${profileName}". Use free, free:smart, free:fast, free:tools, or free:fusion.`);
+    if (!profile) throw new Error(`Unknown free model profile "${profileName}". Use free, free:smart, free:fast, free:tools, free:vision, or free:fusion.`);
     const fitting = freeChain({ profile, needs, models: this.freeList.models(), available: id => this.freeAllowed(id) && Boolean(this.providers.get(id)?.isAvailable()) });
     const ordered = this.freeScorer.order(fitting, {
       profile,
