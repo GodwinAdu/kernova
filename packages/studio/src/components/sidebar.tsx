@@ -15,6 +15,7 @@ const navItems = [
   { href: '/context', label: 'Context', icon: ContextIcon },
   { href: '/deploy', label: 'Deploy', icon: DeployIcon },
   { href: '/monitoring', label: 'Monitoring', icon: MonitorIcon },
+  { href: '/free-models', label: 'Free Models', icon: FreeIcon },
   { href: '/logs', label: 'Logs', icon: LogsIcon },
   { href: '/permissions', label: 'Permissions', icon: PermIcon },
 ];
@@ -162,6 +163,15 @@ function DeployIcon({ active }: { active: boolean }) {
     <svg width="16" height="16" viewBox="0 0 16 16" fill="none" className={active ? 'text-kernova-400' : 'text-zinc-500 group-hover:text-zinc-400'}>
       <path d="M8 2L8 10M8 10L5 7M8 10L11 7" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round" />
       <path d="M3 12H13V14H3V12Z" stroke="currentColor" strokeWidth="1.3" />
+    </svg>
+  );
+}
+
+function FreeIcon({ active }: { active: boolean }) {
+  return (
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" className={active ? 'text-kernova-400' : 'text-zinc-500 group-hover:text-zinc-400'}>
+      <path d="M2.5 8.5L8.5 2.5H13.5V7.5L7.5 13.5L2.5 8.5Z" stroke="currentColor" strokeWidth="1.3" strokeLinejoin="round" />
+      <circle cx="10.75" cy="5.25" r="1.1" fill="currentColor" />
     </svg>
   );
 }

@@ -24,7 +24,8 @@ Agents can invoke tools in two ways:
 | `math-eval` | On | Safe math expression evaluation (no eval()) |
 | `regex-match` | On | Pattern matching and replacement, with a hard timeout |
 | `image-describe` | On | Describe images using a vision-capable model |
-| `web-search` | When configured | Search the web; offered only when you set `webSearchProvider` |
+| `web-search` | On | Search the web for free: services you have keys for, then keyless ones. `KERNOVA_SEARCH=off` turns it off |
+| `web-read` | On | Read a web page as clean text (runs on your app, free) |
 | `file-read` | Off | Read files inside the sandbox directory |
 | `file-write` | Off | Write or append to files inside the sandbox directory |
 | `shell-exec` | Off | Execute shell commands (not a sandbox, see below) |
@@ -61,7 +62,7 @@ interface BuiltInToolConfig {
   shellEnv?: Record<string, string>;  // Extra environment variables for shell-exec
   codeEvalTimeout?: number; // code-eval timeout and maximum, in ms (default: 5000)
   databasePath?: string;    // SQLite file for database-query (required for that tool)
-  webSearchProvider?: WebSearchProvider; // Backend for web-search
+  webSearchProvider?: WebSearchProvider | false; // Backend for web-search (default: the free search; false: off)
   httpFetch?: {
     allowPrivateNetwork?: boolean; // Allow localhost/private/link-local targets (default: false)
     maxResponseBytes?: number;     // Truncate longer bodies (default: 1,000,000)
@@ -488,7 +489,7 @@ const { unix } = await tools.useTool('date-time', { format: 'unix' });
 
 ## Tool: web-search
 
-Search the web and return structured results.
+Search the web and return structured results. It works with no setup and no key: Kernova's free search tries the search services your app has keys for, then the ones that need none.
 
 **ID:** `web-search`
 
@@ -497,7 +498,7 @@ Search the web and return structured results.
 | Param | Type | Required | Default | Description |
 |-------|------|----------|---------|-------------|
 | `query` | string | Yes | — | Search query |
-| `maxResults` | number | No | 5 | Max results to return |
+| `maxResults` | number | No | 5 | Max results to return (at most 20) |
 
 ### Returns
 
@@ -512,74 +513,62 @@ Search the web and return structured results.
     },
     // ... more results
   ],
-  resultCount: 5
+  resultCount: 5,
+  source: 'Keenable',   // the service that answered
 }
 ```
 
-When no provider is configured:
+When every service fails, the result is `{ error: true, query, message }`, with each service's reason in the message.
+
+### Free search services
+
+They're tried in this order. A service that's out of credits, rate limited or down is paused (for a minute, an hour for a bad key, 12 hours when out of credits) and the next one answers.
+
+| Service | Key | Free tier |
+|---------|-----|-----------|
+| Tavily | `TAVILY_API_KEY` | 1,000 credits a month, no card ([app.tavily.com](https://app.tavily.com)) |
+| Exa | `EXA_API_KEY` | about $10 of credit a month, no card ([dashboard.exa.ai](https://dashboard.exa.ai)) |
+| Linkup | `LINKUP_API_KEY` | a free credit top-up each month ([app.linkup.so](https://app.linkup.so)) |
+| Brave Search | `BRAVE_SEARCH_API_KEY` or `BRAVE_API_KEY` | $5 of credit a month, about 1,000 searches; needs a card |
+| SearXNG | `SEARXNG_URL` | your own server; turn on its JSON format (`search.formats` in `settings.yml`) |
+| Keenable | none (`KEENABLE_API_KEY` raises the limit) | keyless, limited per IP address |
+| Parallel | none (`PARALLEL_API_KEY` raises the limit) | keyless, low limits; meant for personal use, so **only while developing** unless `KERNOVA_FREE_ALLOW=parallel` |
+
+Free tiers were checked on each service's own pages on 27 December 2026 and change often.
+
+- **Choose services:** `KERNOVA_SEARCH=tavily,keenable` uses only those, in that order.
+- **Turn search off:** `KERNOVA_SEARCH=off`, or `builtInTools: { webSearchProvider: false }`.
+- **Privacy:** a search query goes to the service that answers it. Keenable and Parallel see queries from apps with no key.
+
+### Your own search backend
+
+Implement `WebSearchProvider` and pass it as `builtInTools.webSearchProvider`; it replaces the free search:
+
 ```typescript
-{
-  query: 'Kernova AI framework',
-  results: [],
-  message: 'No search provider configured'
-}
-```
-
-### Provider Pattern
-
-Web search needs an API key, so Kernova doesn't ship a search backend. Until you configure one, `web-search` isn't offered to agents at all (so the model never wastes a call on a tool that returns nothing).
-
-To enable it, implement the `WebSearchProvider` interface and pass it as `builtInTools.webSearchProvider`:
-
-```typescript
-import { createWebSearchTool, KernovaKernel } from '@kernova/core';
+import { KernovaKernel } from '@kernova/core';
 import type { WebSearchProvider, SearchResult } from '@kernova/core';
 
-class BraveSearchProvider implements WebSearchProvider {
+class MySearch implements WebSearchProvider {
   async search(query: string, maxResults: number): Promise<SearchResult[]> {
-    const res = await fetch(
-      `https://api.search.brave.com/res/v1/web/search?q=${encodeURIComponent(query)}&count=${maxResults}`,
-      {
-        headers: { 'X-Subscription-Token': process.env.BRAVE_API_KEY! },
-      }
-    );
+    const res = await fetch(`https://search.example.com/api?q=${encodeURIComponent(query)}&n=${maxResults}`);
     const data = await res.json();
-    return data.web.results.map((r: any) => ({
-      title: r.title,
-      url: r.url,
-      snippet: r.description,
-    }));
+    return data.items.map((r: any) => ({ title: r.title, url: r.link, snippet: r.summary }));
   }
 }
 
-// Give it to the kernel's built-in web-search tool
 const kernel = new KernovaKernel({
   environment: 'production',
-  builtInTools: { webSearchProvider: new BraveSearchProvider() },
+  builtInTools: { webSearchProvider: new MySearch() },
 });
-
-// Or build a standalone tool for your own plugin
-const searchTool = createWebSearchTool(new BraveSearchProvider());
 ```
 
-You can use any search API — Brave, SerpAPI, Tavily, or your own. Just implement the interface:
+In a framework app, a tool of your own named `web-search` (in `agents/tools/`) takes the place of the built-in one.
 
-```typescript
-interface WebSearchProvider {
-  search(query: string, maxResults: number): Promise<SearchResult[]>;
-}
-
-interface SearchResult {
-  title: string;
-  url: string;
-  snippet: string;
-}
-```
+The free search is also exported: `createFreeSearch()` returns it (or `undefined` when search is off), and `new FreeSearch({ only: ['tavily'] })` builds one by hand.
 
 ### Example
 
 ```typescript
-// Search and summarize results
 const { results } = await tools.useTool('web-search', {
   query: 'Node.js 22 new features',
   maxResults: 3,
@@ -589,6 +578,31 @@ for (const r of results) {
   console.log(`${r.title}: ${r.url}`);
 }
 ```
+
+---
+
+## Tool: web-read
+
+Read a web page and return its main text: the title, headings, paragraphs, lists and links, without scripts, styles, menus or footers. It runs on your app, so it's free and sends the page to no other service. Agents use it after `web-search` to read a result in full.
+
+**ID:** `web-read`
+
+| Param | Type | Required | Default | Description |
+|-------|------|----------|---------|-------------|
+| `url` | string | Yes | — | The page to read (http or https) |
+| `maxChars` | number | No | 8000 | Most characters of text to return (at most 40,000) |
+
+```typescript
+{
+  url: 'https://nodejs.org/en/about/previous-releases',
+  title: 'Node.js — Node.js Releases',
+  text: '# Node.js Releases\n\nMajor Node.js versions enter Current release status…',
+  truncated: true,        // only when the page was longer than maxChars
+  totalChars: 14210,
+}
+```
+
+It fetches through `http-fetch`, with the same guards: private and internal addresses are refused, every redirect is checked, and `builtInTools.httpFetch` settings apply.
 
 ---
 
@@ -915,6 +929,7 @@ try {
 | `http-fetch` | No | — |
 | `date-time` | No | — |
 | `web-search` | No | — |
+| `web-read` | No | `url` (public addresses only) |
 
 ---
 
@@ -1146,7 +1161,8 @@ app.agent('data-fetcher', {
 | `file-write` | Yes | Yes | Yes | — |
 | `shell-exec` | Yes | No (returns exit code) | Yes | — |
 | `date-time` | No | No | Yes | — |
-| `web-search` | No | No (returns empty) | Yes | — |
+| `web-search` | No | No (returns error object) | Yes | Off with `KERNOVA_SEARCH=off` |
+| `web-read` | No | No (returns error object) | Yes | — |
 | `json-parse` | No | No (returns error object) | Yes | — |
 | `math-eval` | No | No (returns error object) | Yes | — |
 | `regex-match` | No | No (returns error object) | Yes | — |

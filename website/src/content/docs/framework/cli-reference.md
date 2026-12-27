@@ -73,6 +73,7 @@ In full-stack mode, this starts both the Next.js frontend and the agent backend 
   ✓ agents   ready in 2.6s  ·  1 agent · 1 tool · sqlite memory · skill clear-writing
   ✓ app      ready in 1.5s  ·  Next.js 16.5.3 · Turbopack
   ▲ models   no AI keys: keyless free models (weak, not private)  ·  a free key: kernova models free
+  ✓ free     1,240 requests, 2.1M tokens this month: about $6.30 saved
 
   ╭────────────────────────────────────────────────────────╮
   │  App       http://localhost:3000                       │
@@ -81,7 +82,7 @@ In full-stack mode, this starts both the Next.js frontend and the agent backend 
   │  Agents    http://localhost:3000/api/agents/assistant  │
   │  Health    http://127.0.0.1:4555/health                │
   ╰────────────────────────────────────────────────────────╯
-  press o open in browser  ·  r restart agents  ·  c clear  ·  q quit
+  press o open in browser  ·  r restart agents  ·  f free models  ·  c clear  ·  q quit
 
   22:42:30 app    │ ○ Compiling /chat ...
   22:42:41 app    │ GET /chat 200 in 1000ms
@@ -91,7 +92,8 @@ In full-stack mode, this starts both the Next.js frontend and the agent backend 
 - **The startup details are summed up, not repeated.** The agent server's route list and counts, and Next.js's own address lines, are read into the status lines and the box. `--verbose` shows them as they come.
 - **When you save an agent file**, the agents restart on their own and say so: `◌ agents reloading (agents/assistant.agent.ts changed)`, then `✓ agents reloaded in 2.2s`.
 - **If the agent server doesn't start**, you see everything it printed, then `✗ agents could not start`.
-- **Keys** (in a terminal): `o` opens the app in your browser, `r` restarts the agents, `c` clears the screen and shows the links again, and `q` or Ctrl+C stops both servers.
+- **What the free models saved:** the `free` line shows this month's free requests and tokens, and what they would have cost on a paid model (about $3 per million tokens). It appears once the app has used free models; `f` shows it again at any time.
+- **Keys** (in a terminal): `o` opens the app in your browser, `r` restarts the agents, `f` shows what the free models saved this month, `c` clears the screen and shows the links again, and `q` or Ctrl+C stops both servers.
 - **Colour** turns off when the output isn't a terminal or `NO_COLOR` is set. `FORCE_COLOR=1` turns it on.
 
 ### `kernova build`

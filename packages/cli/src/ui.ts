@@ -79,6 +79,8 @@ export function printHelp(): void {
     skill add <source>  Install skills from a folder, git URL or GitHub link, after review
     doctor              Test every configured AI provider
     models free         The free models this project can use, in the order they're tried
+    free                Free models for Claude Code, Cursor and OpenAI/Ollama tools, at
+                          http://127.0.0.1:4141 (no project needed)
     connect freellmapi  Use free models from a running FreeLLMAPI (desktop app or server)
 
   Build & deploy:

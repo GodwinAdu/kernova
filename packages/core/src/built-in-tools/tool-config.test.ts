@@ -35,13 +35,26 @@ describe('BuiltInToolRegistry - enable/disable configuration', () => {
     expect(registry.isEnabled('code-eval')).toBe(false);
   });
 
-  it('offers web-search only when a search provider is configured', () => {
-    expect(new BuiltInToolRegistry().getTools().some((t) => t.id === 'web-search')).toBe(false);
+  it('offers web-search with the free search by default, or the app\'s own provider, and web-read', () => {
+    const tools = new BuiltInToolRegistry().getTools();
+    expect(tools.some((t) => t.id === 'web-search')).toBe(true);
+    expect(tools.some((t) => t.id === 'web-read')).toBe(true);
 
     const withProvider = new BuiltInToolRegistry({
       webSearchProvider: { search: async () => [] },
     });
     expect(withProvider.getTools().some((t) => t.id === 'web-search')).toBe(true);
+  });
+
+  it('turns web-search off with webSearchProvider: false or KERNOVA_SEARCH=off', () => {
+    expect(new BuiltInToolRegistry({ webSearchProvider: false }).getTools().some((t) => t.id === 'web-search')).toBe(false);
+    const before = process.env.KERNOVA_SEARCH;
+    process.env.KERNOVA_SEARCH = 'off';
+    try {
+      expect(new BuiltInToolRegistry().getTools().some((t) => t.id === 'web-search')).toBe(false);
+    } finally {
+      if (before === undefined) delete process.env.KERNOVA_SEARCH; else process.env.KERNOVA_SEARCH = before;
+    }
   });
 
   it('restricts tools to only those in the enabled whitelist', () => {

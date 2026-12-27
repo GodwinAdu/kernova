@@ -64,7 +64,7 @@ export { DEFAULT_LOOP_CONFIG } from './agent-loop/index.js';
 export { ContextEngine } from './context/context-engine.js';
 
 export { ModelRouter } from './models/model-router.js';
-export type { ModelRouterConfig, EmbeddingConfig } from './models/model-router.js';
+export type { ModelRouterConfig, EmbeddingConfig, FreeReport } from './models/model-router.js';
 export { CooldownTracker, ModelFailoverError, classifyModelError, describeExhaustion } from './models/failover.js';
 export type { ModelTarget, FailureKind, ModelFailure, FailoverAttempt } from './models/failover.js';
 export {
@@ -313,6 +313,9 @@ export type { BuiltInToolConfig, HttpFetchOptions } from './built-in-tools/index
 export { SandboxViolationError } from './built-in-tools/sandbox-error.js';
 export { createWebSearchTool, StubSearchProvider } from './built-in-tools/web-search.js';
 export type { WebSearchProvider, SearchResult } from './built-in-tools/web-search.js';
+export { FreeSearch, createFreeSearch, FREE_SEARCH_PROVIDERS } from './built-in-tools/free-search.js';
+export type { FreeSearchOptions, FreeSearchProviderInfo } from './built-in-tools/free-search.js';
+export { createWebReadTool, htmlToText } from './built-in-tools/web-read.js';
 
 // Agent Skills (agentskills.io): SKILL.md folders, loaded on demand
 export {
@@ -349,6 +352,8 @@ export type { TriggerStoreConfig } from './triggers/trigger-store.js';
 
 export { AgentGateway } from './gateway/index.js';
 export type { GatewayConfig, GatewayAuthConfig } from './gateway/index.js';
+export { ModelApi, isModelApiPath, MODEL_API_PREFIX, MODEL_API_FORMATS } from './gateway/model-api/index.js';
+export type { ModelApiOptions, ModelApiRequest, ModelApiFormat } from './gateway/model-api/index.js';
 
 export { HotReloader } from './hot-reload/index.js';
 export type { HotReloaderConfig } from './hot-reload/index.js';
@@ -374,7 +379,7 @@ export type { PermissionCheck, PermissionResult, Role } from './identity/permiss
 export { SessionManager } from './identity/session-manager.js';
 export type { Session, CreateSessionOptions } from './identity/session-manager.js';
 
-export { BudgetManager, BudgetExceededError, InMemoryBudgetStore, SqliteBudgetStore } from './governance/budget-manager.js';
+export { BudgetManager, BudgetExceededError, InMemoryBudgetStore, SqliteBudgetStore, estimateCostUsd } from './governance/budget-manager.js';
 export type { BudgetConfig, IdentityBudget, UsageRecord, BudgetCheckResult, BudgetReservation, BudgetStore, BudgetTotals, BudgetManagerOptions } from './governance/budget-manager.js';
 
 export * from './utils.js';

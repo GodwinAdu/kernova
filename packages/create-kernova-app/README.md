@@ -78,8 +78,8 @@ npx create-kernova-app my-app --template multi-agent --next
 
 | Template | Agents | Extras |
 |----------|--------|--------|
-| `default` / `minimal` | `assistant` | `web-search` tool |
-| `multi-agent` | `support`, `researcher` | `search-kb` and `web-search` tools, plus a team in `agents/teams/` |
+| `default` / `minimal` | `assistant` | built-in `web-search` and `web-read` (free, no key) |
+| `multi-agent` | `support`, `researcher` | a `search-kb` tool and the built-in web tools, plus a team in `agents/teams/` |
 
 ## What you get
 
@@ -93,8 +93,7 @@ my-app/
 │   └── globals.css
 ├── agents/
 │   ├── assistant.agent.ts    # → POST /api/agents/assistant
-│   └── tools/
-│       └── web-search.ts
+│   └── tools/                # your own tools (web search is built in)
 ├── memory/
 │   └── conversations.ts
 ├── kernova.config.ts

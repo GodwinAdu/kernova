@@ -119,6 +119,14 @@ kernova models free                    # your chain, today's use, and which keys
 kernova models free --profile tools    # the chain for agents with tools
 ```
 
+### See what you saved
+
+Kernova counts what the free models answer, and what it would have cost on a paid model (about $3 per million tokens):
+
+- **`kernova dev`** shows it as you work: `✓ free  1,240 requests, 2.1M tokens this month: about $6.30 saved`. Press `f` to see it again.
+- **Studio** has a Free Models page: the month's total, and each model's use against its free limit.
+- **`GET /free-models`** on your app returns it as JSON, for your own dashboard. In code, `kernel.models.freeReport()`.
+
 ## Free and paid together
 
 Free models are not all-or-nothing:
@@ -135,7 +143,26 @@ export default defineConfig({
 - **Free as the backup:** the paid model answers; when it's down or out of quota, the free models do.
 - **Free for the simple agents:** give a triage or summary agent `model: 'free:fast'`, and keep the paid model for the agent that needs it.
 - **Free for everything else:** embeddings, transcription (Groq, Cloudflare Whisper), speech (Gemini) and images (Cloudflare FLUX) have free options too.
-- **Free models in your other tools:** with the [model API](/guides/gateway/#model-api-the-apps-models-for-other-tools) turned on, Claude Code, an OpenAI SDK or an Ollama client can use your app's free chain.
+- **Free models in your other tools:** `kernova free` gives Claude Code, Cursor, an OpenAI SDK or an Ollama client free models at `http://127.0.0.1:4141`, with no project ([`kernova free`](/api/cli/#kernova-free)). Inside an app, the [model API](/guides/gateway/#model-api-the-apps-models-for-other-tools) does the same with the app's chain.
+
+## Free web search
+
+A free model knows only what it learned in training. Agents also get the web for free:
+
+```typescript
+export default defineAgent({
+  name: 'Researcher',
+  model: 'free',
+  instructions: 'Search the web, read the best sources, and answer with links to them.',
+  tools: ['web-search', 'web-read'],
+});
+```
+
+- **`web-search` works with no key.** It uses the search services you have keys for (Tavily, Exa, Linkup, Brave, your own SearXNG), then keyless ones (Keenable, and Parallel while developing). When one runs out, the next answers.
+- **`web-read` reads a page as clean text.** It runs on your app, so it costs nothing and sends the page nowhere else.
+- **A free key gives more searches:** `TAVILY_API_KEY` (1,000 a month) or `EXA_API_KEY`.
+
+The [Built-in Tools guide](/guides/built-in-tools/#tool-web-search) lists every service and setting.
 
 ## Honest limits
 
@@ -145,6 +172,7 @@ Free tiers are free because they're limited:
 - **Free tiers may keep your prompts.** On Gemini's free tier, Google may use prompts to improve its products and people may read them. Some OpenRouter hosts log prompts. Don't send private data to free models.
 - **Keyless models are for development only.** LLM7 has a small daily allowance per internet address; AI Horde runs on volunteers' machines and can queue for minutes. Both are off in production unless you name them in `KERNOVA_FREE_ALLOW`.
 - **Free models change.** A model can leave a free tier. The signed list keeps your app's chain current.
+- **Searches go to a search service.** The query, not the conversation, is sent to the service that answers it.
 
 ## Next
 

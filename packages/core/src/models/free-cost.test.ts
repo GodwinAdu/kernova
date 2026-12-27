@@ -71,3 +71,24 @@ describe('the cost of free models', () => {
     expect(budgets.check('user-1').allowed).toBe(false);
   });
 });
+
+describe('what the free models saved', () => {
+  it('reports this month\'s free use and its value on a paid model', async () => {
+    const free = router({ default: { provider: 'free', model: 'fast' } });
+    await free.complete(hi);
+    await free.complete(hi);
+    // A paid answer isn't counted
+    await free.complete({ ...hi, provider: 'openai', model: 'gpt' });
+
+    const report = free.freeReport();
+    expect(report.month).toBe(new Date().toISOString().slice(0, 7));
+    expect(report.requests).toBe(2);
+    expect(report.tokens).toBe(2_000_000);
+    expect(report.savedUsd).toBeCloseTo(estimateCostUsd(2_000_000));
+    expect(report.costPerMillionTokens).toBeCloseTo(estimateCostUsd(1_000_000));
+    // Only models this app can use, Groq's here, with their own counts
+    expect(report.models.length).toBeGreaterThan(0);
+    expect(report.models.every(m => m.provider === 'groq')).toBe(true);
+    expect(report.models.reduce((sum, m) => sum + (m.sharedLimits ? 0 : m.month.requests), 0)).toBeLessThanOrEqual(2);
+  });
+});
