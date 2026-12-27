@@ -221,8 +221,15 @@ export function describeExhaustion(attempts: FailoverAttempt[]): string {
   const lines = attempts.map(a => `${label(a)}: ${a.skipped ? `skipped, ${KIND_TEXT[a.kind]}` : KIND_TEXT[a.kind]} (${shorten(a.message, 160)})`);
   const waits = attempts.map(a => a.pausedForMs).filter((ms): ms is number => typeof ms === 'number' && ms > 0);
   const hint = waits.length ? ` Try again in about ${formatDuration(Math.min(...waits))}.` : '';
-  return `All ${attempts.length} models failed. ${lines.join('; ')}.${hint}`;
+  const keyless = attempts.length > 0 && attempts.every(a => KEYLESS.has(a.provider)) ? ` ${KEYLESS_HINT}` : '';
+  return `All ${attempts.length} models failed. ${lines.join('; ')}.${hint}${keyless}`;
 }
+
+/** Providers that answer with no key: a small allowance per internet address, or a queue */
+const KEYLESS = new Set(['llm7', 'aihorde']);
+
+/** What to do when only the keyless free models were there to try */
+export const KEYLESS_HINT = 'Only the keyless free models were available, and they are shared and limited. For steady answers, add a free key to .env.local (GROQ_API_KEY or GEMINI_API_KEY): `kernova models free` lists them.';
 
 const KIND_TEXT: Record<FailureKind, string> = {
   auth: 'API key rejected',

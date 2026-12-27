@@ -388,7 +388,9 @@ export class OpenAICompatibleProvider implements ModelProvider {
 
     const model = request.model || this.defaultModel;
 
-    // The timeout covers getting a response; the stream itself may run longer
+    // The timeout covers the wait for the answer's first event; the stream itself may run longer.
+    // A server can answer at once and then send only keep-alive comments (AI Horde does while a
+    // request waits in its queue), so the headers alone don't end the wait
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), this.timeoutMs);
     let response: Response;
@@ -399,15 +401,18 @@ export class OpenAICompatibleProvider implements ModelProvider {
         body: JSON.stringify(this.buildBody(request, model, true)),
         signal: controller.signal,
       }, this.maxRetries);
-    } finally {
+    } catch (error) {
       clearTimeout(timeout);
+      throw error;
     }
 
     if (!response.ok) {
+      clearTimeout(timeout);
       throw await apiError(`${this.name} streaming error`, response);
     }
 
     if (!response.body) {
+      clearTimeout(timeout);
       throw new Error('No response body for streaming');
     }
 
@@ -416,7 +421,27 @@ export class OpenAICompatibleProvider implements ModelProvider {
     let usage: TokenUsage | undefined;
     let reasoning = '';
 
-    for await (const data of readSSE(response.body)) {
+    let waiting = true;
+    const events = (async function* (body: ReadableStream<Uint8Array>, name: string, ms: number) {
+      try {
+        for await (const data of readSSE(body)) {
+          if (waiting) {
+            waiting = false;
+            clearTimeout(timeout);
+          }
+          yield data;
+        }
+      } catch (error) {
+        if (waiting && controller.signal.aborted) {
+          throw Object.assign(new Error(`${name} sent no answer within ${Math.round(ms / 1000)}s (timed out)`), { name: 'TimeoutError' });
+        }
+        throw error;
+      } finally {
+        clearTimeout(timeout);
+      }
+    })(response.body, this.name, this.timeoutMs);
+
+    for await (const data of events) {
       if (data === '[DONE]') break;
 
       let parsed: StreamDelta;

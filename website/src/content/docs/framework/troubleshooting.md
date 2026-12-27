@@ -127,6 +127,36 @@ kernova dev --agent-port 4556
 
 ---
 
+### The chat doesn't answer, with no API keys (free models)
+
+**Cause:** With no AI keys, the app answers with the keyless free models, LLM7 and AI Horde, and both are shared:
+- **LLM7** gives each internet address a small daily allowance. Once it is used up, LLM7 refuses until the next day.
+- **AI Horde** runs on volunteers' machines, and an anonymous request waits in a queue that can be several minutes long.
+
+The terminal shows what happened under `agents`, for example `quota or billing limit reached (LLM7 … 429)`. Since 2.5.1:
+- the chat page shows the error;
+- a chat with tools falls back to AI Horde when LLM7 refuses;
+- the wait for AI Horde ends after 90 seconds.
+
+**Fix:** add a free key from a provider with a real free tier to `.env.local`, then restart `kernova dev`:
+
+```bash
+GROQ_API_KEY=gsk_...       # https://console.groq.com/keys
+GEMINI_API_KEY=AI...       # https://aistudio.google.com/apikey
+```
+
+`kernova models free` lists every free model the project can use, in the order they're tried.
+
+A chat page made before 2.5.1 doesn't show errors. To show them, take `error` from the hook and display it:
+
+```tsx
+const { messages, send, isStreaming, streamingContent, error } = useAgentStream('assistant');
+// …
+{error && !isStreaming && <p role="alert">The assistant couldn't answer: {error.message}</p>}
+```
+
+---
+
 ### Agent returns empty response or errors
 
 **Cause:** Usually the LLM call fails silently.

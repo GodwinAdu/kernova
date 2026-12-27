@@ -590,8 +590,9 @@ export const PROVIDER_CATALOG: Record<string, Omit<ProviderConfig, 'apiKey'>> = 
     baseUrl: 'https://oai.aihorde.net/v1',
     apiKeyEnv: 'AI_HORDE_API_KEY',
     defaultModel: 'koboldcpp/gemma-4-E4B-it',
-    // Requests wait in a queue for a volunteer's machine
-    timeoutMs: 180000,
+    // Requests wait in a queue for a volunteer's machine. 90s for the answer to start: a chat
+    // tries two Horde models, and a longer queue (often 5 minutes or more) is no use to someone waiting
+    timeoutMs: 90000,
     capabilities: {
       chat: true, embeddings: false, vision: false, toolCalling: false,
       structuredOutput: false, streaming: false, reasoning: false,
