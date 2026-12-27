@@ -11,8 +11,8 @@ import { mkdirSync } from 'node:fs';
 import { createServer as createHttpServer } from 'node:http';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import {
-  ApprovalManager, generateId, KernovaKernel, now, RateLimiter, setLongInterval, SkillLibrary, skillsPlugin, SKILL_TOOL_NAMES,
-  type LongTimer,
+  ApprovalManager, createFreeModeration, generateId, KernovaKernel, now, RateLimiter, setLongInterval, SkillLibrary, skillsPlugin,
+  SKILL_TOOL_NAMES, type LongTimer,
 } from '@kernova/core';
 import { loadConfig } from './load-config.js';
 import { discoverAgents } from './discover-agents.js';
@@ -25,7 +25,9 @@ import { parseInstructions, selectInstructions } from './dynamic-instructions.js
 import { createWebSocketServer } from './websocket.js';
 import { cronMatches, getNextCronTime } from './cron.js';
 import { matchesFilter, missedCronTimes, readLastCheck, writeLastCheck } from './trigger-schedule.js';
-import { discoverMiddleware, type DiscoveredMiddleware } from './middleware-pipeline.js';
+import { safetyFor, safetyMiddleware } from './safety.js';
+import { discoverMiddleware } from './middleware-pipeline.js';
+import type { MiddlewareDefinition } from '../types/middleware.js';
 import { prepareArguments, toJsonSchema as toolParametersSchema } from './tool-schema.js';
 import { createToolStore } from './tool-store.js';
 import type { ToolContext } from '../types/tool.js';
@@ -529,6 +531,19 @@ export async function createServer(options: ServerOptions = {}) {
     console.log(`  ✓ Middleware: ${allMiddleware.map(m => m.name).join(', ')}`);
   }
 
+  // Free safety checks (config.safety, or an agent's own): the first middleware of the agents that have them
+  const safetyAgents = agents.filter(a => safetyFor(a.definition.safety, config.safety));
+  const moderation = safetyAgents.length ? createFreeModeration() : undefined;
+  if (safetyAgents.length) {
+    console.log(moderation
+      ? `  ✓ Safety checks: ${safetyAgents.map(a => a.route).join(', ')} (${moderation.providers.join(', ')})`
+      : '  ⚠ Safety checks are on, but no key gives a free check: set GROQ_API_KEY (free), OPENAI_API_KEY or MISTRAL_API_KEY');
+  }
+  const pipelineFor = (agent: FrameworkAgentDef) => {
+    const safety = safetyFor(agent.safety, config.safety);
+    return [...(safety ? [safetyMiddleware(safety, moderation, kernel)] : []), ...middlewareFor(agent, allMiddleware)];
+  };
+
   // Per-agent budgets (defineAgent({ budget })), keyed by agent route
   // Monthly usage is saved in kernova-data, so limits hold across restarts
   const agentBudgets = new AgentBudgets(
@@ -594,7 +609,7 @@ export async function createServer(options: ServerOptions = {}) {
     : () => {};
 
   // Build route table
-  const routes: RouteHandler[] = buildRoutes(kernel, agents, tools, memories, config, agentRouteMap, apiKey, projectRoot, memoryProvider, conversationStore, memoryEngine, recallCache, generateEmbeddingCached, rateLimiter, allMiddleware, agentBudgets, approvals);
+  const routes: RouteHandler[] = buildRoutes(kernel, agents, tools, memories, config, agentRouteMap, apiKey, projectRoot, memoryProvider, conversationStore, memoryEngine, recallCache, generateEmbeddingCached, rateLimiter, pipelineFor, agentBudgets, approvals);
 
   // Create HTTP server
   const server = createHttpServer(async (req, res) => {
@@ -712,7 +727,7 @@ export async function createServer(options: ServerOptions = {}) {
 
           try {
             const { usage } = await kernel.models.measureUsage(() =>
-              runWithMiddleware(middlewareFor(defaultAgent.definition, allMiddleware), ctx, async (input) => {
+              runWithMiddleware(pipelineFor(defaultAgent.definition), ctx, async (input) => {
                 agentBudgets.begin(defaultAgent.route);
                 const result = await submitInContext(kernel, {
                   goal: input,
@@ -788,7 +803,8 @@ function buildRoutes(
   recallCache: RecallCache,
   generateEmbeddingCached: (text: string) => Promise<number[] | null>,
   rateLimiter: RateLimiter | null,
-  allMiddleware: DiscoveredMiddleware[],
+  /** An agent's middleware: the safety check first, when it has one, then middleware/ files */
+  pipelineFor: (agent: FrameworkAgentDef) => MiddlewareDefinition[],
   agentBudgets: AgentBudgets,
   approvals: ApprovalManager,
 ): RouteHandler[] {
@@ -801,7 +817,7 @@ function buildRoutes(
     embed: generateEmbeddingCached,
     recallCache,
   });
-  const agentMiddleware = new Map(agents.map(a => [a.route, middlewareFor(a.definition, allMiddleware)]));
+  const agentMiddleware = new Map(agents.map(a => [a.route, pipelineFor(a.definition)]));
 
   const reject = (res: ServerResponse, status: number, error: string) => {
     if (res.headersSent) console.error(`  [request] ${error}`);

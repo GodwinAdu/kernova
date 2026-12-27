@@ -285,3 +285,23 @@ reflection: { enabled: true, threshold: 0.7, maxAttempts: 2 }
 ```
 
 Self-reflection: after each answer, an extra model call grades it and answers scoring below `threshold` are regenerated (up to `maxAttempts` times). Off by default, because it adds at least one model call per answer. An agent can turn it on or off for itself with its own `reflection` field. Streaming answers (`/agents/:name/stream` without tool calls) aren't graded.
+
+### `safety`
+
+```typescript
+safety: true
+// or
+safety: { input: true, output: true, categories: ['hate', 'harassment'], message: 'Please keep it friendly.', onError: 'allow' }
+```
+
+Free safety checks for every agent. What users send is checked for sexual content (and any involving minors), hate, harassment, self-harm, violence and illicit activity; a flagged message is refused with `400` and `message`, before the agent runs. Off by default. An agent's own `safety` field overrides it (`false` turns it off for that agent).
+
+| Option | Default | |
+|---|---|---|
+| `input` | `true` | Check what users send |
+| `output` | `false` | Check answers too; a flagged answer is replaced by `outputMessage`. Streamed answers are already sent, so only answers that aren't streamed are checked |
+| `categories` | all | Which of `sexual`, `sexual/minors`, `hate`, `harassment`, `self-harm`, `violence`, `illicit` count |
+| `message`, `outputMessage` | a plain notice | What the user sees |
+| `onError` | `'allow'` | When no check service answers: `'allow'` lets the message through (logged once), `'block'` refuses it with `503` |
+
+The checks are free with any of these keys, tried in this order: `OPENAI_API_KEY` (OpenAI's moderation endpoint costs nothing), `MISTRAL_API_KEY` (Mistral's moderation is listed as free), `GROQ_API_KEY` (Groq's `gpt-oss-safeguard-20b` safety model, on its free tier). Each refusal is a `governance.safety.flagged` event with the agent, the categories and the service, never the text. In code: `createFreeModeration().check(text)` from `@kernova/core`.

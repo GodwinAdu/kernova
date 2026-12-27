@@ -384,3 +384,7 @@ export type { BudgetConfig, IdentityBudget, UsageRecord, BudgetCheckResult, Budg
 
 export * from './utils.js';
 export { ValidationError, QueueFullError, ConnectorError } from './errors.js';
+
+// Free safety checks (moderation) over the services the app has keys for
+export { FreeModeration, createFreeModeration, parseSafeguard, SAFETY_CATEGORIES } from './safety/free-moderation.js';
+export type { SafetyCategory, ModerationResult, FreeModerationOptions } from './safety/free-moderation.js';
