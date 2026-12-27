@@ -34,8 +34,19 @@ export interface TriggerDefinition {
   priority?: 'critical' | 'high' | 'medium' | 'low';
   /** Minimum ms between trigger firings (prevent spam) */
   cooldown?: number;
-  /** Only fire if event data matches these conditions */
+  /**
+   * Only fire for events whose data matches: every key must be equal, a list means any of its
+   * values, and a key may be a path ("sender.id"). For event triggers only.
+   *   filter: { channelType: 'whatsapp' }
+   *   filter: { severity: ['error', 'critical'] }
+   */
   filter?: Record<string, unknown>;
+  /**
+   * For a schedule (cron) trigger: when times passed while the app was stopped, run once at start
+   * to make up for them. Missed times are always logged and sent as a `scheduler.job.missed` event;
+   * without catchUp they are not run.
+   */
+  catchUp?: boolean;
   /** Whether this trigger is enabled */
   enabled?: boolean;
   /**

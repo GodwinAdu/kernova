@@ -551,7 +551,8 @@ describe('ModelRouter', () => {
       await router.complete({ model: '', messages: user('a') });
       await router.complete({ model: '', messages: user('b') });
     });
-    expect(usage).toEqual({ promptTokens: 20, completionTokens: 10, totalTokens: 30, cachedTokens: 16, reasoningTokens: 6 });
+    // No cost from the provider: estimated from the tokens ($3 per million)
+    expect(usage).toEqual({ promptTokens: 20, completionTokens: 10, totalTokens: 30, cachedTokens: 16, reasoningTokens: 6, estimatedCostUsd: 0.00009 });
     expect(router.getUsageStats().usage).toMatchObject({ cachedTokens: 16, reasoningTokens: 6 });
   });
 });

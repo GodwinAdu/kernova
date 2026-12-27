@@ -35,6 +35,7 @@ import type {
 } from './provider.js';
 import { EventBus } from '../events/event-bus.js';
 import { generateId, now } from '../utils.js';
+import { estimateCostUsd } from '../governance/budget-manager.js';
 import {
   classifyModelError,
   CooldownTracker,
@@ -358,7 +359,10 @@ export class ModelRouter {
   private async answerFrom(target: Candidate, request: CompletionRequest, purpose: ModelPurpose | undefined): Promise<CompletionResponse> {
     const provider = this.requireProvider(target.provider);
     const answer = await this.countedFree(target, () => provider.complete(this.requestFor(request, target)));
-    if (target.free) this.freeUsage.recordTokens(target.free, answer.usage.totalTokens);
+    if (target.free) {
+      this.freeUsage.recordTokens(target.free, answer.usage.totalTokens);
+      answer.usage.estimatedCostUsd = 0;
+    }
     const response = this.rescued(request, answer, true);
     this.freeAnswered(target, request, { latencyMs: answer.metadata.latencyMs, completionTokens: answer.usage.completionTokens });
     this.cooldowns.succeeded(target);
@@ -406,7 +410,11 @@ export class ModelRouter {
       try {
         const answer = await this.countedFree(target, () => provider.complete(this.requestFor(request, target)));
         // Counted before the rescue: a broken answer used its tokens too
-        if (target.free) this.freeUsage.recordTokens(target.free, answer.usage.totalTokens);
+        if (target.free) {
+          this.freeUsage.recordTokens(target.free, answer.usage.totalTokens);
+          // A free tier's answer costs nothing: budgets count it as $0, not as an estimate
+          answer.usage.estimatedCostUsd = 0;
+        }
         const response = this.rescued(request, answer, true);
         this.freeAnswered(target, request, { latencyMs: answer.metadata.latencyMs, completionTokens: answer.usage.completionTokens });
         this.cooldowns.succeeded(target);
@@ -482,7 +490,7 @@ export class ModelRouter {
       const provider = this.providers.get(target.provider)!;
       let started = false;
       try {
-        const from = this.streamFrom(provider, this.requestFor(request, target), purpose);
+        const from = this.streamFrom(provider, this.requestFor(request, target), purpose, Boolean(target.free));
         // Counted inside the rescue, so a broken answer's tokens are counted too
         const counted = target.free ? this.countedFreeStream(target, from, request) : from;
         for await (const chunk of this.rescuedStream(request, counted, true)) {
@@ -607,13 +615,15 @@ export class ModelRouter {
     provider: ModelProvider,
     fullRequest: CompletionRequest,
     purpose?: ModelPurpose,
+    free = false,
   ): AsyncGenerator<StreamChunk> {
     if (provider.stream) {
       for await (const chunk of provider.stream(fullRequest)) {
         // Track usage from the final chunk before handing it on
         if (chunk.done) {
+          if (free && chunk.usage) chunk.usage.estimatedCostUsd = 0;
           this.recordUsage(
-            chunk.usage ?? { promptTokens: 0, completionTokens: 0, totalTokens: 0 },
+            chunk.usage ?? { promptTokens: 0, completionTokens: 0, totalTokens: 0, ...(free && { estimatedCostUsd: 0 }) },
             chunk.provider ?? provider.id,
             chunk.model ?? fullRequest.model,
             purpose,
@@ -626,6 +636,7 @@ export class ModelRouter {
 
     // Fallback: simulate streaming with complete()
     const response = await provider.complete(fullRequest);
+    if (free) response.usage.estimatedCostUsd = 0;
     this.trackUsage(response, purpose);
 
     if (response.reasoning) {
@@ -1194,9 +1205,9 @@ export class ModelRouter {
       for (const key of ['cachedTokens', 'cacheWriteTokens', 'reasoningTokens'] as const) {
         if (usage[key]) totals[key] = (totals[key] ?? 0) + usage[key]!;
       }
-      if (usage.estimatedCostUsd) {
-        totals.estimatedCostUsd = (totals.estimatedCostUsd || 0) + usage.estimatedCostUsd;
-      }
+      // Each call's cost: the provider's figure, $0 for a free tier, or an estimate from its
+      // tokens, so a budget over calls of both kinds counts each one right
+      totals.estimatedCostUsd = (totals.estimatedCostUsd ?? 0) + (usage.estimatedCostUsd ?? estimateCostUsd(usage.totalTokens));
     }
 
     this.emitEvent('model.completed', {

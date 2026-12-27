@@ -29,7 +29,19 @@ export default defineAgent({
 });
 ```
 
-`schedule: '0 9 * * *'` on its own runs the agent's described task at that time. Times are checked every minute while the app runs; a time that passes while it's stopped is skipped. For jobs that must notice missed runs, use the kernel's scheduler (`kernel.scheduler.register()`), which saves its jobs and reports each missed run as a `scheduler.job.missed` event.
+`schedule: '0 9 * * *'` on its own runs the agent's described task at that time. Times are checked every minute while the app runs.
+
+### Missed runs
+
+Kernova notes each check in `kernova-data/trigger-schedule.json`. When the app starts again, every scheduled time that passed while it was stopped (up to a week back) is reported: a line in the log and a `scheduler.job.missed` [event](/concepts/events/) with the trigger's name, how many runs were missed and the last missed time. Missed runs aren't made up unless you ask, with `catchUp`:
+
+```typescript
+schedule: [
+  { cron: '0 9 * * *', goal: 'Summarise yesterday’s sales', catchUp: true },
+],
+```
+
+With `catchUp: true`, the task runs once at start, however many times were missed, so a report that was due while the server was down still arrives.
 
 ## Triggers
 
@@ -48,13 +60,32 @@ export default defineTrigger({
 });
 ```
 
-`event` can also be a time: a cron expression (`'0 9 * * *'`) or an interval (`'schedule.5m'`).
+`event` can also be a time: a cron expression (`'0 9 * * *'`) or an interval (`'schedule.5m'`). A cron trigger takes `catchUp` too.
+
+### Filters
+
+`filter` picks which events start a run, by the event's data. Every key must match; a list means any of its values; a key can be a path:
+
+```typescript
+export default defineTrigger({
+  name: 'whatsapp-support',
+  event: 'channel.message.received',
+  filter: { channelType: 'whatsapp' },            // only WhatsApp messages
+  agent: 'support',
+  goal: 'Answer the new WhatsApp message',
+});
+
+// filter: { severity: ['error', 'critical'] }     any of these
+// filter: { 'sender.id': 'user_42' }              a value inside the data
+```
+
+An event that doesn't match is ignored and doesn't start the cooldown. Filters apply to event triggers only.
 
 - **`cooldown`** stops a burst of events from starting a burst of runs. A trigger also doesn't fire again while its last run is still going, so it can't set itself off.
 - **`when`** is checked each time the trigger would fire. Return `false` to skip that run (outside working hours, or while a setting is off); skipped runs cost nothing.
 - **`enabled: false`** switches a trigger off.
 
-Triggers can also be written on the agent itself (`triggers: [{ event, goal }]`), next to its schedule.
+Triggers can also be written on the agent itself (`triggers: [{ event, goal, filter }]`), next to its schedule.
 
 ## Kept in check
 

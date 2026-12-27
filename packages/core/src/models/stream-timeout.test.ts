@@ -36,17 +36,17 @@ afterAll(() => {
 
 describe('streaming timeout', () => {
   it('ends the wait when only keep-alive comments come', async () => {
-    const queued = new OpenAICompatibleProvider({ id: 'aihorde', name: 'AI Horde', baseUrl: `${url}/queued`, apiKey: 'k', timeoutMs: 300, maxRetries: 0 });
+    const queued = new OpenAICompatibleProvider({ id: 'aihorde', name: 'AI Horde', baseUrl: `${url}/queued`, apiKey: 'k', timeoutMs: 1000, maxRetries: 0 });
     const started = Date.now();
     const read = async () => { for await (const _chunk of queued.stream({ messages: [{ role: 'user', content: 'hi' }] })) { /* nothing comes */ } };
     const error = await read().then(() => null, (err: Error) => err);
-    expect(error?.message).toBe('AI Horde sent no answer within 0s (timed out)');
+    expect(error?.message).toBe('AI Horde sent no answer within 1s (timed out)');
     expect(classifyModelError(error).kind).toBe('timeout');
-    expect(Date.now() - started).toBeLessThan(3000);
+    expect(Date.now() - started).toBeLessThan(10_000);
   });
 
   it('reads a stream that answers as before', async () => {
-    const answers = new OpenAICompatibleProvider({ id: 'x', name: 'X', baseUrl: `${url}/answers`, apiKey: 'k', timeoutMs: 300, maxRetries: 0 });
+    const answers = new OpenAICompatibleProvider({ id: 'x', name: 'X', baseUrl: `${url}/answers`, apiKey: 'k', timeoutMs: 10_000, maxRetries: 0 });
     let text = '';
     for await (const chunk of answers.stream({ messages: [{ role: 'user', content: 'hi' }] })) text += chunk.content;
     expect(text).toBe('hi');

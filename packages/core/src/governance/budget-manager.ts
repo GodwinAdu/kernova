@@ -123,6 +123,11 @@ export const GLOBAL = '*';
 /** Average cost per 1M tokens (rough estimate for budgeting) */
 const DEFAULT_COST_PER_MILLION_TOKENS = 3.00; // $3/1M tokens average
 
+/** The cost of a call whose provider gave none: about $3 per million tokens */
+export function estimateCostUsd(tokens: number): number {
+  return (tokens / 1_000_000) * DEFAULT_COST_PER_MILLION_TOKENS;
+}
+
 const ZERO: BudgetTotals = { tokens: 0, costUsd: 0, requests: 0 };
 
 export class InMemoryBudgetStore implements BudgetStore {
@@ -311,11 +316,12 @@ export class BudgetManager {
 
   /**
    * Record usage after an LLM call completes.
-   * Call this AFTER the model responds. Without a cost, it is estimated from the tokens.
+   * Call this AFTER the model responds. Without a cost, it is estimated from the tokens; a cost of
+   * 0 (free models) is kept as 0.
    */
   record(identityId: KernovaId, tokens: number, costUsd?: number): void {
     const timestamp = this.clock();
-    const cost = costUsd && costUsd > 0 ? costUsd : (tokens / 1_000_000) * DEFAULT_COST_PER_MILLION_TOKENS;
+    const cost = costUsd !== undefined && costUsd >= 0 ? costUsd : estimateCostUsd(tokens);
     const { hour, day } = periodsAt(timestamp);
     this.pruneOnce(timestamp);
     const totals = { tokens, costUsd: cost, requests: 1 };

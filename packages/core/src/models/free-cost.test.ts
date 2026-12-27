@@ -1,0 +1,73 @@
+/**
+ * A free tier's answer costs nothing, so budgets count it as $0. A paid model's answer without
+ * a cost from its provider is still estimated from its tokens.
+ */
+import { describe, expect, it } from 'vitest';
+import type { CompletionRequest, CompletionResponse, StreamChunk } from '@kernova/types';
+import type { ModelProvider } from './provider.js';
+import { ModelRouter } from './model-router.js';
+import { CooldownTracker } from './failover.js';
+import { BudgetManager, estimateCostUsd } from '../governance/budget-manager.js';
+import { EventBus } from '../events/event-bus.js';
+
+const usage = { promptTokens: 600_000, completionTokens: 400_000, totalTokens: 1_000_000 };
+
+function provider(id: string): ModelProvider {
+  return {
+    id,
+    name: id,
+    isAvailable: () => true,
+    async complete(request): Promise<CompletionResponse> {
+      return { content: 'hi', provider: id, model: request.model, usage: { ...usage }, metadata: { latencyMs: 1, finishReason: 'stop' } };
+    },
+    async *stream(request): AsyncGenerator<StreamChunk> {
+      yield { content: 'hi', done: false, provider: id, model: request.model };
+      yield { content: '', done: true, provider: id, model: request.model, usage: { ...usage } };
+    },
+  } as ModelProvider;
+}
+
+const router = (routing: ConstructorParameters<typeof ModelRouter>[0]['routing']) => new ModelRouter({
+  routing,
+  providers: [provider('groq'), provider('openai')],
+  cooldowns: new CooldownTracker(() => 1_000_000),
+  explore: false,
+  recoveryChecks: false,
+});
+
+const hi: CompletionRequest = { model: '', messages: [{ role: 'user', content: 'hi' }] };
+
+describe('the cost of free models', () => {
+  it('is $0 for a free answer, streamed or not, and estimated for a paid one', async () => {
+    const free = router({ default: { provider: 'free', model: 'fast' } });
+    const answered = await free.measureUsage(() => free.complete(hi));
+    expect(answered.result.usage.estimatedCostUsd).toBe(0);
+    expect(answered.usage.estimatedCostUsd).toBe(0);
+
+    const streamed = await free.measureUsage(async () => { for await (const _ of free.stream(hi)) { /* read it all */ } });
+    expect(streamed.usage.estimatedCostUsd).toBe(0);
+
+    const paid = router({ default: { provider: 'openai', model: 'gpt' } });
+    const bill = await paid.measureUsage(() => paid.complete(hi));
+    expect(bill.usage.estimatedCostUsd).toBeCloseTo(estimateCostUsd(1_000_000));
+  });
+
+  it('adds up free and paid calls each at its own cost', async () => {
+    const mixed = router({ default: { provider: 'openai', model: 'gpt' } });
+    const both = await mixed.measureUsage(async () => {
+      await mixed.complete(hi);
+      await mixed.complete({ ...hi, provider: 'free', model: 'fast' });
+    });
+    expect(both.usage.totalTokens).toBe(2_000_000);
+    expect(both.usage.estimatedCostUsd).toBeCloseTo(3);
+  });
+
+  it('keeps a budget at $0 for free calls', () => {
+    const budgets = new BudgetManager(new EventBus());
+    budgets.setGlobalBudget({ maxCostUsd: 1 });
+    budgets.record('user-1', 1_000_000, 0);
+    expect(budgets.check('user-1').allowed).toBe(true);
+    budgets.record('user-1', 1_000_000);
+    expect(budgets.check('user-1').allowed).toBe(false);
+  });
+});
