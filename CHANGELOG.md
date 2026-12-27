@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **`kernova free connect`: set up your coding tools in one step** (`@kernova/cli`). It finds Claude Code, Continue, OpenCode, Aider and the Cline CLI on your computer, asks which to connect, and writes only the settings each needs to use `kernova free`. Every earlier value is kept, so `kernova free disconnect` puts each setting back (a setting changed since is left alone); files are also copied to `~/.kernova/free/backups/`. `kernova free status` shows what is connected and whether the server is running, and `kernova free run claude` (or `aider`) starts one session on the free models without changing any settings, starting the server for it if needed. `kernova free` lists the connected tools when it starts.
 - **`free:vision`** (`@kernova/core`). A free profile with only models that see images, strongest first, for agents that read photos, receipts and screenshots: every request stays on those models, also when the image arrives as a link or through a tool rather than attached. With no key that gives such a model (Gemini, Cloudflare, OpenRouter, Z.ai), the error says images are needed.
 - **`kernova free`: free AI models for the tools you already use** (`@kernova/cli`). It serves Kernova's free chain on `http://127.0.0.1:4141` in the OpenAI, Anthropic, Gemini and Ollama APIs, so Claude Code (`ANTHROPIC_BASE_URL`), Cursor, OpenAI SDKs and Ollama clients answer with free models. No project is needed; keys come from the environment, `~/.kernova/.env` and the folder's `.env` files, and keyless models answer when there are none. It listens on this computer only and refuses requests from web pages; `--host` needs `--token`. `ModelApi` is now exported from `@kernova/core`.
 - **See what the free models saved** (`@kernova/core`, `@kernova/framework`, `@kernova/cli`, Studio). Kernova adds up the requests and tokens the free models answered this month and what they would have cost on a paid model (about $3 per million tokens):
@@ -28,6 +29,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Documentation
 
+- **New guide: Free Models in Your Tools.** Step-by-step setup of `kernova free` for Claude Code (including a permanent setting), Cursor, VS Code with Continue, the OpenAI, Anthropic, Ollama and Gemini SDKs (JavaScript and Python), and curl, with model names, a sample `/free-models` response, safe use from other machines, and troubleshooting.
 - **Core Concepts has six new pages,** and its pages are now in the order to learn them:
   - **The Kernel:** how a request becomes an answer.
   - **Models:** providers, chains and what the router adds.

@@ -145,6 +145,7 @@ export default defineConfig({
           items: [
 
             { label: 'Model Providers', slug: 'guides/providers' },
+            { label: 'Free Models in Your Tools', slug: 'guides/free-models-in-your-tools' },
             { label: 'Streaming', slug: 'guides/streaming' },
             { label: 'Mobile Apps (Expo)', slug: 'guides/expo' },
             { label: 'Building Agents', slug: 'guides/agents' },
