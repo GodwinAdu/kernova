@@ -52,6 +52,7 @@ kernova dev --port 4000
 kernova dev --agent-port 5000
 kernova dev --agents-only
 kernova dev --app-only
+kernova dev --verbose
 ```
 
 | Flag | Default | Description |
@@ -60,10 +61,38 @@ kernova dev --app-only
 | `--agent-port` | `4555` | Agent backend port |
 | `--agents-only` | — | Only start agent backend |
 | `--app-only` | — | Only start frontend |
+| `--free` | — | Also run FreeLLMAPI in Docker as a free-model backup |
+| `--lan` | — | Let phones and other devices on your network reach the agents (mobile apps) |
+| `--verbose` | — | Show every line the agent server and Next.js print, startup included |
 
-In full-stack mode, this starts both the Next.js frontend and the agent backend behind a single URL.
+In full-stack mode, this starts both the Next.js frontend and the agent backend behind a single URL. Once both answer, it shows one line for each, a box with the links, and then their logs:
 
----
+```
+  ◆ K E R N O V A  v1.8.0  ·  dev
+
+  ✓ agents   ready in 2.6s  ·  1 agent · 1 tool · sqlite memory · skill clear-writing
+  ✓ app      ready in 1.5s  ·  Next.js 16.5.3 · Turbopack
+  ▲ models   no AI keys: keyless free models (weak, not private)  ·  a free key: kernova models free
+
+  ╭────────────────────────────────────────────────────────╮
+  │  App       http://localhost:3000                       │
+  │  Chat      http://localhost:3000/chat                  │
+  │  Network   http://192.168.1.10:3000                    │
+  │  Agents    http://localhost:3000/api/agents/assistant  │
+  │  Health    http://127.0.0.1:4555/health                │
+  ╰────────────────────────────────────────────────────────╯
+  press o open in browser  ·  r restart agents  ·  c clear  ·  q quit
+
+  22:42:30 app    │ ○ Compiling /chat ...
+  22:42:41 app    │ GET /chat 200 in 1000ms
+  22:43:04 agents │ [conversation] Saving user message to thread: thread_1798…
+```
+
+- **The startup details are summed up, not repeated.** The agent server's route list and counts, and Next.js's own address lines, are read into the status lines and the box. `--verbose` shows them as they come.
+- **When you save an agent file**, the agents restart on their own and say so: `◌ agents reloading (agents/assistant.agent.ts changed)`, then `✓ agents reloaded in 2.2s`.
+- **If the agent server doesn't start**, you see everything it printed, then `✗ agents could not start`.
+- **Keys** (in a terminal): `o` opens the app in your browser, `r` restarts the agents, `c` clears the screen and shows the links again, and `q` or Ctrl+C stops both servers.
+- **Colour** turns off when the output isn't a terminal or `NO_COLOR` is set. `FORCE_COLOR=1` turns it on.
 
 ### `kernova build`
 

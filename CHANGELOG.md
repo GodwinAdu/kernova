@@ -7,6 +7,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **`kernova dev` shows a clear, compact screen** (CLI).
+  - A one-line header with the version.
+  - One status line each for the agents (with their counts, memory and skills), the app (Next.js version and bundler) and the models (a warning when no AI keys are set).
+  - A box with the links: app, chat, network address, agents and health.
+  - Then the two servers' logs, each line with the time and a coloured `agents` or `app` label.
+  - The startup details that the status lines and the box sum up (route list, counts, Next.js's own address lines) are no longer printed twice. `--verbose` shows every line.
+- **The CLI's header is one line** (`◆ K E R N O V A  v1.8.0`) instead of a box, and its marks are coloured in a terminal. `NO_COLOR` turns colour off.
+
+### Added
+
+- **Keys in `kernova dev`:** `o` opens the app in the browser, `r` restarts the agents, `c` clears the screen, and `q` stops both servers.
+- **`kernova dev` reports agent reloads:** after you save a file it shows that the agents are reloading, and how long the reload took.
+
+### Fixed
+
+- **`kernova dev` shows each output line once and under its label.** Multi-line output came through with only its first line labelled.
+- **`kernova dev` reports a failed agent start straight away.** It no longer waits 60 seconds.
+
 ## [2.5.0] — 2026-12-26
 
 Releases: `@kernova/types` 1.4.0, `@kernova/core` 2.5.0, `@kernova/sdk` 2.3.0, `@kernova/framework` 2.5.0, `@kernova/cli` 1.7.0, `create-kernova-app` 1.5.0, `kernova` 1.0.1, `@kernova/client` 0.1.1, `@kernova/expo` 0.1.1.
