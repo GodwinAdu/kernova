@@ -143,6 +143,11 @@ export interface AgentDefinition {
     /** For a cron event: run once at start for times missed while stopped */
     catchUp?: boolean;
   }>;
+  /**
+   * Free safety checks for this agent (overrides kernova.config's `safety`; false turns them off).
+   * `true` checks what users send; options can also check answers and pick categories.
+   */
+  safety?: boolean | import('../server/safety.js').SafetyOptions;
   /** Budget limits for this agent */
   budget?: {
     maxTokens?: number;

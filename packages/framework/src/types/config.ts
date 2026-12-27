@@ -193,6 +193,13 @@ export interface KernovaFrameworkConfig {
    */
   reflection?: KernelConfig['reflection'];
   /**
+   * Free safety checks for every agent: what users send is checked for sexual content, hate,
+   * harassment, self-harm, violence and illicit activity, and refused when flagged. Uses the
+   * free moderation services the app has keys for (OpenAI's, Mistral's, or Groq's safety model).
+   * `true`, or options; an agent's own `safety` overrides it.
+   */
+  safety?: boolean | import('../server/safety.js').SafetyOptions;
+  /**
    * Agent Skills (SKILL.md folders under skills/). Scripts in skill folders can only be read
    * unless `scripts.enabled` is true; they then run with this app's permissions, so enable it
    * only for skills you wrote or have read. Scripts start in kernova-data/workspace by default.

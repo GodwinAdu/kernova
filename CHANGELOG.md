@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Free safety checks** (`@kernova/core`, `@kernova/framework`). `safety: true` in kernova.config (or on an agent) checks what users send for sexual content, hate, harassment, self-harm, violence and illicit activity, and refuses flagged messages with `400` before the agent runs. `output: true` also checks answers that aren't streamed. It uses free services the app has keys for: OpenAI's moderation endpoint, Mistral's moderation, or Groq's `gpt-oss-safeguard-20b` safety model. Refusals are `governance.safety.flagged` events without the text. In core: `createFreeModeration()`.
 - **Triggers can take a `filter`** (`@kernova/framework`). Only events whose data match it start a run: `filter: { channelType: 'whatsapp' }`. A list means any of its values, and a key can be a path (`'sender.id'`). It works in `triggers/*.ts` and in an agent's `triggers`. Before, `filter` was accepted but ignored, so every matching event started a run.
 - **Schedules report the runs they missed** (`@kernova/framework`). When the app starts again, each cron time that passed while it was stopped (up to a week back) is logged and sent as a `scheduler.job.missed` event. With `catchUp: true` on a schedule or cron trigger, the task runs once at start to make up for them. Before, missed times were skipped without a word.
 

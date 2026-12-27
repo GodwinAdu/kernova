@@ -126,6 +126,19 @@ export default defineConfig({
 - **Free for everything else:** embeddings, transcription (Groq, Cloudflare Whisper), speech (Gemini) and images (Cloudflare FLUX) have free options too.
 - **Free models in your other tools:** with the [model API](/guides/gateway/#model-api-the-apps-models-for-other-tools) turned on, Claude Code, an OpenAI SDK or an Ollama client can use your app's free chain.
 
+## Free safety checks
+
+A chat app open to the public needs a filter. `safety: true` checks every message for sexual content, hate, harassment, self-harm, violence and illicit activity before an agent answers, and refuses the ones that are flagged:
+
+```typescript
+export default defineConfig({
+  model: { provider: 'free', model: 'fast' },
+  safety: true,   // or per agent: defineAgent({ safety: { output: true } })
+});
+```
+
+It costs nothing with a Groq key (its `gpt-oss-safeguard-20b` safety model is on the free tier), an OpenAI key (the moderation endpoint is free) or a Mistral key. See [`safety`](/framework/config-reference/#safety).
+
 ## Honest limits
 
 Free tiers are free because they're limited:
