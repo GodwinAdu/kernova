@@ -1,10 +1,6 @@
 ---
 title: What's New in 2.6
 description: Free models in Claude Code, Codex and your other coding tools with one command, free web search, free safety checks, and a count of what you saved.
-sidebar:
-  badge:
-    text: New
-    variant: tip
 ---
 
 Kernova 2.5 gave every Kernova app free models. Kernova 2.6 (released 2026-12-28) brings them to the tools you already use, with no Kernova project needed. Agents can also search the web and check messages for abuse at no cost, and Kernova shows how much the free models saved you.

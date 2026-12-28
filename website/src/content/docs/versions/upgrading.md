@@ -35,8 +35,8 @@ pnpm 11 and later don't install a version until it has been on npm for 24 hours 
 To get a release on its first day, name the versions (the [Changelog](/versions/changelog/) lists them under *Current versions*):
 
 ```bash
-pnpm add @kernova/framework@2.6.0 @kernova/core@2.6.0 @kernova/cli@1.9.0
-pnpm create kernova-app@1.7.0 my-app
+pnpm add @kernova/framework@2.7.0 @kernova/core@2.7.0 @kernova/cli@1.10.0
+pnpm create kernova-app@1.8.0 my-app
 ```
 
 pnpm installs a version you name and notes it under `minimumReleaseAgeExclude` in `pnpm-workspace.yaml`. Otherwise, wait a day and use the commands above. To take Kernova's releases on day one every time, add them to that list yourself:
@@ -55,6 +55,16 @@ pnpm install
 ```
 
 Check what you got with `pnpm list @kernova/core @kernova/cli`.
+
+## From 2.6 to 2.7
+
+No code needs to change. Check these:
+
+- **Upgrade the CLI too, also a global one** (`npm i -g @kernova/cli@latest`). Studio comes with the CLI, and needs core and framework 2.7 in the app.
+- **Studio's requests need a key in production.** The app's agent server now answers `/v1/studio`, `/v1/conversations` and the [other requests Studio makes](/guides/studio/#read-the-same-data-yourself). While developing they work from the same computer; anywhere else they need the app's `KERNOVA_API_KEY`.
+- **Four gateway endpoints are gone:** `/v1/context/:id`, `/v1/deployments`, its `restart`, and `/v1/plugins/install`. Their answers were made up.
+- **An app with one model emits `model.failed`** when a call to it fails, as apps with fallbacks already did. If you raise alerts on that event, expect more of them.
+- **`StudioServer` in `@kernova/core` is deprecated.** Use `kernova studio`, or `StudioApi` in a server of your own.
 
 ## From 2.5 to 2.6
 
@@ -83,7 +93,7 @@ Coming from 2.3, also read the next section.
 
 - **Agents' `timeoutMs` and `retries` are enforced.** A request taking longer than `timeoutMs` (120 seconds by default) fails, and a model call that hits a rate limit, server error or network error is tried again once by default. Raise `timeoutMs` for agents with long tool loops.
 - **The SDK's `app.stream()` goes through the agent,** like `ask()`, with its instructions, memory, budget and limits. For the old behavior (straight to the model), use `app.streamModel()`.
-- **The CLI uses `https://www.kernovacloud.com`.** If `KERNOVA_CLOUD_URL` or your saved login still has `kernova-cloud.vercel.app`, `kernova doctor` warns; run `kernova login` again.
+- **The CLI uses `https://www.kernovacloud.com`.** If `KERNOVA_CLOUD_URL` or your saved login still has `kernova-cloud.vercel.app`, `kernova doctor` warns. CLI 1.10 and later move a saved login to the new address; before that, run `kernova login` again.
 - **Unused settings warn:** `deploy.region`, `deploy.scale`, `deploy.domain`, `deploy.env` and `memory.provider: 'cloud'` in `kernova.config.ts` did nothing. Remove them, and set scaling, domains and environment variables in the Kernova Cloud dashboard.
 - **2.4.1, memory per user:** memories are saved and recalled per signed-in user. Memories saved before 2.4.1 have no user, so they're shared with everyone; set `memory.shared: false` to keep them from signed-in users.
 

@@ -44,8 +44,8 @@ describe('new projects start on free models', () => {
 
   it('new projects depend on the 2.5 packages, which have free models', () => {
     const pkg = JSON.parse(scaffold('default').read('package.json'));
-    expect(pkg.dependencies['@kernova/framework']).toBe('^2.6.0');
-    expect(pkg.dependencies['@kernova/core']).toBe('^2.6.0');
+    expect(pkg.dependencies['@kernova/framework']).toBe('^2.7.0');
+    expect(pkg.dependencies['@kernova/core']).toBe('^2.7.0');
   });
 });
 
