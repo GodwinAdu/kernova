@@ -7,6 +7,62 @@ description: Use Kernova's free models in Claude Code, Cursor, VS Code, the Open
 
 You don't need a Kernova project, and you don't need a key to start.
 
+## Try it in five minutes
+
+From nothing to Claude Code answering with a free model, using the page. You need [Node.js 22 or newer](https://nodejs.org).
+
+**1. Start it and open its page.**
+
+```bash
+npx @kernova/cli free --open
+```
+
+Your browser opens the page. Leave the terminal running: it's what answers your tools.
+
+**2. Ask something.** Open **Try it**, type a question and press Enter:
+
+> Explain what a webhook is in two sentences.
+
+Under the answer you'll see which model wrote it and how long it took. With no key yet, that's a small shared model, so it may be slow.
+
+**3. Add a free key.** Open **Keys** and find Groq. Press **Get a key**, create one on Groq's site, paste it into the box and press **Save and test**. When it says *Groq works*, ask your question again in **Try it**: it's faster, and the model is a stronger one.
+
+**4. Connect a tool.** Open **Tools** and press **Connect** next to Claude Code (or Codex, Continue, OpenCode, Aider or the Cline CLI). Then use the tool as you always do, in any project:
+
+```bash
+claude -p "Read the README and list three things a new contributor should know"
+```
+
+**5. Watch it work.** Open **Home**. The request is in the list, with the model that answered, its tokens and its time, and the amount saved has gone up.
+
+**6. Go back whenever you like.** Press **Disconnect** in **Tools**, and Claude Code is on its own settings again.
+
+### The same in the terminal
+
+```bash
+npx @kernova/cli free                  # start it; leave it running
+
+# then, in another terminal:
+npx @kernova/cli free connect claude   # connect
+claude -p "Read the README and list three things a new contributor should know"
+npx @kernova/cli free status           # what's connected
+npx @kernova/cli free disconnect       # put it back
+```
+
+### More things to try
+
+| To | Do this |
+|---|---|
+| Use Claude Code on free models once, changing nothing | `kernova free run claude` |
+| Have Codex look into a bug | `kernova free run codex exec "The date in the footer is wrong. Find out why"` |
+| Get the quickest answers | `kernova free --profile fast`, or pick **Fastest** in **Try it** |
+| Do agentic coding | `kernova free --profile tools`, with a Groq or Gemini key |
+| Compare two models | In **Try it**, pick a model, ask, then press **Clear**, pick another and ask again |
+| See why an answer came from another model | **Models** shows which are paused, why, and for how long |
+| Use it from your own code | Any OpenAI SDK with base URL `http://127.0.0.1:4141/v1` ([examples](#openai-sdk-javascript)) |
+
+`kernova` on its own works after `npm i -g @kernova/cli`. Otherwise write `npx @kernova/cli` in its place.
+
 ## 1. Start it
 
 ```bash
