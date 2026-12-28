@@ -82,6 +82,28 @@ describe('kernova free connect: Claude Code', () => {
 });
 
 describe('kernova free connect: the other tools', () => {
+  it('Codex: model settings above the first table, a provider at the end, all undone', () => {
+    mkdirSync(join(home, '.codex'));
+    const before = '# mine\nmodel = "gpt-5"\nnotify = ["x"]\n\n[profiles.a]\nmodel = "o3"\n';
+    writeFileSync(join(home, '.codex', 'config.toml'), before);
+    connectTool(tool('codex'), ctx);
+    expect(read('.codex', 'config.toml')).toBe('model_provider = "kernova"\n# mine\nmodel = "free"\nnotify = ["x"]\n\n[profiles.a]\nmodel = "o3"\n'
+      + '# kernova free: start\n[model_providers.kernova]\nname = "Kernova free"\nbase_url = "http://127.0.0.1:4141/v1"\nwire_api = "responses"\nexperimental_bearer_token = "kernova"\n# kernova free: end\n');
+    connectTool(tool('codex'), { ...ctx, base: 'http://127.0.0.1:5000' });
+    disconnectTool('codex', home);
+    expect(read('.codex', 'config.toml')).toBe(before);
+  });
+
+  it('Codex: a new config is removed again; someone\'s own kernova provider is refused untouched', () => {
+    connectTool(tool('codex'), ctx);
+    disconnectTool('codex', home);
+    expect(existsSync(join(home, '.codex', 'config.toml'))).toBe(false);
+    const own = '[model_providers.kernova]\nname = "mine"\n';
+    writeFileSync(join(home, '.codex', 'config.toml'), own);
+    expect(() => connectTool(tool('codex'), ctx)).toThrow(/already has its own/);
+    expect(read('.codex', 'config.toml')).toBe(own);
+  });
+
   it('Continue: adds a model to the list in the list\'s own indent, and takes only that out', () => {
     mkdirSync(join(home, '.continue'));
     const before = 'name: Mine\nversion: 1.0.0\nschema: v1\nmodels:\n- name: GPT\n  provider: openai\n  model: gpt-4o\ncontext:\n- provider: code\n';
@@ -151,6 +173,16 @@ describe('kernova free connect: the other tools', () => {
     expect(JSON.parse(readFileSync(file, 'utf-8'))).toEqual(before);
   });
 
+  it('Cline: its entry is removed also after Cline has rewritten the file', () => {
+    connectTool(tool('cline'), ctx);
+    const file = join(home, '.cline', 'data', 'settings', 'providers.json');
+    const { version, providers, lastUsedProvider } = JSON.parse(readFileSync(file, 'utf-8'));
+    const { settings, ...rest } = providers.kernova;
+    writeFileSync(file, JSON.stringify({ modes: {}, lastUsedProvider, providers: { kernova: { ...rest, updatedAt: 'later', settings } }, version }));
+    expect(disconnectTool('cline', home)).toEqual([]);
+    expect(JSON.parse(readFileSync(file, 'utf-8'))).toEqual({ modes: {} });
+  });
+
   it('finds tools by their settings folder', () => {
     expect(tool('claude').installed(ctx)).toBe(false);
     mkdirSync(join(home, '.claude'));
@@ -170,7 +202,7 @@ describe('kernova free connect: arguments', () => {
   it('knows tools by alias and explains Cursor', () => {
     expect(resolveTools(['Claude-Code', 'cn']).map(t => t.id)).toEqual(['claude', 'continue']);
     expect(() => resolveTools(['cursor'])).toThrow(/own servers/);
-    expect(() => resolveTools(['vim'])).toThrow(/Known: claude, continue, opencode, aider, cline/);
+    expect(() => resolveTools(['vim'])).toThrow(/Known: claude, codex, continue, opencode, aider, cline/);
   });
 
   it('picks from the prompt by number or name; Enter takes the found ones', () => {

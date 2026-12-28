@@ -23,6 +23,8 @@ export interface FormatWriter {
   stream(chunks: AsyncIterable<StreamChunk>): AsyncGenerator<string>;
   /** An error, in this format's shape */
   error(status: number, message: string): unknown;
+  /** An error after the stream began, framed, for formats whose clients expect an event of their own */
+  streamError?(status: number, message: string): string;
   /** Content-Type for a stream */
   streamType: string;
 }

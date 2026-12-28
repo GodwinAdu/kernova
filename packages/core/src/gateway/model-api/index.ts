@@ -2,7 +2,7 @@
  * The model API: the app's models (free ones included) in the request formats other tools speak,
  * under /models on the app's gateway. Off unless the gateway's `models` option turns it on.
  *
- *   OpenAI     POST /models/v1/chat/completions, GET /models/v1/models
+ *   OpenAI     POST /models/v1/chat/completions, POST /models/v1/responses, GET /models/v1/models
  *   Anthropic  POST /models/v1/messages, POST /models/v1/messages/count_tokens
  *   Gemini     POST /models/v1beta/models/{model}:generateContent | :streamGenerateContent
  *              GET /models/v1beta/models
@@ -17,6 +17,7 @@ import type { ModelRouter } from '../../models/model-router.js';
 import { NoFreeModelError } from '../../models/free-catalog.js';
 import { ModelApiError, modelNames, sse, targetFor, type FormatWriter, type ModelApiFormat, type ParsedCall } from './common.js';
 import { openAIModels, openAIWriter, readOpenAI } from './openai.js';
+import { readResponses, responsesWriter } from './responses.js';
 import { anthropicModels, anthropicWriter, countAnthropicTokens, readAnthropic } from './anthropic.js';
 import { geminiModels, geminiWriter, readGemini } from './gemini.js';
 import { ollamaTags, ollamaWriter, readOllama } from './ollama.js';
@@ -75,6 +76,10 @@ export class ModelApi {
     if (this.formats.has('openai') && path === '/v1/chat/completions' && method === 'POST') {
       const writer = openAIWriter(Boolean((body?.stream_options as { include_usage?: unknown } | undefined)?.include_usage));
       await this.run(res, writer, () => readOpenAI(this.body(body), this.target(body?.model)), 'openai');
+      return true;
+    }
+    if (this.formats.has('openai') && path === '/v1/responses' && method === 'POST') {
+      await this.run(res, responsesWriter(body), () => readResponses(this.body(body), this.target(body?.model)), 'openai');
       return true;
     }
     if (this.formats.has('anthropic')) {
@@ -170,7 +175,8 @@ export class ModelApi {
       }
     } catch (error) {
       const { status, message } = this.describe(error);
-      if (writer.streamType === 'text/event-stream') res.write(sse(writer.error(status, message), format === 'anthropic' ? 'error' : undefined));
+      if (writer.streamError) res.write(writer.streamError(status, message));
+      else if (writer.streamType === 'text/event-stream') res.write(sse(writer.error(status, message), format === 'anthropic' ? 'error' : undefined));
       else if (writer.streamType === 'application/x-ndjson') res.write(`${JSON.stringify(writer.error(status, message))}\n`);
     }
     res.end();

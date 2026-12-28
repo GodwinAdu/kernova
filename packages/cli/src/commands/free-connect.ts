@@ -100,7 +100,7 @@ async function serverUp(ctx: ToolContext): Promise<{ models: number } | null> {
   try {
     const res = await fetch(`${ctx.base}/health`, {
       headers: { authorization: `Bearer ${ctx.token}` },
-      signal: AbortSignal.timeout(1500),
+      signal: AbortSignal.timeout(5000),
     });
     if (!res.ok) return null;
     const body = await res.json() as { name?: string; models?: unknown[] };
@@ -159,7 +159,7 @@ async function connect(args: ToolArgs, ctx: ToolContext): Promise<void> {
     throw new Error(`Name the tools: kernova free connect ${FREE_TOOLS.map(t => t.id).join(' ')} (or --all for the ones found)`);
   }
   if (!tools.length) {
-    info('Nothing to connect: none of Claude Code, Continue, OpenCode, Aider or Cline was found. Name one to set it up anyway: kernova free connect claude');
+    info('Nothing to connect: none of Claude Code, Codex, Continue, OpenCode, Aider or Cline was found. Name one to set it up anyway: kernova free connect claude');
     return;
   }
 
@@ -252,7 +252,7 @@ async function run(args: ToolArgs, ctx: ToolContext): Promise<void> {
   }
 
   const env = { ...process.env, ...tool.run.env(ctx) };
-  const toolArgs = [...tool.run.args, ...args.rest];
+  const toolArgs = [...tool.run.args(ctx), ...args.rest];
   const child = /\.(cmd|bat)$/i.test(command)
     ? spawn([`"${command}"`, ...toolArgs.map(quoteForCmd)].join(' '), { stdio: 'inherit', env, shell: true })
     : /\.ps1$/i.test(command)
@@ -290,7 +290,7 @@ function printToolsHelp(): void {
   connect     Writes the tool's settings so it uses kernova free. With no names, asks which.
   disconnect  Puts the settings back as they were. With no names, every connected tool.
   status      Which tools are connected, and whether kernova free is running.
-  run         Starts claude or aider on the free models for one session; changes no settings,
+  run         Starts a tool on the free models for one session; changes no settings,
               and starts kernova free for the session if it isn't running.
 
   Every change is listed in ~/.kernova/free/connections.json; earlier files are copied to
