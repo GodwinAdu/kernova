@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.8.0] — 2026-12-28
+
+Releases: `@kernova/core` 2.8.0, `@kernova/framework` 2.8.0, `@kernova/cli` 1.11.0, `create-kernova-app` 1.9.0.
+
+Agents show what they're doing while they work, answer word by word even when they use tools, and can run their own loop. [What's new in 2.8](https://docs-app.kernova.site/versions/whats-new-2-8/) explains it; [Upgrading](https://docs-app.kernova.site/versions/upgrading/#from-27-to-28) lists what to check.
+
 ### Added
 
 - **Agents show what they're doing** (`@kernova/framework`). While a tool runs, a streamed reply says so ("Searching the web…"). Give a tool its own words with `status` in `defineTool`; `useAgentStream` returns it as `status`, and new projects' chat page shows it.

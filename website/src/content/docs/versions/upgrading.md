@@ -35,8 +35,8 @@ pnpm 11 and later don't install a version until it has been on npm for 24 hours 
 To get a release on its first day, name the versions (the [Changelog](/versions/changelog/) lists them under *Current versions*):
 
 ```bash
-pnpm add @kernova/framework@2.7.0 @kernova/core@2.7.0 @kernova/cli@1.10.0
-pnpm create kernova-app@1.8.0 my-app
+pnpm add @kernova/framework@2.8.0 @kernova/core@2.8.0 @kernova/cli@1.11.0
+pnpm create kernova-app@1.9.0 my-app
 ```
 
 pnpm installs a version you name and notes it under `minimumReleaseAgeExclude` in `pnpm-workspace.yaml`. Otherwise, wait a day and use the commands above. To take Kernova's releases on day one every time, add them to that list yourself:
@@ -55,6 +55,17 @@ pnpm install
 ```
 
 Check what you got with `pnpm list @kernova/core @kernova/cli`.
+
+## From 2.7 to 2.8
+
+Most apps need no change. Check these:
+
+- **An agent with a `handler`** now gets only the new message in `ctx.input`. Earlier messages used to be pasted into it as text; they're in `ctx.history`. System messages sent to `/v1/chat/completions` are in `ctx.callerInstructions`.
+- **Code of your own that reads `/agents/:name/stream`** gets new events, with `status` and `tool` and no `choices`. Skip the ones you don't use. [All the events](/framework/react-hooks/#the-stream-itself) are listed there; `useAgentStream` handles them.
+- **An agent's `timeoutMs` now applies to streamed replies** (120 seconds unless you set it). Raise it for an agent that works longer.
+- **Your chat page can show what the agent is doing.** New projects do it already. In yours, show the `status` that `useAgentStream` returns.
+- **With two apps running, the second one's agents aren't on port 4555.** `kernova dev` gives your page the right address in `KERNOVA_URL`; use it instead of a fixed one.
+- **Tests that build an `AgentContext` by hand** need its new fields, such as `history`, `model` and `signal`.
 
 ## From 2.6 to 2.7
 

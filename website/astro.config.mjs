@@ -191,6 +191,7 @@ export default defineConfig({
           label: 'Versions',
           items: [
             { label: 'Versions and Support', slug: 'versions' },
+            { label: "What's New in 2.8", slug: 'versions/whats-new-2-8' },
             { label: "What's New in 2.7", slug: 'versions/whats-new-2-7' },
             { label: "What's New in 2.6", slug: 'versions/whats-new-2-6' },
             { label: "What's New in 2.5", slug: 'versions/whats-new-2-5' },
