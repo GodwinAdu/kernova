@@ -6,12 +6,26 @@ import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
-import { nextDevCommand, tsxWatchArgs } from '../commands/dev.js';
+import { createServer, type AddressInfo } from 'node:net';
+import { findAgentPort, nextDevCommand, tsxWatchArgs } from '../commands/dev.js';
 
 const root = mkdtempSync(join(tmpdir(), 'kernova-dev-'));
 afterAll(() => rmSync(root, { recursive: true, force: true }));
 
 describe('kernova dev', () => {
+  it('moves its agents off a port another app has, or says it is taken when they cannot move', async () => {
+    const other = createServer();
+    await new Promise<void>(done => other.listen(0, '127.0.0.1', done));
+    const { port } = other.address() as AddressInfo;
+    try {
+      expect(await findAgentPort(port, true)).toBeGreaterThan(port);
+      expect(await findAgentPort(port, false)).toBeNull();
+    } finally {
+      await new Promise(done => other.close(done));
+    }
+    expect(await findAgentPort(port, false)).toBe(port);
+  });
+
   it("runs the CLI's own tsx with this Node, watching the agents but not their data", () => {
     const [cli, command, ...rest] = tsxWatchArgs('agents/index.ts');
     expect(existsSync(cli)).toBe(true);

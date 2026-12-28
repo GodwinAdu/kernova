@@ -58,7 +58,7 @@ kernova dev --verbose
 | Flag | Default | Description |
 |------|---------|-------------|
 | `--port, -p` | `3000` | Frontend port |
-| `--agent-port` | `4555` | Agent backend port |
+| `--agent-port` | `4555` | Agent backend port. When another app has 4555, `kernova dev` uses the next free one |
 | `--agents-only` | — | Only start agent backend |
 | `--app-only` | — | Only start frontend |
 | `--free` | — | Also run FreeLLMAPI in Docker as a free-model backup |

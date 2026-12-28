@@ -235,7 +235,7 @@ export function containerName(projectRoot: string): string {
   return `kernova-freellmapi-${slug}-${hash}`;
 }
 
-async function isPortFree(port: number): Promise<boolean> {
+export async function isPortFree(port: number): Promise<boolean> {
   return new Promise(resolve => {
     const server = createServer();
     server.once('error', () => resolve(false));

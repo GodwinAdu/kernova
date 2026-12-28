@@ -23,6 +23,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **Streamed replies no longer go silent when an agent uses tools** (`@kernova/framework`). The answer after a tool came all at once at the end; now every word arrives as it's written, on `/agents/:name/stream` and on `/v1/chat/completions` with `stream: true`.
 - **An agent that runs out of steps answers with what it found** (`@kernova/core`), instead of only saying it made too many tool calls.
+- **Two apps can run at once** (`@kernova/cli`). `kernova dev` for a second app said it was ready on port 4555 while the first app answered there, so its chat talked to the wrong agents. The second app's agents now move to the next free port. With `--agents-only`, `--lan` or `--agent-port`, it says the port is taken.
+- **`kernova dev --help` prints help** (`@kernova/cli`) instead of starting the app; the same for every command.
 - **Free models standing in for a paid one no longer get its reasoning settings** (`@kernova/core`). Some refused the request because of them, so a weaker model answered.
 
 ## [2.7.0] — 2026-12-28
