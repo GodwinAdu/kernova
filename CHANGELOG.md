@@ -7,6 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Agents show what they're doing** (`@kernova/framework`). While a tool runs, a streamed reply says so ("Searching the web…"). Give a tool its own words with `status` in `defineTool`; `useAgentStream` returns it as `status`, and new projects' chat page shows it.
+- **Agents that run their own loop** (`@kernova/framework`). An agent's `handler` gets `ctx.model()` for model calls on any provider or the free models, with fallbacks, budgets and Studio included, and also `history`, `memories`, `data`, `useTool`, `status`, `signal`, `trigger` and `autonomous`. `ctx.emit` now reaches the person waiting.
+- **`onTool` and `conversation` for `kernel.submit()`** (`@kernova/core`): follow each tool as it runs, and pass the conversation when your app keeps it. Agents get `tools.turn()` for model calls of their own.
+- **`"store": false`** on `/agents/:name` and `/agents/:name/stream`: the messages aren't saved in the thread.
+
+### Changed
+
+- **Earlier messages reach the model as real turns** (`@kernova/framework`). They were pasted into the latest message as text, and the agent's instructions were sent twice, so every request cost more tokens and models confused old messages with the new one.
+- **Streamed replies go through the kernel from the first word** (`@kernova/framework`), so an agent's `timeoutMs`, budget and limits now apply to them too.
+
+### Fixed
+
+- **Streamed replies no longer go silent when an agent uses tools** (`@kernova/framework`). The answer after a tool came all at once at the end; now every word arrives as it's written, on `/agents/:name/stream` and on `/v1/chat/completions` with `stream: true`.
+- **An agent that runs out of steps answers with what it found** (`@kernova/core`), instead of only saying it made too many tool calls.
+
 ## [2.7.0] — 2026-12-28
 
 Releases: `@kernova/core` 2.7.0, `@kernova/framework` 2.7.0, `@kernova/cli` 1.10.0, `create-kernova-app` 1.8.0.

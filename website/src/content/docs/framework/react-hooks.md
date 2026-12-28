@@ -82,7 +82,7 @@ For real-time token-by-token responses (like ChatGPT):
 import { useAgentStream } from '@kernova/framework/react';
 
 export default function Chat() {
-  const { messages, send, isStreaming, streamingContent, abort } = useAgentStream('assistant');
+  const { messages, send, isStreaming, streamingContent, status, abort } = useAgentStream('assistant');
 
   return (
     <div>
@@ -91,6 +91,7 @@ export default function Chat() {
       {isStreaming && (
         <p className="animate-pulse">{streamingContent}</p>
       )}
+      {status && <p>{status}</p>} {/* "Searching the web…" */}
 
       <button onClick={() => send('Explain quantum computing')}>Ask</button>
       {isStreaming && <button onClick={abort}>Stop</button>}
@@ -107,12 +108,28 @@ const {
   send,             // (input: string) => Promise<void>
   isStreaming,      // boolean — tokens are being received
   streamingContent, // string — partial response so far
+  status,           // string | null — what the agent is doing while it uses a tool
   error,            // Error | null
   threadId,         // string
   clear,            // () => void
   abort,            // () => void — stop generation mid-stream
 } = useAgentStream('agent-name', options?);
 ```
+
+`status` is the tool's own [`status`](/framework/tools/#show-what-a-tool-is-doing) text, or "Using <name>…".
+
+### The stream itself
+
+Without React, read `POST /agents/:name/stream` as Server-Sent Events:
+
+| Event | When |
+|---|---|
+| `{"choices":[{"delta":{"content":"…"}}]}` | A piece of the reply, as it's written |
+| `{"status":"…","tool":{"id","name","state":"running"}}` | A tool starts |
+| `{"tool":{"id","name","state":"done","durationMs"}}` | It's finished (`failed` when it returned an error) |
+| `{"error":"…"}` | The agent couldn't answer |
+
+A tool's arguments and result are never sent. To answer without saving the messages in the thread, send `"store": false`.
 
 ## useMemory — Read/Write Agent Memory
 

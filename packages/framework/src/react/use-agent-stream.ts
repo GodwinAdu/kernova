@@ -37,6 +37,8 @@ export interface UseAgentStreamReturn {
   send: (input: string) => Promise<void>;
   isStreaming: boolean;
   streamingContent: string;
+  /** What the agent is doing while it uses a tool ("Searching the web…"), or null */
+  status: string | null;
   error: Error | null;
   threadId: string;
   clear: () => void;
@@ -59,6 +61,7 @@ export function useAgentStream(agentName: string, options: UseAgentStreamOptions
   const [messages, setMessages] = useState<AgentMessage[]>([]);
   const [isStreaming, setIsStreaming] = useState(false);
   const [streamingContent, setStreamingContent] = useState('');
+  const [status, setStatus] = useState<string | null>(null);
   const [error, setError] = useState<Error | null>(null);
   const threadIdRef = useRef(options.threadId || generateThreadId());
   const abortControllerRef = useRef<AbortController | null>(null);
@@ -67,6 +70,7 @@ export function useAgentStream(agentName: string, options: UseAgentStreamOptions
     setError(null);
     setIsStreaming(true);
     setStreamingContent('');
+    setStatus(null);
 
     // Add user message
     const userMessage: AgentMessage = {
@@ -118,12 +122,14 @@ export function useAgentStream(agentName: string, options: UseAgentStreamOptions
           const parsed = JSON.parse(data);
           if (parsed?.error) throw new Error(String(parsed.error));
           content = parsed.choices?.[0]?.delta?.content || parsed.content || '';
+          if (typeof parsed.status === 'string') setStatus(parsed.status);
         } catch (err) {
           if (!(err instanceof SyntaxError)) throw err;
           // Not JSON: a plain text chunk
           content = data;
         }
         if (content) {
+          setStatus(null);
           fullContent += content;
           setStreamingContent(fullContent);
           options.onChunk?.(content);
@@ -159,6 +165,7 @@ export function useAgentStream(agentName: string, options: UseAgentStreamOptions
       }
     } finally {
       setIsStreaming(false);
+      setStatus(null);
       abortControllerRef.current = null;
     }
   }, [agentName, baseUrl, headers, options]);
@@ -179,6 +186,7 @@ export function useAgentStream(agentName: string, options: UseAgentStreamOptions
     send,
     isStreaming,
     streamingContent,
+    status,
     error,
     threadId: threadIdRef.current,
     clear,

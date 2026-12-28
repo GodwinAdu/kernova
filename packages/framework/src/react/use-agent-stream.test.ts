@@ -54,6 +54,35 @@ describe('useAgentStream', () => {
     expect(chat.current.error).toBeNull();
   });
 
+  it('says what the agent is doing until its answer continues', async () => {
+    const encoder = new TextEncoder();
+    let push!: (event: unknown) => void;
+    let end!: () => void;
+    const body = new ReadableStream({
+      start(controller) {
+        push = event => controller.enqueue(encoder.encode(`data: ${JSON.stringify(event)}\n\n`));
+        end = () => controller.close();
+      },
+    });
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(body, { status: 200 })));
+    const tick = () => act(async () => { await new Promise(resolve => setTimeout(resolve, 5)); });
+
+    const chat = render();
+    let sending!: Promise<void>;
+    act(() => { sending = chat.current.send('what is new?'); });
+    push({ status: 'Searching the web…', tool: { id: '1', name: 'web-search', state: 'running' } });
+    await tick();
+    expect(chat.current.status).toBe('Searching the web…');
+    expect(chat.current.streamingContent).toBe('');
+
+    push({ choices: [{ delta: { content: 'Quite a lot.' } }] });
+    await tick();
+    expect(chat.current.status).toBeNull();
+    end();
+    await act(async () => { await sending; });
+    expect(chat.current.messages.at(-1)?.content).toBe('Quite a lot.');
+  });
+
   it('reports an error the server sends in the stream', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => streamOf([`data: ${JSON.stringify({ error: 'Model timed out' })}\n\n`])));
 

@@ -1189,7 +1189,7 @@ console.log(`Registered agents: ${agents.map(a => a.name).join(', ')}`);
 
 ### "Max tool iterations reached"
 
-**Cause:** The LLM keeps calling tools in a loop without producing a final text answer. Happens after 10 iterations.
+**Cause:** The LLM keeps calling tools in a loop without producing a final text answer. After 10 iterations the agent is asked once more, without tools, to answer with what it found; you see this message only when that gives nothing either.
 
 **Fix:**
 - Add explicit instructions telling the agent when to stop using tools and respond

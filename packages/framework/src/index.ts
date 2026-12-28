@@ -33,10 +33,14 @@ export { defineLoop } from './define-loop.js';
 export type { AgentLoopConfig } from './define-loop.js';
 
 // Types
+export type { ModelMessage, ToolCall, ToolSpec } from '@kernova/types';
+
 export type {
   AgentDefinition,
   AgentContext,
   AgentHandler,
+  AgentModelReply,
+  AgentModelRequest,
   AgentResponse,
   TeamWorkspace,
 } from './types/agent.js';

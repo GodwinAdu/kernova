@@ -31,8 +31,29 @@ interface FirstModelResponse {
   providerData?: Record<string, unknown>;
 }
 
-/** What the tool loop needs from one model turn, streamed or not */
-interface ModelTurn {
+/** A tool an agent is running, for showing what it's doing */
+export interface ToolStep {
+  /** The tool call's ID, the same when it starts and ends */
+  id: string;
+  /** The tool's name, as the app defined it */
+  name: string;
+  state: 'running' | 'done' | 'failed';
+  /** What the model asked it to do */
+  arguments: Record<string, unknown>;
+  /** How long it took (when it's done or failed) */
+  durationMs?: number;
+}
+
+/** A model call an agent makes itself (AgentTools.turn) */
+export interface ModelTurnRequest
+  extends Partial<Pick<CompletionRequest, 'model' | 'provider' | 'temperature' | 'maxTokens' | 'reasoning' | 'responseFormat' | 'tools'>> {
+  messages: ModelMessage[];
+  /** Receives the text as it's written */
+  onText?: (text: string) => void;
+}
+
+/** One model turn: its text, and the tools it asked for */
+export interface ModelTurn {
   content: string;
   toolCalls?: ToolCall[];
   providerData?: Record<string, unknown>;
@@ -60,8 +81,28 @@ export interface AgentTools {
   /** Log a message */
   log: (message: string) => void;
 
-  /** Call the LLM directly (simple text completion) */
-  complete: (prompt: string) => Promise<string>;
+  /** Call the LLM directly (simple text completion). `system` replaces the agent's instructions */
+  complete: (prompt: string, options?: { system?: string }) => Promise<string>;
+
+  /**
+   * One model call with messages and tools of your own, for an agent that runs its own loop.
+   * Uses the agent's model, with its fallbacks and retries, unless the request names another.
+   * Tools are only offered: run the ones in `toolCalls` yourself, add the turn and their results
+   * to the messages, and call again.
+   */
+  turn: (request: ModelTurnRequest) => Promise<ModelTurn>;
+
+  /** Earlier turns of the conversation, oldest first */
+  conversation: Array<{ role: 'user' | 'assistant' | 'system'; content: string }>;
+
+  /** Send text to whoever is waiting for the reply, as it's written (nothing when nobody streams it) */
+  say: (text: string) => void;
+
+  /** Whether the reply is being streamed */
+  streaming: boolean;
+
+  /** Whether part of the reply has already been sent, so it can't be started again */
+  streamed: () => boolean;
 
   /**
    * Stream a response from the LLM token-by-token.
@@ -79,8 +120,9 @@ export interface AgentTools {
    * Call the LLM with tool-calling enabled.
    * The LLM can invoke registered plugin tools and reason over results.
    * Returns the final text response after all tool calls are resolved.
+   * `system` replaces the agent's instructions for this call.
    */
-  completeWithTools: (prompt: string, toolNames?: string[]) => Promise<string>;
+  completeWithTools: (prompt: string, toolNames?: string[], options?: { system?: string }) => Promise<string>;
 
   /** Execute a plugin tool directly */
   useTool: (toolId: string, params: Record<string, unknown>) => Promise<unknown>;
@@ -267,7 +309,7 @@ export class AgentRegistry {
     instance: AgentInstance,
     intent: Intent,
     context: ComputedContext,
-    options: { allowedTools?: string[]; onToken?: (token: string) => void } = {},
+    options: { allowedTools?: string[]; onToken?: (token: string) => void; onTool?: (step: ToolStep) => void } = {},
   ): Promise<IntentResult> {
     const registered = this.agents.get(instance.definitionId);
     if (!registered) {
@@ -298,8 +340,15 @@ export class AgentRegistry {
       return taken;
     };
 
-    const messagesFor = (prompt: string): ModelMessage[] => [
-      { role: 'system', content: registered.definition.instructions },
+    // What has been sent can't be taken back: a failure after that isn't answered again from the start
+    let sent = false;
+    const onToken = options.onToken && ((token: string) => {
+      if (token) sent = true;
+      options.onToken!(token);
+    });
+
+    const messagesFor = (prompt: string, system?: string): ModelMessage[] => [
+      { role: 'system', content: system ?? registered.definition.instructions },
       ...history,
       { role: 'user', content: prompt },
     ];
@@ -347,18 +396,31 @@ export class AgentRegistry {
         tools.emit('log', { message });
         if (self.debug) console.log(`[Agent:${registered.definition.name}] ${message}`);
       },
-      complete: async (prompt: string) => {
-        if (options.onToken) {
+      conversation: context.conversation ?? [],
+      say: (text) => onToken?.(text),
+      streaming: Boolean(onToken),
+      streamed: () => sent,
+      turn: async ({ onText, ...request }) => {
+        const turn = await self.streamTurn(registered, intent, {
+          ...self.modelSettings(registered.definition),
+          ...request,
+          metadata: { intentId: intent.id, agentId: instance.id, purpose: 'reasoning' },
+        }, onText ?? (() => {}));
+        instance.metrics.tokensConsumed += turn.usage.totalTokens;
+        return turn;
+      },
+      complete: async (prompt: string, { system } = {}) => {
+        if (onToken) {
           const turn = await self.streamTurn(registered, intent, {
-            messages: messagesFor(prompt),
+            messages: messagesFor(prompt, system),
             ...self.modelSettings(registered.definition),
             metadata: { intentId: intent.id, agentId: instance.id, purpose: 'reasoning' },
-          }, options.onToken);
+          }, onToken);
           instance.metrics.tokensConsumed += turn.usage.totalTokens;
           return turn.content;
         }
         const response = await self.callModel(registered, intent.id, () => this.modelRouter.complete({
-          messages: messagesFor(prompt),
+          messages: messagesFor(prompt, system),
           ...self.modelSettings(registered.definition),
           metadata: {
             intentId: intent.id,
@@ -401,8 +463,8 @@ export class AgentRegistry {
         }
         return result;
       },
-      completeWithTools: async (prompt: string, toolNames?: string[]) => {
-        return self.completeWithToolLoop(registered, instance, intent, messagesFor(prompt), visibleTools(), toolNames, 10, takeFirstResponse(), options.onToken);
+      completeWithTools: async (prompt: string, toolNames?: string[], { system } = {}) => {
+        return self.completeWithToolLoop(registered, instance, intent, messagesFor(prompt, system), visibleTools(), toolNames, 10, takeFirstResponse(), onToken, options.onTool);
       },
       useTool: async (toolId: string, params: Record<string, unknown>) => {
         if (!self.pluginRegistry) {
@@ -649,6 +711,7 @@ export class AgentRegistry {
     maxIterations = 10,
     firstResponse?: FirstModelResponse,
     onToken?: (token: string) => void,
+    onTool?: (step: ToolStep) => void,
   ): Promise<string> {
     if (!this.pluginRegistry) {
       // No plugin registry — fall back to plain completion
@@ -759,6 +822,10 @@ export class AgentRegistry {
 
         // Execute the tool. Only tools offered to the model may run.
         let toolResult: string;
+        const step = { id: toolCall.id, name: availableTools.find(t => t.id === toolCall.name)?.name ?? toolCall.name, arguments: toolCall.arguments };
+        const toolStarted = Date.now();
+        let failed = false;
+        onTool?.({ ...step, state: 'running' });
         try {
           if (!offered.has(toolCall.name)) {
             throw new Error(`Tool "${toolCall.name}" is not available.`);
@@ -767,9 +834,12 @@ export class AgentRegistry {
             toolCall.name, toolCall.arguments, toolCaller(registered.definition, instance.id),
           );
           toolResult = typeof result === 'string' ? result : JSON.stringify(result);
+          failed = Boolean((result as { error?: unknown } | null | undefined)?.error);
         } catch (error) {
           toolResult = `Error: ${(error as Error).message}`;
+          failed = true;
         }
+        onTool?.({ ...step, state: failed ? 'failed' : 'done', durationMs: Date.now() - toolStarted });
 
         // Add tool result to messages
         messages.push({
@@ -780,7 +850,22 @@ export class AgentRegistry {
       }
     }
 
-    // Max iterations reached — return whatever we have
+    // Out of steps: an answer from what it found so far, with no more tools
+    try {
+      const request: CompletionRequest = {
+        messages: [...messages, { role: 'user', content: 'You are out of steps, so no more tools can run. Answer now with what you have found, and say what is left to do.' }],
+        ...this.modelSettings(registered.definition),
+        metadata: { intentId: intent.id, agentId: instance.id, purpose: 'reasoning' },
+      };
+      turnStarted = false;
+      const last: ModelTurn = streamToken
+        ? await this.streamTurn(registered, intent, request, streamToken)
+        : await this.callModel(registered, intent.id, () => this.modelRouter.complete(request));
+      instance.metrics.tokensConsumed += last.usage.totalTokens;
+      if (last.content.trim()) return last.content;
+    } catch (error) {
+      if (error instanceof StreamInterruptedError) throw error;
+    }
     return '[Max tool iterations reached. The agent called too many tools without producing a final answer.]';
   }
 }

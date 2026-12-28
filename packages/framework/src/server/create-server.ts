@@ -31,7 +31,8 @@ import type { MiddlewareDefinition } from '../types/middleware.js';
 import { prepareArguments, toJsonSchema as toolParametersSchema } from './tool-schema.js';
 import { createToolStore } from './tool-store.js';
 import type { ToolContext } from '../types/tool.js';
-import { submitInContext, toolRequestFields } from './request-context.js';
+import { currentRequest, submitInContext, toolRequestFields } from './request-context.js';
+import { memoryNote, replyWriter, toolEvent, toTurns } from './conversation.js';
 import { MCPManager } from '../mcp/mcp-manager.js';
 import { createStudio, openStudioRequest, STUDIO_ROUTES } from './studio.js';
 import {
@@ -55,6 +56,7 @@ import type { KernovaFrameworkConfig } from '../types/config.js';
 import type { AgentDefinition as FrameworkAgentDef } from '../types/agent.js';
 import type { MiddlewareContext } from '../types/middleware.js';
 import type { TokenUsage } from '@kernova/types';
+import type { SubmitOptions } from '@kernova/core';
 import type { DiscoveredAgent } from './discover-agents.js';
 import type { DiscoveredTool } from './discover-tools.js';
 import type { DiscoveredMemory } from './discover-memory.js';
@@ -144,7 +146,7 @@ export async function createServer(options: ServerOptions = {}) {
     toolPolicy: config.toolPolicy,
     // An extra model call grades each answer; off unless enabled here or on an agent
     reflection: config.reflection,
-    // The framework keeps its own conversation history (conversationStore) and puts it in the prompt
+    // The framework keeps its own conversation history (conversationStore) and passes it with each request
     threadHistory: false,
   });
 
@@ -406,7 +408,7 @@ export async function createServer(options: ServerOptions = {}) {
     };
 
     // Create the executor — uses the kernel's model router + tools
-    const executor = createAgentExecutor(def, tools, projectRoot);
+    const executor = createAgentExecutor(def, tools, projectRoot, config);
 
     kernel.agentRegistry.register(coreDefinition as any, executor);
     agentRouteMap.set(agent.route, definitionId);
@@ -900,30 +902,83 @@ function buildRoutes(
 
   // ─── Agent routes (file-based) ───────────────────────────────────────────
 
+  /** One chat turn: recall, the conversation so far, the agent, and saving both messages */
+  async function chatTurn(turn: {
+    agent: DiscoveredAgent;
+    definitionId: string;
+    input: string;
+    threadId: string;
+    owner: string | null | undefined;
+    userId?: string;
+    context?: Record<string, unknown>;
+    /** false: neither message is saved */
+    store: boolean;
+    signal: AbortSignal;
+    options?: SubmitOptions;
+    onStatus?: (status: string) => void;
+    /** The reply to save (default: the agent's result) */
+    reply?: () => string;
+  }) {
+    const memory = config.memory as any;
+    const [memories, earlier] = await Promise.all([
+      // The caller's own memories, plus the shared ones (see user-memory.ts)
+      memory?.autoRecall === false ? [] : userMemory.recall(turn.input, turn.userId, turn.threadId).catch((err: Error) => {
+        console.error('[Memory] Recall failed:', err.message);
+        return [] as string[];
+      }),
+      (memory?.contextMessages ?? 20) > 0 ? conversationStore.getMessages(turn.threadId, memory?.contextMessages ?? 20) : [],
+    ]);
+    if (turn.store) await conversationStore.addMessage(turn.threadId, 'user', turn.input, undefined, turn.owner ?? null);
+
+    const intent = await submitInContext(kernel, {
+      goal: turn.input,
+      intentType: 'action',
+      priority: 'medium',
+      owner: turn.userId || 'system',
+      metadata: { threadId: turn.threadId, agentRoute: turn.agent.route, targetAgent: turn.definitionId, ...turn.context },
+    }, { ...turn.options, conversation: toTurns(earlier) }, {
+      memories: memoryNote(memories), data: turn.context, signal: turn.signal, onStatus: turn.onStatus,
+    });
+
+    // Some models start with blank lines; they'd show up as empty space in the chat
+    const content = String(intent.result?.summary || intent.result?.data || '').replace(/^\s+/, '');
+    const failed = intent.intentStatus === 'failed';
+
+    if (memory?.autoSave === true && isPersonalInfo(turn.input)) {
+      try {
+        await userMemory.save(turn.input, turn.userId, {
+          tags: ['user-fact', 'auto-saved'],
+          metadata: { threadId: turn.threadId, timestamp: new Date().toISOString() },
+        });
+      } catch (err) {
+        console.error('[Memory] Auto-save failed:', (err as Error).message);
+      }
+    }
+    return { intent, content, failed };
+  }
+
+  /** Aborts when the client goes away before the answer is finished */
+  const goneSignal = (res: ServerResponse): AbortSignal => {
+    const controller = new AbortController();
+    res.once('close', () => { if (!res.writableEnded) controller.abort(); });
+    return controller.signal;
+  };
+
   for (const agent of agents) {
     const routePattern = new RegExp(`^\\/agents\\/${escapeRegex(agent.route)}$`);
     const streamPattern = new RegExp(`^\\/agents\\/${escapeRegex(agent.route)}\\/stream$`);
     const definitionId = agentRouteMap.get(agent.route)!;
     const agentModel = resolveAgentModel(config, agent.definition.model);
-    // Streaming calls the model directly, with the same settings the kernel uses for this agent
-    const streamModel = {
-      model: agentModel?.model ?? '',
-      ...(agentModel?.provider && { provider: agentModel.provider }),
-      ...(agent.definition.temperature !== undefined && { temperature: agent.definition.temperature }),
-      ...(agent.definition.maxTokens !== undefined && { maxTokens: agent.definition.maxTokens }),
-      ...(agent.definition.reasoning && { reasoning: agent.definition.reasoning }),
-      ...(agent.definition.responseFormat && { responseFormat: agent.definition.responseFormat }),
-      ...(agent.definition.promptCache && { cache: true }),
-    };
-
     // POST /agents/:name — synchronous request through KernovaKernel
     routes.push({
       method: 'POST',
       pattern: routePattern,
       handler: async (req, res) => {
         const body = await parseBody(req);
-        const { input: requestInput, threadId, context, user } = body as {
+        const { input: requestInput, threadId, context, user, store } = body as {
           input?: string;
+          /** false: the messages aren't saved */
+          store?: boolean;
           threadId?: string;
           context?: Record<string, unknown>;
           user?: { id: string };
@@ -954,94 +1009,11 @@ function buildRoutes(
         // Middleware may rewrite ctx.input before the agent runs
         const handled = await handleAgentRequest(req, res, agent.route, mwCtx, async (input) => {
 
-        // ─── MEMORY RECALL (vector search for scale, fallback to all for small stores) ───
-        let memoryContext = '';
-        const autoRecall = config.memory?.autoRecall !== false; // Default: ON
-
-        if (autoRecall) {
-          try {
-            // The caller's own memories, plus the shared ones (see user-memory.ts)
-            const memoryLines = await userMemory.recall(input, mwCtx.user?.id, resolvedThreadId);
-
-            if (memoryLines.length > 0) {
-              memoryContext = '\n\nTHINGS I REMEMBER ABOUT YOU (facts from past conversations — ALWAYS reference these!):\n' +
-                memoryLines.map((m: string) => `• ${m}`).join('\n') + '\n';
-            }
-          } catch (err) {
-            console.error('[Memory] Recall failed:', (err as Error).message);
-          }
-        } else {
-          console.log('  [debug] Memory recall DISABLED (autoRecall=false)');
-        }
-
-        // ─── CONVERSATION CONTEXT (configurable: how many messages to include) ───
-        let conversationContext = '';
-        const contextMessages = (config.memory as any)?.contextMessages ?? 20;
-
-        if (contextMessages > 0) {
-          const recentMessages = await conversationStore.getMessages(resolvedThreadId, contextMessages);
-          if (recentMessages.length > 0) {
-            conversationContext = '\n\nCONVERSATION HISTORY (use this for context):\n' +
-              recentMessages.map((m: any) => `${m.role === 'user' ? 'User' : 'Assistant'}: ${m.content}`).join('\n') +
-              '\n\n---\nNow respond to the latest user message above. Reference conversation history and memories when relevant.\n';
-          }
-        }
-
-        // Save user message to conversation store
-        console.log(`  [conversation] Saving user message to thread: ${resolvedThreadId}`);
-        await conversationStore.addMessage(resolvedThreadId, 'user', input, undefined, owner ?? null);
-
-        // Build the full prompt with optional memory + history
-        const fullInput = `${input}${memoryContext}${conversationContext}`;
-
-        // Submit intent to the kernel (routed to specific agent)
-        const result = await submitInContext(kernel, {
-          goal: fullInput,
-          intentType: 'action',
-          priority: 'medium',
-          owner: mwCtx.user?.id || 'system',
-          metadata: {
-            threadId: resolvedThreadId,
-            agentRoute: agent.route,
-            targetAgent: definitionId,
-            ...context,
-          },
+        const { intent: result, content } = await chatTurn({
+          agent, definitionId, input, threadId: resolvedThreadId, owner, userId: mwCtx.user?.id, context,
+          store: store !== false, signal: goneSignal(res),
         });
-
-        // Some models start with blank lines; they'd show up as empty space in the chat
-        const responseContent = String(result.result?.summary || result.result?.data || '').replace(/^\s+/, '');
-
-        // ─── MEMORY AUTO-SAVE (opt-in via config.memory.autoSave) ─────────
-        const autoSave = (config.memory as any)?.autoSave === true; // Default: OFF
-
-        if (autoSave) {
-          const lowerInput = input.toLowerCase();
-          const isPersonalInfo = lowerInput.includes('my name') || lowerInput.includes('i am') ||
-            lowerInput.includes('i live') || lowerInput.includes('i work') ||
-            lowerInput.includes('remember') || lowerInput.includes('i like') ||
-            lowerInput.includes('i prefer') || lowerInput.includes('i spent') ||
-            lowerInput.includes('i slept') || lowerInput.includes('call me') ||
-            lowerInput.includes('my email');
-
-          if (isPersonalInfo) {
-            console.log(`  [memory] Auto-saving personal info: "${input.slice(0, 60)}..."`);
-            try {
-              await userMemory.save(input, mwCtx.user?.id, {
-                tags: ['user-fact', 'auto-saved'],
-                metadata: { threadId: resolvedThreadId, timestamp: new Date().toISOString() },
-              });
-              console.log(`  [memory] ✓ Saved${mwCtx.user?.id ? ' for this user' : ' (shared: no user)'}`);
-            } catch (err: any) {
-              console.error(`  [memory] ✗ Auto-save failed:`, err.message);
-            }
-          }
-        } else {
-          // Only log once per session, not every request
-        }
-
-        // Save assistant response to conversation store
-        console.log(`  [conversation] Saving assistant response to thread: ${resolvedThreadId}`);
-        await conversationStore.addMessage(resolvedThreadId, 'assistant', String(responseContent));
+        if (store !== false) await conversationStore.addMessage(resolvedThreadId, 'assistant', content);
 
         reply = {
           threadId: resolvedThreadId,
@@ -1054,7 +1026,7 @@ function buildRoutes(
             confidence: result.result?.evidence?.confidence,
           },
         };
-        return String(responseContent);
+        return content;
         });
         if (!handled) return;
 
@@ -1069,8 +1041,10 @@ function buildRoutes(
       pattern: streamPattern,
       handler: async (req, res) => {
         const body = await parseBody(req);
-        const { input: requestInput, threadId, context, user } = body as {
+        const { input: requestInput, threadId, context, user, store } = body as {
           input?: string;
+          /** false: the messages aren't saved */
+          store?: boolean;
           threadId?: string;
           context?: Record<string, unknown>;
           user?: { id: string };
@@ -1101,175 +1075,30 @@ function buildRoutes(
         const outcome: { error?: string } = {};
         await handleAgentRequest(req, res, agent.route, mwCtx, async (input) => {
 
-        // ─── MEMORY RECALL (same as sync endpoint) ───
-        let memoryContext = '';
-        const autoRecall = config.memory?.autoRecall !== false;
-
-        if (autoRecall) {
-          try {
-            // The caller's own memories, plus the shared ones (see user-memory.ts)
-            const memoryLines = await userMemory.recall(input, mwCtx.user?.id, resolvedThreadId);
-
-            if (memoryLines.length > 0) {
-              memoryContext = '\n\nTHINGS I REMEMBER ABOUT YOU (facts from past conversations — ALWAYS reference these!):\n' +
-                memoryLines.map((m: string) => `• ${m}`).join('\n') + '\n';
-            }
-          } catch (err) {
-            console.error('[Stream Memory] Recall failed:', (err as Error).message);
-          }
-        }
-
-        // ─── CONVERSATION CONTEXT ───
-        let conversationContext = '';
-        const contextMessages = (config.memory as any)?.contextMessages ?? 20;
-        if (contextMessages > 0) {
-          const recentMessages = await conversationStore.getMessages(resolvedThreadId, contextMessages);
-          if (recentMessages.length > 0) {
-            conversationContext = '\n\nCONVERSATION HISTORY (use this for context):\n' +
-              recentMessages.map((m: any) => `${m.role === 'user' ? 'User' : 'Assistant'}: ${m.content}`).join('\n') +
-              '\n\n---\nNow respond to the latest user message above. Reference conversation history and memories when relevant.\n';
-          }
-        }
-
-        // Save user message
-        await conversationStore.addMessage(resolvedThreadId, 'user', input, undefined, owner ?? null);
-
-        // Build full input with memory + conversation
-        const fullInput = `${input}${memoryContext}${conversationContext}`;
-
-        // Build the system prompt with date context
-        const agentInstructions = agent.definition.instructions || '';
-        const nowDate = new Date();
-        const dateContext = `\n\n[SYSTEM CONTEXT]\nCurrent date: ${nowDate.toISOString().split('T')[0]} (${nowDate.toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })})\nCurrent time: ${nowDate.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })}\nYear: ${nowDate.getFullYear()}\n`;
-        const systemPrompt = `${agentInstructions}${dateContext}`;
-
-        // Set up SSE
+        const signal = goneSignal(res);
         const stream = createSSEStream(res);
-        let fullContent = '';
+        const send = (event: Record<string, unknown>) => { if (!signal.aborted) stream.write(JSON.stringify(event)); };
+        const reply = replyWriter(piece => send({ choices: [{ delta: { content: piece } }] }));
 
         try {
-          // ─── DIRECT STREAMING via ModelRouter ─────────────────────────
-          // This gives real-time token-by-token streaming to the client.
-          // For tool-calling, we fall back to the kernel (non-streaming).
-
-          const modelRouter = kernel.models;
-          const agentToolNames = agent.definition.tools || [];
-
-          // Build tool specs for the model (same as AgentRegistry does)
-          let toolSpecs: any[] | undefined;
-          if (agentToolNames.length > 0 && kernel.plugins) {
-            const availableTools = kernel.plugins.listTools();
-            const filtered = availableTools.filter((t: any) =>
-              agentToolNames.some((name: string) => t.id.includes(name) || t.name === name)
-            );
-            if (filtered.length > 0) {
-              toolSpecs = filtered.map((t: any) => ({
-                name: t.id.replace(/:/g, '_'),
-                description: t.description,
-                parameters: t.parameters,
-              }));
-            }
-          }
-
-          const messages: any[] = [
-            { role: 'system', content: systemPrompt },
-            { role: 'user', content: fullInput },
-          ];
-
-          // One streamed call with the agent's tools available: text reaches the client as it's
-          // written. Asking first without streaming and then again to stream made the model
-          // answer every message twice (doubling the wait, and the cost, for reasoning models).
-          let toolCalls: unknown[] | undefined;
-          let providerData: Record<string, unknown> | undefined;
-          const streamAnswer = async (tools: typeof toolSpecs) => {
-            for await (const chunk of modelRouter.stream({
-              messages,
-              ...streamModel,
-              tools,
-            })) {
-              // Leading blank lines (some models start with them) are dropped
-              const piece = fullContent ? chunk.content : chunk.content?.replace(/^\s+/, '');
-              if (piece) {
-                fullContent += piece;
-                stream.write(JSON.stringify({
-                  choices: [{ delta: { content: piece } }],
-                }));
-              }
-              if (chunk.done) {
-                toolCalls = chunk.toolCalls;
-                providerData = chunk.providerData;
-                break;
-              }
-            }
-          };
-          try {
-            await streamAnswer(toolSpecs);
-          } catch (err) {
-            // Every model that takes tools failed before writing anything (the keyless free
-            // ones, out of their daily allowance, say): ask the models without tools, as the
-            // kernel does when it isn't streaming, rather than leave the user with no answer
-            if (!toolSpecs || fullContent) throw err;
-            console.warn(`  [agent:${agent.definition.name}] Streaming with tools failed, retrying without tools: ${(err as Error).message}`);
-            await streamAnswer(undefined);
-          }
-
-          // The model asked for tools → the kernel runs them (with permissions, the agent loop,
-          // and delegation) and writes the answer, which is sent as one chunk. It starts from the
-          // tool calls the model just made, so the model isn't asked the same question twice
-          if (toolCalls && toolCalls.length > 0) {
-            const result = await submitInContext(kernel, {
-              goal: fullInput,
-              intentType: 'action',
-              priority: 'medium',
-              owner: mwCtx.user?.id || 'system',
-              metadata: {
-                threadId: resolvedThreadId,
-                agentRoute: agent.route,
-                targetAgent: definitionId,
-                firstModelResponse: { content: fullContent, toolCalls, ...(providerData && { providerData }) },
-              },
-            });
-
-            const answer = String(result.result?.summary || result.result?.data || '').replace(/^\s+/, '');
-            if (answer) {
-              // Text the model wrote before asking for tools ("Let me check…") was already sent
-              const text = fullContent.trim() ? `\n\n${answer}` : answer;
-              fullContent += text;
-              stream.write(JSON.stringify({
-                choices: [{ delta: { content: text } }],
-                done: true,
-              }));
-            }
-          }
-
-          // Save assistant response
-          if (fullContent) {
-            await conversationStore.addMessage(resolvedThreadId, 'assistant', fullContent);
-          }
-
-          // Auto-save personal info (same logic as sync endpoint)
-          const autoSave = (config.memory as any)?.autoSave === true;
-          if (autoSave) {
-            const lowerInput = input.toLowerCase();
-            const isPersonalInfo = lowerInput.includes('my name') || lowerInput.includes('i am') ||
-              lowerInput.includes('i live') || lowerInput.includes('i work') ||
-              lowerInput.includes('remember') || lowerInput.includes('i like') ||
-              lowerInput.includes('i prefer') || lowerInput.includes('call me');
-            if (isPersonalInfo) {
-              try {
-                await userMemory.save(input, mwCtx.user?.id, {
-                  tags: ['user-fact', 'auto-saved'],
-                  metadata: { threadId: resolvedThreadId, timestamp: new Date().toISOString() },
-                });
-              } catch { /* non-critical */ }
-            }
-          }
-
+          const { content, failed } = await chatTurn({
+            agent, definitionId, input, threadId: resolvedThreadId, owner, userId: mwCtx.user?.id, context,
+            store: store !== false, signal,
+            options: { onToken: reply.push, onTool: step => send(toolEvent(step, tools)) },
+            onStatus: status => send({ status }),
+          });
+          if (failed) throw new Error(content || 'The agent failed');
+          // An agent that answers all at once (a handler that doesn't emit)
+          if (!reply.text()) reply.push(content);
         } catch (err) {
           // Logged here too: the chat shows it only if the page reads the hook's `error`
           console.error(`  [agent:${agent.definition.name}] Streaming failed: ${(err as Error).message}`);
           outcome.error = (err as Error).message;
-          stream.write(JSON.stringify({ error: (err as Error).message }));
+          send({ error: (err as Error).message });
+        }
+        const fullContent = reply.text();
+        try {
+          if (fullContent && store !== false) await conversationStore.addMessage(resolvedThreadId, 'assistant', fullContent);
         } finally {
           stream.end();
         }
@@ -1311,8 +1140,7 @@ function buildRoutes(
         }
 
         const system = messages.filter(m => m.role === 'system').map(m => text(m.content)).join('\n');
-        const history = messages.slice(0, last).filter(m => m.role === 'user' || m.role === 'assistant')
-          .map(m => `${m.role === 'user' ? 'User' : 'Assistant'}: ${text(m.content)}`).join('\n');
+        const conversation = toTurns(messages.slice(0, last).map(m => ({ role: m.role, content: text(m.content) })));
         const ctx: MiddlewareContext = {
           agentName: agent.route,
           input: text(messages[last].content),
@@ -1321,32 +1149,45 @@ function buildRoutes(
           metadata: requestMetadata(req.headers, req.socket.remoteAddress, undefined),
         };
 
+        const id = `chatcmpl-${Date.now()}`;
+        const created = Math.floor(Date.now() / 1000);
+        const model = body.model || agent.route;
+        // Streamed as it's written. The headers wait for the first piece, so a refusal is still a plain error
+        const chunk = (delta: Record<string, unknown>, finish: string | null) => {
+          if (!res.headersSent) res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache' });
+          res.write(`data: ${JSON.stringify({ id, object: 'chat.completion.chunk', created, model, choices: [{ index: 0, delta, finish_reason: finish }] })}\n\n`);
+        };
+        let started = false;
+        const streamed = replyWriter(piece => {
+          chunk({ ...(!started && { role: 'assistant' }), content: piece }, null);
+          started = true;
+        });
+
+        const outcome: { error?: string } = {};
         const usage = await handleAgentRequest(req, res, agent.route, ctx, async (input) => {
-          const goal = input
-            + (system ? `\n\nINSTRUCTIONS FROM THE CALLER:\n${system}` : '')
-            + (history ? `\n\nCONVERSATION HISTORY (use this for context):\n${history}` : '');
           const result = await submitInContext(kernel, {
-            goal,
+            goal: input,
             intentType: 'action',
             priority: 'medium',
             owner: ctx.user?.id || 'system',
             metadata: { agentRoute: agent.route, targetAgent: agentRouteMap.get(agent.route), source: 'openai-compat' },
-          });
-          return String(result.result?.summary || result.result?.data || '');
-        });
+          }, { conversation, ...(body.stream && { onToken: streamed.push }) }, { callerInstructions: system, signal: goneSignal(res) });
+          const answer = String(result.result?.summary || result.result?.data || '');
+          if (body.stream && result.intentStatus === 'failed') outcome.error = answer || 'The agent failed';
+          return answer;
+        }, outcome);
         if (!usage) return;
 
         const content = ctx.response?.content ?? '';
-        const id = `chatcmpl-${Date.now()}`;
-        const created = Math.floor(Date.now() / 1000);
-        const model = body.model || agent.route;
         if (body.stream) {
-          // The answer comes back in one chunk (the agent runs to completion first)
-          const chunk = (delta: Record<string, unknown>, finish: string | null) =>
-            `data: ${JSON.stringify({ id, object: 'chat.completion.chunk', created, model, choices: [{ index: 0, delta, finish_reason: finish }] })}\n\n`;
-          res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache' });
-          res.write(chunk({ role: 'assistant', content }, null));
-          res.write(chunk({}, 'stop'));
+          if (outcome.error) {
+            const error = { error: { message: outcome.error, type: 'server_error' } };
+            if (!res.headersSent) { sendJson(res, 502, error); return; }
+            res.write(`data: ${JSON.stringify(error)}\n\n`);
+          } else {
+            if (!streamed.text()) streamed.push(content);
+            chunk({}, 'stop');
+          }
           res.end('data: [DONE]\n\n');
           return;
         }
@@ -1838,9 +1679,11 @@ function createAgentExecutor(
   agentDef: FrameworkAgentDef,
   tools: DiscoveredTool[],
   projectRoot: string,
+  config: KernovaFrameworkConfig,
 ): (intent: any, context: any, agentTools: any) => Promise<any> {
   return async (intent, context, agentTools) => {
     const startTime = Date.now();
+    const request = currentRequest();
 
     // If the agent has a custom handler, use it
     if (agentDef.handler) {
@@ -1857,7 +1700,19 @@ function createAgentExecutor(
       const result = await agentDef.handler({
         input: intent.goal,
         threadId: intent.metadata?.threadId || 'default',
-        user: intent.metadata?.user,
+        user: request?.userId ? { id: request.userId } : intent.metadata?.user,
+        history: agentTools.conversation,
+        memories: request?.memories ?? '',
+        data: request?.data ?? {},
+        ...(request?.trigger && { trigger: request.trigger }),
+        autonomous: request?.autonomous ?? false,
+        signal: request?.signal ?? new AbortController().signal,
+        status: (text) => request?.onStatus?.(text),
+        useTool: (name, params) => agentTools.useTool(name, params),
+        model: ({ model, ...rest }) => {
+          const named = model ? resolveAgentModel(config, model) : undefined;
+          return agentTools.turn({ ...rest, ...(named && { model: named.model, ...(named.provider && { provider: named.provider }) }) });
+        },
         recall: async (query, opts) => {
           const memories = await agentTools.recall(query);
           return memories.map((m: string) => ({
@@ -1884,7 +1739,8 @@ function createAgentExecutor(
         workspace: noopWorkspace,
         teamMembers: undefined,
         emit: (chunk) => {
-          agentTools.emit('model.token', { token: chunk, intentId: intent.id });
+          if (agentTools.streaming) agentTools.say(chunk);
+          else agentTools.emit('model.token', { token: chunk, intentId: intent.id });
         },
         log: (msg: string) => console.log(`  [agent:${agentDef.name}] ${msg}`),
         env: process.env as Record<string, string | undefined>,
@@ -1919,6 +1775,12 @@ function createAgentExecutor(
     // ─── EXECUTION ─────────────────────────────────────────────────────
     const now = new Date();
     const dateContext = `\n\n[SYSTEM CONTEXT]\nCurrent date: ${now.toISOString().split('T')[0]} (${now.toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })})\nCurrent time: ${now.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })}\nYear: ${now.getFullYear()}\n`;
+    const system = {
+      system: systemPrompt + dateContext + (request?.memories ?? '')
+        + (request?.callerInstructions ? `\n\nINSTRUCTIONS FROM THE CALLER:\n${request.callerInstructions}` : ''),
+    };
+    // Once part of a streamed reply is out, starting again would send it twice
+    const orElse = (err: Error) => { if (agentTools.streamed()) throw err; };
     const agentToolNames = agentDef.tools || [];
     let response: string = '';
 
@@ -1927,9 +1789,7 @@ function createAgentExecutor(
     const isActionTask = loopConfig?.enabled && isComplexTask(userMessage);
 
     if (isActionTask) {
-      const batchPrompt = `${systemPrompt}${dateContext}
-
-[BATCH TASK MODE]
+      const batchPrompt = `[BATCH TASK MODE]
 The user wants you to perform a multi-step batch operation.
 IMPORTANT: Call tools MULTIPLE TIMES in sequence to complete ALL items.
 Do NOT stop after one tool call. Keep calling tools until the ENTIRE task is done.
@@ -1938,9 +1798,10 @@ After processing all items, provide a final summary of what was done.
 User: ${userMessage}`;
 
       try {
-        response = await agentTools.completeWithTools(batchPrompt, agentToolNames);
+        response = await agentTools.completeWithTools(batchPrompt, agentToolNames, system);
         console.log(`  [batch:${agentDef.name}] Batch task completed`);
       } catch (err: any) {
+        orElse(err);
         console.error(`  [batch:${agentDef.name}] Batch execution failed: ${err.message}`);
         response = '';
       }
@@ -1948,23 +1809,26 @@ User: ${userMessage}`;
 
     // ─── SINGLE-PASS MODE (default): One LLM call with tools ─────────
     if (!response) {
-    const fullPrompt = `${systemPrompt}${dateContext}\nUser: ${userMessage}`;
     if (agentToolNames.length > 0) {
       // Use tool-calling completion with error recovery
       try {
-        response = await agentTools.completeWithTools(fullPrompt, agentToolNames);
+        response = await agentTools.completeWithTools(userMessage, agentToolNames, system);
       } catch (err: any) {
+        orElse(err);
         console.error(`  [agent:${agentDef.name}] Tool-calling failed: ${err.message}. Retrying without tools...`);
         // Retry 1: Try again (could be a transient error)
         try {
-          response = await agentTools.completeWithTools(fullPrompt, agentToolNames);
+          response = await agentTools.completeWithTools(userMessage, agentToolNames, system);
         } catch (retryErr: any) {
+          orElse(retryErr);
           console.error(`  [agent:${agentDef.name}] Retry failed. Falling back to simple completion.`);
           // Retry 2: Fall back to completion without tools
           try {
-            const fallbackPrompt = `${fullPrompt}\n\n[NOTE: Tools are temporarily unavailable. Answer the user's question as best you can from your knowledge and the conversation context. If you needed to use a tool, explain what you would have done and ask the user to try again later.]`;
-            response = await agentTools.complete(fallbackPrompt);
+            const fallbackPrompt = `${userMessage}\n\n[NOTE: Tools are temporarily unavailable. Answer the user's question as best you can from your knowledge and the conversation context. If you needed to use a tool, explain what you would have done and ask the user to try again later.]`;
+            response = await agentTools.complete(fallbackPrompt, system);
           } catch (finalErr: any) {
+            // Someone watching a stream gets the real error
+            if (agentTools.streaming) throw finalErr;
             // Final fallback: return a helpful error message
             response = `I'm having trouble processing your request right now (${err.message}). Could you try again in a moment? If the issue persists, check that the backend server is running properly.`;
           }
@@ -1973,12 +1837,14 @@ User: ${userMessage}`;
     } else {
       // Simple completion (no tools) with retry
       try {
-        response = await agentTools.complete(fullPrompt);
+        response = await agentTools.complete(userMessage, system);
       } catch (err: any) {
+        orElse(err);
         console.error(`  [agent:${agentDef.name}] Completion failed: ${err.message}. Retrying...`);
         try {
-          response = await agentTools.complete(fullPrompt);
-        } catch {
+          response = await agentTools.complete(userMessage, system);
+        } catch (retryErr) {
+          if (agentTools.streaming) throw retryErr;
           response = `I'm having trouble connecting right now. Please try again in a moment.`;
         }
       }
@@ -2537,4 +2403,9 @@ function isComplexTask(message: string): boolean {
   ];
 
   return batchPatterns.some(pattern => pattern.test(lower));
+}
+
+/** Whether a message looks like something about the user worth saving (config.memory.autoSave) */
+function isPersonalInfo(input: string): boolean {
+  return /my name|i am|i live|i work|remember|i like|i prefer|i spent|i slept|call me|my email/i.test(input);
 }

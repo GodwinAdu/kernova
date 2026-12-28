@@ -86,6 +86,59 @@ export default defineAgent({
 });
 ```
 
+### Run your own loop
+
+A handler can decide each step itself and still use everything Kernova has: `ctx.model()` makes one model call, with any provider or the [free models](/concepts/free-models/), their fallbacks and retries. The calls count in the agent's budget and show in Studio.
+
+```typescript
+// agents/researcher.agent.ts
+import { defineAgent, type ModelMessage } from '@kernova/framework';
+
+const search = {
+  name: 'search',
+  description: 'Search the web',
+  parameters: { type: 'object', properties: { query: { type: 'string' } }, required: ['query'] },
+};
+
+export default defineAgent({
+  name: 'Researcher',
+  instructions: 'Search first, then answer with links.',
+  tools: ['web-search'],
+  handler: async (ctx) => {
+    const messages: ModelMessage[] = [
+      { role: 'system', content: `Search first, then answer with links.${ctx.memories}` },
+      ...ctx.history,
+      { role: 'user', content: ctx.input },
+    ];
+    let answer = '';
+    for (let step = 0; step < 5; step++) {
+      const reply = await ctx.model({ messages, tools: step < 4 ? [search] : undefined, onText: ctx.emit });
+      answer = reply.content;
+      if (!reply.toolCalls?.length) break;
+
+      messages.push({ role: 'assistant', content: reply.content, toolCalls: reply.toolCalls, providerData: reply.providerData });
+      for (const call of reply.toolCalls) {
+        ctx.status(`Searching for ${call.arguments.query}…`);
+        const found = await ctx.useTool('web-search', call.arguments);
+        messages.push({ role: 'tool', toolCallId: call.id, content: JSON.stringify(found) });
+      }
+    }
+    return answer;
+  },
+});
+```
+
+| `ctx` | |
+|---|---|
+| `input`, `history`, `threadId`, `user` | The message, the conversation before it, and whose it is |
+| `memories` | What Kernova remembers about the user, ready for your instructions |
+| `data` | The `context` sent with the request |
+| `model(request)` | One model call. Returns `content`, `toolCalls` and `usage`; `onText` gets the text as it's written |
+| `useTool(name, params)` | Runs a tool, with its checks and approval |
+| `emit(text)`, `status(text)` | Send a piece of the reply, or show what you're doing |
+| `signal` | Aborted when the person closes the page or presses stop |
+| `trigger`, `autonomous` | What started the run, when no person did |
+
 ## Agent Options
 
 | Option | Type | Default | Description |

@@ -234,8 +234,24 @@ Pass a store to share data between runs (`memoryToolStore({ ... })` starts one w
 | `description` | string | required | Description shown to the LLM |
 | `parameters` | object | required | Parameter schema |
 | `execute` | function | required | Implementation |
+| `status` | string/function | "Using &lt;name&gt;…" | What people see while the tool runs |
 | `rateLimit` | number | — | Max calls per minute |
 | `requiresConfirmation` | boolean | `false` | Require user approval before executing |
+
+## Show what a tool is doing
+
+Add a `status`, and people waiting for a streamed reply see it while the tool runs:
+
+```typescript
+export default defineTool({
+  name: 'calendar',
+  description: "Read or change the user's calendar",
+  status: ({ action }) => action === 'create' ? 'Adding it to your calendar…' : 'Looking at your calendar…',
+  // …
+});
+```
+
+[`useAgentStream`](/framework/react-hooks/#useagentstream--streaming-responses) gives it to your page as `status`.
 
 ## Examples
 

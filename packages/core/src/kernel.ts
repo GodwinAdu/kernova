@@ -26,7 +26,7 @@ import type {
 } from "@kernova/types";
 import { EventBus } from "./events/event-bus.js";
 import { MemoryEngine } from "./memory/memory-engine.js";
-import { AgentRegistry } from "./agents/agent-registry.js";
+import { AgentRegistry, type ToolStep } from "./agents/agent-registry.js";
 import { ContextEngine } from "./context/context-engine.js";
 import { ModelRouter } from "./models/model-router.js";
 import { FreeUsageTracker, SqliteFreeUsageStore } from "./models/free-usage.js";
@@ -91,10 +91,17 @@ import { join } from "node:path";
 /** How one `submit()` call is run */
 export interface SubmitOptions {
   /**
-   * Receives the agent's reply as it is written, token by token, for an agent that answers in
-   * plain text. An answer that comes out of a tool loop arrives whole, in the intent's result.
+   * Receives the agent's reply as it is written, token by token: the text before, between and
+   * after its tool calls (a blank line apart). The whole last answer is also in the intent's result.
    */
   onToken?: (token: string) => void;
+  /** Told when the agent starts a tool, and when it's done */
+  onTool?: (step: ToolStep) => void;
+  /**
+   * Earlier turns of the conversation, oldest first, for an app that keeps its own history. Used
+   * instead of the kernel's thread history
+   */
+  conversation?: Array<{ role: "user" | "assistant" | "system"; content: string }>;
 }
 
 /** KERNOVA_MODEL as routing: "free", "free:fast", or "provider:model" ("provider" alone: its default) */
@@ -821,6 +828,8 @@ export class KernovaKernel {
       ];
     }
 
+    if (options.conversation) context.conversation = options.conversation;
+
     // Phase 2: Agent Selection
     let agent: any = null;
 
@@ -926,7 +935,11 @@ export class KernovaKernel {
       // Model calls of a thread's intent belong to the thread (free models stay on one model)
       const intentThread = typeof intent.metadata?.threadId === "string" ? intent.metadata.threadId : undefined;
       ({ result: measured } = await this.modelRouter.inThread(intentThread, () => this.modelRouter.measureUsage(async () => {
-        let result = await this.agents.execute(agent, intent, context, { allowedTools, ...(options.onToken && { onToken: options.onToken }) });
+        let result = await this.agents.execute(agent, intent, context, {
+          allowedTools,
+          ...(options.onToken && { onToken: options.onToken }),
+          ...(options.onTool && { onTool: options.onTool }),
+        });
 
         // Phase 3.5: Self-Reflection (per-agent setting overrides the global one)
         const agentReflection = agentDef?.metadata?.reflection as

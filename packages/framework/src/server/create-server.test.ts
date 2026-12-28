@@ -66,13 +66,24 @@ function startFakeOllama(): Promise<{ server: Server; url: string; requests: Cha
         }
         // Call the test tool when it's offered and hasn't been called yet in this conversation
         const whoami = (body.tools ?? []).find((t: any) => String(t.function?.name).includes('whoami'));
-        if (whoami && !body.messages.some((m: any) => m.role === 'tool')) {
+        if (whoami && body.model !== 'chatty-model' && !body.messages.some((m: any) => m.role === 'tool')) {
           // Streamed replies are newline-delimited JSON, like Ollama's
           res.writeHead(200, { 'Content-Type': body.stream ? 'application/x-ndjson' : 'application/json' });
           res.end(JSON.stringify({
             message: { role: 'assistant', content: '', tool_calls: [{ function: { name: whoami.function.name, arguments: {} } }] },
             done: true, prompt_eval_count: 10, eval_count: 5,
           }) + (body.stream ? '\n' : ''));
+          return;
+        }
+        // A model that writes before it asks for a tool, then answers in pieces
+        if (body.model === 'chatty-model') {
+          const answered = body.messages.some((m: any) => m.role === 'tool');
+          const lines = answered
+            ? [{ message: { role: 'assistant', content: 'You are ' }, done: false }, { message: { role: 'assistant', content: 'you.' }, done: false }, { done: true }]
+            : [{ message: { role: 'assistant', content: 'Let me check.' }, done: false },
+              { message: { role: 'assistant', content: '', tool_calls: [{ function: { name: whoami?.function.name, arguments: {} } }] }, done: true }];
+          res.writeHead(200, { 'Content-Type': 'application/x-ndjson' });
+          res.end(lines.map(l => JSON.stringify(l) + '\n').join(''));
           return;
         }
         // Some models start their reply with blank lines
@@ -120,6 +131,7 @@ function writeProject(root: string, ollamaUrl: string): void {
       fast: { provider: 'ollama', model: 'fast-model' },
       flaky: { provider: 'ollama', model: 'broken-model', fallbacks: ['fast'] },
       padded: { provider: 'ollama', model: 'padded-model' },
+      chatty: { provider: 'ollama', model: 'chatty-model' },
     },
     memory: { autoRecall: false },
     gateway: { openaiCompat: true },
@@ -155,6 +167,7 @@ function writeProject(root: string, ollamaUrl: string): void {
   file('tools/whoami.js', `export default {
     name: 'whoami',
     description: 'Report who is asking',
+    status: 'Checking who you are…',
     parameters: {},
     execute: async (params, ctx) => {
       globalThis.__toolCalls.push({ threadId: ctx.threadId, user: ctx.user, trigger: ctx.trigger, autonomous: ctx.autonomous, agent: ctx.agent });
@@ -162,6 +175,21 @@ function writeProject(root: string, ollamaUrl: string): void {
     },
   };`);
   file('agents/tooly.agent.js', `export default { name: 'Tooly', instructions: 'Use whoami.', tools: ['whoami'], middleware: [] };`);
+  file('agents/chatty.agent.js', `export default { name: 'Chatty', instructions: 'Use whoami.', model: 'chatty', tools: ['whoami'], middleware: [] };`);
+  // An agent with its own loop: the framework gives it the conversation, the model and live output
+  file('agents/own-loop.agent.js', `export default {
+    name: 'Own loop', instructions: '', middleware: [],
+    handler: async (ctx) => {
+      ctx.status('Thinking it over…');
+      if (ctx.input === 'use a tool') return String(await ctx.useTool('whoami', {}));
+      const reply = await ctx.model({
+        model: 'fast',
+        messages: [{ role: 'system', content: 'Own instructions.' }, ...ctx.history, { role: 'user', content: ctx.input }],
+        onText: ctx.emit,
+      });
+      return reply.content + (ctx.data.shout ? '!' : '');
+    },
+  };`);
   // A tool with typed parameters that keeps its notes in ctx.store
   file('tools/notebook.js', `export default {
     name: 'notebook',
@@ -212,6 +240,7 @@ describe('framework server', () => {
 
   const post = (path: string, body: Record<string, unknown>, headers: Record<string, string> = {}) =>
     fetch(`${base}${path}`, { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(body) });
+  const get = async (path: string) => (await fetch(`${base}${path}`)).json();
   const text = (request: ChatRequest) => request.messages.map(m => m.content).join('\n');
 
   beforeAll(async () => {
@@ -312,7 +341,10 @@ describe('framework server', () => {
 
     const sent = text(ollama.requests.at(-1)!);
     expect(sent).toContain('latest question');
-    expect(sent).toContain('User: earlier question');
+    // Earlier messages are turns of their own, not text in the latest one
+    expect(ollama.requests.at(-1)!.messages.slice(1).map(m => [m.role, m.content])).toEqual([
+      ['user', 'earlier question'], ['assistant', 'earlier answer'], ['user', 'latest question'],
+    ]);
   });
 
   it('streams with the project default model when the agent has none', async () => {
@@ -373,6 +405,63 @@ describe('framework server', () => {
     expect(toolCalls().at(-1)).toMatchObject({ threadId: 'stream-tools' });
     // One call that asked for the tool, one with its result: the question isn't asked twice
     expect(ollama.requests.length - requestsBefore).toBe(2);
+  });
+
+  const events = async (res: Response) => (await res.text()).split('\n\n')
+    .filter(l => l.startsWith('data: {')).map(l => JSON.parse(l.slice(6)));
+
+  it('streams what is written before, between and after tools, and says what is running', async () => {
+    const seen = await events(await post('/agents/chatty/stream', { input: 'who am I?', threadId: 'live1' }));
+    const said = seen.map(e => e.choices?.[0]?.delta?.content ?? '').join('');
+    expect(said).toBe('Let me check.\n\nYou are you.');
+    const tools = seen.filter(e => e.tool);
+    expect(tools).toMatchObject([
+      { status: 'Checking who you are…', tool: { name: 'whoami', state: 'running' } },
+      { tool: { name: 'whoami', state: 'done' } },
+    ]);
+    // In order: the text, the tool, then the answer in the pieces the model wrote
+    expect(seen.findIndex(e => e.tool)).toBeGreaterThan(seen.findIndex(e => e.choices));
+    expect(seen.filter(e => e.choices).length).toBeGreaterThanOrEqual(4);
+    expect((await get('/threads/live1/messages')).messages.map((m: any) => m.content)).toEqual(['who am I?', said]);
+  });
+
+  it('gives the model earlier messages as real turns, and the instructions once', async () => {
+    await (await post('/agents/open/stream', { input: 'my first message', threadId: 'turns1' })).text();
+    for (const path of ['/agents/open/stream', '/agents/open']) {
+      await (await post(path, { input: 'and now this', threadId: 'turns1', store: false })).text();
+      const { messages } = ollama.requests.at(-1)!;
+      expect(messages.map(m => m.role)).toEqual(['system', 'user', 'assistant', 'user']);
+      expect(messages.slice(1).map(m => m.content)).toEqual(['my first message', 'reply from default-model', 'and now this']);
+      expect(messages[0].content.split('You are open.').length - 1).toBe(1);
+    }
+    // store: false left both of those messages out of the conversation
+    expect((await get('/threads/turns1/messages')).messages).toHaveLength(2);
+  });
+
+  it('runs an agent with its own loop: history, model, live text and status', async () => {
+    const first = await events(await post('/agents/own-loop/stream', { input: 'one', threadId: 'own1' }));
+    expect(first[0]).toEqual({ status: 'Thinking it over…' });
+    expect(first.map(e => e.choices?.[0]?.delta?.content ?? '').join('')).toBe('reply from fast-model');
+
+    expect((await (await post('/agents/own-loop', { input: 'use a tool' })).json()).content).toBe('recorded');
+
+    const whole = await (await post('/agents/own-loop', { input: 'two', threadId: 'own1', context: { shout: true } })).json();
+    expect(whole.content).toBe('reply from fast-model!');
+    const request = ollama.requests.at(-1)!;
+    expect(request.model).toBe('fast-model');
+    expect(request.messages.map(m => m.content)).toEqual(['Own instructions.', 'one', 'reply from fast-model', 'two']);
+  });
+
+  it('streams OpenAI-style answers in pieces, with the caller\'s messages as turns', async () => {
+    const res = await post('/v1/chat/completions', { model: 'chatty', stream: true, messages: [
+      { role: 'system', content: 'Be brief.' }, { role: 'user', content: 'hi' }, { role: 'assistant', content: 'hello' }, { role: 'user', content: 'who am I?' },
+    ] });
+    const chunks = await events(res);
+    expect(chunks.map(c => c.choices[0].delta.content ?? '').join('')).toBe('Let me check.\n\nYou are you.');
+    expect(chunks.at(-1).choices[0].finish_reason).toBe('stop');
+    const { messages } = ollama.requests.at(-1)!;
+    expect(messages[0].content).toContain('Be brief.');
+    expect(messages.slice(1, 4).map(m => m.content)).toEqual(['hi', 'hello', 'who am I?']);
   });
 
   it("tells the model each parameter's enum, default, and array item type", async () => {
@@ -474,7 +563,6 @@ describe('framework server', () => {
   });
 
   it('shows Studio its agents, conversations, events and memories', async () => {
-    const get = async (path: string) => (await fetch(`${base}${path}`)).json();
     await post('/agents/open', { input: 'hello studio', threadId: 'studio-1', user: { id: 'ama' } });
     await post('/memory', { content: 'Ama likes tea', user: 'ama' });
 
