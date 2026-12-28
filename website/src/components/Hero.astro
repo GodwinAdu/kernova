@@ -1,0 +1,9 @@
+---
+/** The docs home has its own opening; any other page with a hero (the 404 page) keeps Starlight's */
+import Default from '@astrojs/starlight/components/Hero.astro';
+import HomeHero from './home/HomeHero.astro';
+
+const isHome = ['', 'index'].includes(Astro.locals.starlightRoute.id);
+---
+
+{isHome ? <HomeHero /> : <Default />}

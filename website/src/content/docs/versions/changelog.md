@@ -24,6 +24,13 @@ This page is built from [`CHANGELOG.md`](https://github.com/GodwinAdu/kernova/bl
 | [`create-kernova-app`](https://www.npmjs.com/package/create-kernova-app) | 1.7.0 | Create a full-stack Kernova AI agent app |
 | [`kernova`](https://www.npmjs.com/package/kernova) | 1.0.1 | The Kernova CLI: run `npx kernova` to create, develop, and deploy AI agent apps |
 
+## [Unreleased]
+
+### Documentation
+
+- **A new docs home page:** an agent and its answer, the command to start in your package manager, clear places to begin, `kernova free`, and a map of the docs.
+- **The light theme's colours are readable:** the version and package manager menus had dark text on a dark background.
+
 ## [2.6.0] — 2026-12-28
 
 Releases: `@kernova/core` 2.6.0, `@kernova/framework` 2.6.0, `@kernova/cli` 1.9.0, `create-kernova-app` 1.7.0.

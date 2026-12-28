@@ -1,0 +1,101 @@
+---
+/** One command to copy, in the reader's package manager (src/plugins/package-managers.mjs) */
+import { Icon } from '@astrojs/starlight/components';
+import { packageManagerVariants } from '../../plugins/package-managers.mjs';
+
+interface Props {
+  command: string;
+}
+const { command } = Astro.props;
+const variants: Record<string, string> = packageManagerVariants(command) ?? { npm: command };
+---
+
+<kernova-command class="pm-group">
+  {
+    Object.entries(variants).map(([pm, text]) => (
+      <div class="pm-variant" data-pm={pm} data-pagefind-ignore={pm === 'npm' ? undefined : ''}>
+        <div class="command">
+          <code>{text}</code>
+          <button type="button" data-copy={text} aria-label={`Copy: ${text}`}>
+            <Icon name="document" class="copy" size="1.125rem" />
+            <Icon name="approve-check" class="done" size="1.125rem" />
+          </button>
+        </div>
+      </div>
+    ))
+  }
+  <span class="sr-only" role="status"></span>
+</kernova-command>
+
+<script>
+  class KernovaCommand extends HTMLElement {
+    connectedCallback() {
+      this.addEventListener('click', async event => {
+        const button = (event.target as Element).closest<HTMLButtonElement>('[data-copy]');
+        if (!button) return;
+        try {
+          await navigator.clipboard.writeText(button.dataset.copy ?? '');
+        } catch {
+          return; // Clipboard blocked: the command can still be selected
+        }
+        const status = this.querySelector('[role=status]');
+        button.dataset.copied = '';
+        if (status) status.textContent = 'Copied';
+        setTimeout(() => {
+          delete button.dataset.copied;
+          if (status) status.textContent = '';
+        }, 1600);
+      });
+    }
+  }
+  customElements.define('kernova-command', KernovaCommand);
+</script>
+
+<style>
+  kernova-command {
+    display: block;
+    margin: 0;
+    max-width: 100%;
+  }
+  .command {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    max-width: 100%;
+    padding: 0.375rem 0.375rem 0.375rem 1rem;
+    border: 1px solid var(--sl-color-gray-5);
+    border-radius: 0.625rem;
+    background: var(--kn-panel);
+  }
+  code {
+    overflow-x: auto;
+    font-family: var(--sl-font-system-mono);
+    font-size: var(--sl-text-sm);
+    color: var(--sl-color-white);
+    white-space: nowrap;
+  }
+  button {
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+    width: 2.25rem;
+    height: 2.25rem;
+    border: 0;
+    border-radius: 0.375rem;
+    background: transparent;
+    color: var(--sl-color-gray-3);
+    cursor: pointer;
+  }
+  button:hover {
+    background: var(--sl-color-gray-6);
+    color: var(--sl-color-white);
+  }
+  .done,
+  button[data-copied] .copy {
+    display: none;
+  }
+  button[data-copied] .done {
+    display: block;
+    color: var(--sl-color-text-accent);
+  }
+</style>

@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Documentation
+
+- **A new docs home page:** an agent and its answer, the command to start in your package manager, clear places to begin, `kernova free`, and a map of the docs.
+- **The light theme's colours are readable:** the version and package manager menus had dark text on a dark background.
+
 ## [2.6.0] — 2026-12-28
 
 Releases: `@kernova/core` 2.6.0, `@kernova/framework` 2.6.0, `@kernova/cli` 1.9.0, `create-kernova-app` 1.7.0.
