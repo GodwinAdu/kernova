@@ -163,7 +163,7 @@ export default defineConfig({
 - **Free as the backup:** the paid model answers; when it's down or out of quota, the free models do.
 - **Free for the simple agents:** give a triage or summary agent `model: 'free:fast'`, and keep the paid model for the agent that needs it.
 - **Free for everything else:** embeddings, transcription (Groq, Cloudflare Whisper), speech (Gemini) and images (Cloudflare FLUX) have free options too.
-- **Free models in your other tools:** `kernova free` gives Claude Code, Cursor, an OpenAI SDK or an Ollama client free models at `http://127.0.0.1:4141`, with no project ([Free Models in Your Tools](/guides/free-models-in-your-tools/)). Inside an app, the [model API](/guides/gateway/#model-api-the-apps-models-for-other-tools) does the same with the app's chain.
+- **Free models in your other tools:** `kernova free` gives Claude Code, Cursor, an OpenAI SDK or an Ollama client free models at `http://127.0.0.1:4141`, with no project. It has a page for adding keys, connecting tools and trying the models ([try it in five minutes](/guides/free-models-in-your-tools/#try-it-in-five-minutes)). Inside an app, the [model API](/guides/gateway/#model-api-the-apps-models-for-other-tools) does the same with the app's chain.
 
 ## Free web search
 

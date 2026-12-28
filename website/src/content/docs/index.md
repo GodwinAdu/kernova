@@ -45,7 +45,7 @@ npx create-kernova-app my-app   # starts on free models, and helps you get a fre
 - **Free tiers, combined.** Every free model on every key you have, chosen by reliability, speed and strength.
 - **Free as a backup.** Put `fallbacks: ['free']` behind a paid model, and an outage or an empty quota never takes your app down.
 - **Kernova pays nothing and charges nothing.** The keys are yours, straight from each provider.
-- **Free models in Claude Code, Cursor and more.** `npx @kernova/cli free` serves them on your computer in the OpenAI, Anthropic and Ollama APIs ([how](/guides/free-models-in-your-tools/)).
+- **Free models in Claude Code, Cursor and more.** `npx @kernova/cli free` serves them on your computer in the OpenAI, Anthropic and Ollama APIs ([try it in five minutes](/guides/free-models-in-your-tools/#try-it-in-five-minutes)).
 
 [How free models work →](/concepts/free-models/)
 
