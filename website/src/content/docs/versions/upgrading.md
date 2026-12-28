@@ -35,8 +35,8 @@ pnpm 11 and later don't install a version until it has been on npm for 24 hours 
 To get a release on its first day, name the versions (the [Changelog](/versions/changelog/) lists them under *Current versions*):
 
 ```bash
-pnpm add @kernova/framework@2.5.0 @kernova/core@2.5.0 @kernova/cli@1.7.0
-pnpm create kernova-app@1.5.0 my-app
+pnpm add @kernova/framework@2.6.0 @kernova/core@2.6.0 @kernova/cli@1.9.0
+pnpm create kernova-app@1.7.0 my-app
 ```
 
 pnpm installs a version you name and notes it under `minimumReleaseAgeExclude` in `pnpm-workspace.yaml`. Otherwise, wait a day and use the commands above. To take Kernova's releases on day one every time, add them to that list yourself:
@@ -55,6 +55,15 @@ pnpm install
 ```
 
 Check what you got with `pnpm list @kernova/core @kernova/cli`.
+
+## From 2.5 to 2.6
+
+No code needs to change. Check these:
+
+- **Agents can search and read the web by default.** `web-search` and `web-read` are now built-in tools that are on. Before, `web-search` was there only if your app supplied a search backend. Queries go to a search service. To turn search off, set `KERNOVA_SEARCH=off`; to turn off both, put them in [`builtInTools.disabled`](/guides/built-in-tools/#configuration). A `web-search` or `web-read` tool of your own still takes the place of the built-in one.
+- **A trigger's `filter` is applied.** It was accepted but ignored, so every matching event started a run. If a trigger has a `filter`, check that it matches the events you want.
+- **Budgets count free-model calls as $0.** An agent on free models no longer stops at `maxCostUsd`. To limit it, set a token limit.
+- **Schedules report missed runs** as `scheduler.job.missed` events. Nothing extra runs unless you set `catchUp: true`.
 
 ## From 2.3 or 2.4 to 2.5
 

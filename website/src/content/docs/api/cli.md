@@ -126,7 +126,7 @@ kernova dev
 ### Output
 
 ```
-  ◆ K E R N O V A  v1.8.0  ·  dev
+  ◆ K E R N O V A  v1.9.0  ·  dev
 
   → Starting kernova runtime for "my-app"...
 

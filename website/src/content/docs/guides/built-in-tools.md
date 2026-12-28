@@ -3,7 +3,7 @@ title: "Built-in Tools"
 description: Twelve pre-packaged tools that ship with Kernova. The safe ones are on by default; tools that run code or touch files and databases are opt-in.
 ---
 
-Kernova ships twelve built-in tools. The safe ones are registered automatically when the kernel starts. Tools that run code or touch the file system or a database are **off by default**: a prompt injection in any page, file, or message an agent reads can make the model call any tool it has, so enable those only for agents whose input you trust.
+Kernova ships thirteen built-in tools. The safe ones are registered automatically when the kernel starts. Tools that run code or touch the file system or a database are **off by default**: a prompt injection in any page, file, or message an agent reads can make the model call any tool it has, so enable those only for agents whose input you trust.
 
 Agents can invoke tools in two ways:
 
@@ -14,7 +14,7 @@ Agents can invoke tools in two ways:
 
 ---
 
-## The Twelve Built-in Tools
+## The Thirteen Built-in Tools
 
 | ID | Default | Description |
 |----|---------|-------------|

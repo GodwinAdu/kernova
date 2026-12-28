@@ -17,13 +17,13 @@ Every package follows [Semantic Versioning](https://semver.org/): `MAJOR.MINOR.P
 
 The packages are versioned separately, because not all of them change in every release. A Kernova release is named after `@kernova/core`'s version, and its notes list every package it publishes. The current versions are at the top of the [Changelog](/versions/changelog/).
 
-Use a caret range (`^2.5.0`) so you get fixes and features without breaking changes, and upgrade the `@kernova` packages together, so each has the versions of the others it was released with.
+Use a caret range (`^2.6.0`) so you get fixes and features without breaking changes, and upgrade the `@kernova` packages together, so each has the versions of the others it was released with.
 
 ## Supported versions
 
 | Version | Status | Fixes |
 |---|---|---|
-| Latest minor (2.5) | Active | Features, bug fixes and security fixes |
+| Latest minor (2.6) | Active | Features, bug fixes and security fixes |
 | Earlier 2.x | Not supported | Upgrade to the latest minor, following [Upgrading](/versions/upgrading/) |
 | 1.x | End of life | None. See [Upgrading from 1.x](/versions/upgrading/#from-1x-to-2x) |
 
@@ -41,6 +41,7 @@ Pick a version from the menu at the top of the page. Each earlier version's docs
 
 | Version | Released | Docs |
 |---|---|---|
+| 2.5 | 2026-12-27 | [v2.5.1](https://github.com/GodwinAdu/kernova/tree/v2.5.1/website/src/content/docs) |
 | 2.3 | 2026-12-11 | [v2.3.1](https://github.com/GodwinAdu/kernova/tree/v2.3.1/website/src/content/docs) |
 | 2.2 | 2026-12-07 | [v2.2.0](https://github.com/GodwinAdu/kernova/tree/v2.2.0/website/src/content/docs) |
 | 2.0 | 2026-11-04 | [v2.0.1](https://github.com/GodwinAdu/kernova/tree/v2.0.1/website/src/content/docs) |
@@ -49,6 +50,7 @@ Pick a version from the menu at the top of the page. Each earlier version's docs
 
 ## Release notes
 
-- [What's new in 2.5](/versions/whats-new-2-5/): the latest release, explained.
+- [What's new in 2.6](/versions/whats-new-2-6/): the latest release, explained.
+- [What's new in 2.5](/versions/whats-new-2-5/): free models built in, the model API and fusion.
 - [Changelog](/versions/changelog/): every release, what it added, changed and fixed.
 - [GitHub releases](https://github.com/GodwinAdu/kernova/releases): the same notes, for each tag.

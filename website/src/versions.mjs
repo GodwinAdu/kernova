@@ -12,6 +12,7 @@ export const REPO = 'https://github.com/GodwinAdu/kernova';
 
 /** Earlier versions whose docs are kept at a git tag, newest first */
 export const OLDER_DOCS = [
+  { version: '2.5', tag: 'v2.5.1', date: '2026-12-27' },
   { version: '2.3', tag: 'v2.3.1', date: '2026-12-11' },
   { version: '2.2', tag: 'v2.2.0', date: '2026-12-07' },
   { version: '2.0', tag: 'v2.0.1', date: '2026-11-04' },

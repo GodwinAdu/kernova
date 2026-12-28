@@ -14,6 +14,12 @@ npx create-kernova-app my-app && cd my-app
 npm run dev   # → kernova dev
 ```
 
+Or, with no project, run Claude Code, Codex and your other AI tools on free models:
+
+```bash
+npx @kernova/cli free --open
+```
+
 ---
 
 ## Installation

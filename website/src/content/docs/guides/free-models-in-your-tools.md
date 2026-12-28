@@ -23,7 +23,7 @@ Your browser opens the page. Leave the terminal running: it's what answers your 
 
 > Explain what a webhook is in two sentences.
 
-Under the answer you'll see which model wrote it and how long it took. With no key yet, that's a small shared model, so it may be slow.
+Under the answer you'll see which model wrote it and how long it took. With no key yet, that's a small shared model with a small daily allowance, so it can be slow. If nothing has come after a minute, don't wait: add a free key in the next step.
 
 **3. Add a free key.** Open **Keys** and find Groq. Press **Get a key**, create one on Groq's site, paste it into the box and press **Save and test**. When it says *Groq works*, ask your question again in **Try it**: it's faster, and the model is a stronger one.
 
@@ -72,7 +72,7 @@ npx @kernova/cli free
 Or, with the CLI installed (`npm i -g @kernova/cli`), just `kernova free`. You'll see:
 
 ```
-  ◆ K E R N O V A  v1.8.0  ·  free
+  ◆ K E R N O V A  v1.9.0  ·  free
 
   ✓ free     ready in 0.2s  ·  9 free models · profile smart
   ✓ keys     Groq, Google Gemini

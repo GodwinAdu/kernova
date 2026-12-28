@@ -172,11 +172,11 @@ export default defineConfig({
 
 function packageJsonTemplate(name: string, framework: string, pm: PackageManager): string {
   const deps: Record<string, string> = {
-    // 2.5.1: chats show errors and fall back to models without tools; 2.5.0: free models
+    // 2.6.0: free web search (`web-search`, `web-read`); 2.5.1: chats show errors and fall back to models without tools; 2.5.0: free models
     // (`model: 'free'`); 2.3.0: Agent Skills (the skills/ folder)
-    '@kernova/framework': '^2.5.1',
-    '@kernova/core': '^2.5.1',
-    '@kernova/cli': '^1.8.0',
+    '@kernova/framework': '^2.6.0',
+    '@kernova/core': '^2.6.0',
+    '@kernova/cli': '^1.9.0',
     'pg': '^8.22.0',
   };
 

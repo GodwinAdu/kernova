@@ -47,6 +47,14 @@ That gives you:
 - Hot reload for both
 - One-command deploy with `kernova deploy`
 
+**Free AI models in Claude Code, Codex and your other tools (no project needed):**
+
+```bash
+npx @kernova/cli free --open
+```
+
+It runs on your computer and answers from the free tiers of Groq, Gemini, Cloudflare and others, moving to the next when one runs out. Connect Claude Code, Codex, Continue, OpenCode, Aider or the Cline CLI with one click, and undo it with another. [Try it in five minutes](https://docs-app.kernova.site/guides/free-models-in-your-tools/#try-it-in-five-minutes).
+
 **Backend only:**
 
 ```bash
@@ -62,7 +70,7 @@ export OPENAI_API_KEY=sk-...
 | [`@kernova/framework`](packages/framework) | [![npm](https://img.shields.io/npm/v/@kernova/framework.svg)](https://www.npmjs.com/package/@kernova/framework) | Full-stack framework: file-based agents + React hooks |
 | [`@kernova/sdk`](packages/sdk) | [![npm](https://img.shields.io/npm/v/@kernova/sdk.svg)](https://www.npmjs.com/package/@kernova/sdk) | High-level API for agent backends |
 | [`@kernova/core`](packages/core) | [![npm](https://img.shields.io/npm/v/@kernova/core.svg)](https://www.npmjs.com/package/@kernova/core) | Runtime kernel, for full control |
-| [`@kernova/cli`](packages/cli) | [![npm](https://img.shields.io/npm/v/@kernova/cli.svg)](https://www.npmjs.com/package/@kernova/cli) | `kernova dev`, `build`, `deploy`, `doctor`, `studio` |
+| [`@kernova/cli`](packages/cli) | [![npm](https://img.shields.io/npm/v/@kernova/cli.svg)](https://www.npmjs.com/package/@kernova/cli) | `kernova dev`, `build`, `deploy`, `free`, `doctor`, `studio` |
 | [`kernova`](packages/kernova) | [![npm](https://img.shields.io/npm/v/kernova.svg)](https://www.npmjs.com/package/kernova) | Alias for `@kernova/cli`, so `npx kernova` works |
 | [`@kernova/types`](packages/types) | [![npm](https://img.shields.io/npm/v/@kernova/types.svg)](https://www.npmjs.com/package/@kernova/types) | Shared TypeScript types |
 | [`@kernova/studio`](packages/studio) | private | Admin dashboard, bundled into `@kernova/cli` |
