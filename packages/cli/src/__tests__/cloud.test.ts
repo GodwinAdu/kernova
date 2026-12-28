@@ -5,7 +5,7 @@
 
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
-import { mkdtempSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
@@ -93,16 +93,21 @@ describe('the key', () => {
     }
   });
 
-  it("defaults to www.kernovacloud.com, and points out the old address", () => {
+  it("defaults to www.kernovacloud.com, moves a login saved with the old address, and points out the old variable", () => {
     expect(DEFAULT_CLOUD_URL).toBe('https://www.kernovacloud.com');
     const before = process.env.KERNOVA_HOME;
     process.env.KERNOVA_HOME = mkdtempSync(join(home, 'legacy-'));
     try {
       expect(legacyCloudUrlNote({})).toBeNull();
-      expect(legacyCloudUrlNote({ KERNOVA_CLOUD_URL: `${LEGACY_CLOUD_URL}/` })).toMatch(/^KERNOVA_CLOUD_URL uses Kernova Cloud's old address .* after changing KERNOVA_CLOUD_URL\.$/);
+      expect(legacyCloudUrlNote({ KERNOVA_CLOUD_URL: `${LEGACY_CLOUD_URL}/` })).toMatch(/^KERNOVA_CLOUD_URL has Kernova Cloud's old address/);
       expect(legacyCloudUrlNote({ KERNOVA_CLOUD_URL: DEFAULT_CLOUD_URL })).toBeNull();
-      saveCredentials({ apiKey: 'kn_live_old', cloudUrl: LEGACY_CLOUD_URL, createdAt: '2026-12-03T00:00:00Z' });
-      expect(legacyCloudUrlNote({})).toMatch(/^your saved login uses Kernova Cloud's old address/);
+      saveCredentials({ apiKey: 'kn_live_old', cloudUrl: `${LEGACY_CLOUD_URL}/`, createdAt: '2026-12-03T00:00:00Z' });
+      const moved = { apiKey: 'kn_live_old', cloudUrl: DEFAULT_CLOUD_URL, createdAt: '2026-12-03T00:00:00Z' };
+      expect(getCredentials()).toEqual(moved);
+      expect(JSON.parse(readFileSync(credentialsFile(), 'utf-8'))).toEqual(moved);
+      // Another Cloud address (staging, self-hosted) is left alone
+      saveCredentials({ ...moved, cloudUrl: 'https://staging.example.com' });
+      expect(getCredentials()?.cloudUrl).toBe('https://staging.example.com');
     } finally {
       if (before === undefined) delete process.env.KERNOVA_HOME;
       else process.env.KERNOVA_HOME = before;

@@ -16,8 +16,8 @@
   --color-kernova-500: #3b82f6;
   --color-kernova-600: #2563eb;
   --color-kernova-700: #1d4ed8;
-  --font-sans: "Inter", system-ui, -apple-system, sans-serif;
-  --font-mono: "JetBrains Mono", "Fira Code", "SF Mono", monospace;
+  --font-sans: system-ui, -apple-system, sans-serif;
+  --font-mono: ui-monospace, "Cascadia Code", "SF Mono", Menlo, Consolas, monospace;
 }
 
 body {
@@ -55,10 +55,8 @@ body {
   border: 1px solid rgba(39, 39, 42, 0.8);
 }
 
-/* Gradient text */
-.gradient-text {
-  background: linear-gradient(135deg, #60a5fa, #a78bfa);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  background-clip: text;
+:focus-visible { outline: 2px solid var(--color-kernova-400); outline-offset: 2px; }
+
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none; animation: none !important; }
 }

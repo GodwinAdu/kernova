@@ -82,7 +82,7 @@ In full-stack mode, this starts both the Next.js frontend and the agent backend 
   │  Agents    http://localhost:3000/api/agents/assistant  │
   │  Health    http://127.0.0.1:4555/health                │
   ╰────────────────────────────────────────────────────────╯
-  press o open in browser  ·  r restart agents  ·  f free models  ·  c clear  ·  q quit
+  press o open in browser  ·  s studio  ·  r restart agents  ·  f free models  ·  c clear  ·  q quit
 
   22:42:30 app    │ ○ Compiling /chat ...
   22:42:41 app    │ GET /chat 200 in 1000ms
@@ -93,7 +93,7 @@ In full-stack mode, this starts both the Next.js frontend and the agent backend 
 - **When you save an agent file**, the agents restart on their own and say so: `◌ agents reloading (agents/assistant.agent.ts changed)`, then `✓ agents reloaded in 2.2s`.
 - **If the agent server doesn't start**, you see everything it printed, then `✗ agents could not start`.
 - **What the free models saved:** the `free` line shows this month's free requests and tokens, and what they would have cost on a paid model (about $3 per million tokens). It appears once the app has used free models; `f` shows it again at any time.
-- **Keys** (in a terminal): `o` opens the app in your browser, `r` restarts the agents, `f` shows what the free models saved this month, `c` clears the screen and shows the links again, and `q` or Ctrl+C stops both servers.
+- **Keys** (in a terminal): `o` opens the app in your browser, `s` opens [Studio](/guides/studio), `r` restarts the agents, `f` shows what the free models saved this month, `c` clears the screen and shows the links again, and `q` or Ctrl+C stops both servers.
 - **Colour** turns off when the output isn't a terminal or `NO_COLOR` is set. `FORCE_COLOR=1` turns it on.
 
 ### `kernova build`
@@ -233,12 +233,15 @@ kernova serve --port 4200
 
 ### `kernova studio`
 
-Open the Kernova Studio dashboard.
+Open [Studio](/guides/studio), the dashboard for your running app: ask its agents something, read its conversations and memories, and follow its events, errors and model use.
 
 ```bash
-kernova studio
-kernova studio --port 4200
+kernova studio                # in the app's folder, while kernova dev runs
+kernova studio --port 5000
+kernova studio --no-open      # don't open the browser
 ```
+
+It finds the app by itself. For an app elsewhere: `--gateway <url> --token <its KERNOVA_API_KEY>`.
 
 ---
 

@@ -15,12 +15,14 @@
  *   - User sees ONE URL: http://localhost:3000
  */
 
+import { randomBytes } from 'node:crypto';
 import { existsSync, readFileSync, mkdirSync, writeFileSync } from 'node:fs';
 import { resolve, join } from 'node:path';
 import { createRequire } from 'node:module';
 import { spawn, spawnSync } from 'node:child_process';
 import { tsxCli } from '../tsx.js';
 import type { ChildProcess } from 'node:child_process';
+import { createServer, type AddressInfo } from 'node:net';
 import { networkInterfaces } from 'node:os';
 import { printBanner, success, info, warn, error, paint, colour } from '../ui.js';
 import { LineSplitter, readAgentLine, readAppLine, agentSummary, appSummary, seconds, statusLine, box, logLine, shortcuts, type AgentFacts, type AppFacts } from '../dev-ui.js';
@@ -28,6 +30,7 @@ import { parseEnv } from '../env-file.js';
 import { findFreeLLMAPI, isFreeLLMAPI, rootUrl, startManagedFreeLLMAPI, withFreeFallback, DESKTOP_PORT } from '../freellmapi.js';
 import { readFreeMonth, savingsText } from '../free-savings.js';
 import { openInBrowser } from '../open-browser.js';
+import { startStudioServer, writeDevNote, type RunningStudio } from '../studio-server.js';
 
 interface ProjectType {
   mode: 'fullstack' | 'agents-only' | 'legacy';
@@ -107,6 +110,11 @@ function projectEnv(projectRoot: string): NodeJS.ProcessEnv {
     if (existsSync(path)) Object.assign(merged, parseEnv(readFileSync(path, 'utf-8')));
   }
   return { ...merged, ...process.env };
+}
+
+/** The key the project's agent server asks for, if it has one */
+function agentKey(projectRoot: string): string | undefined {
+  return projectEnv(projectRoot).KERNOVA_API_KEY || undefined;
 }
 
 async function prepareFreeModels(projectRoot: string, managed: boolean): Promise<FreeModels> {
@@ -236,7 +244,9 @@ async function runDev(projectRoot: string, options: DevOptions, freeModels: Free
 
   const startAgents = () => {
     failure = null;
-    const child = spawn(process.execPath, tsxWatchArgs(resolveAgentEntry(projectRoot)), {
+    const entry = resolveAgentEntry(projectRoot);
+    writeDevNote(projectRoot, agentPort);
+    const child = spawn(process.execPath, tsxWatchArgs(entry), {
       cwd: projectRoot,
       stdio: ['ignore', 'pipe', 'pipe'],
       env: { ...process.env, ...childColour, ...freeModels.env, KERNOVA_PORT: String(agentPort), NODE_ENV: 'development' },
@@ -346,6 +356,19 @@ async function runDev(projectRoot: string, options: DevOptions, freeModels: Free
   links();
   started = true;
 
+  // Studio, on the first s
+  let studio: Promise<RunningStudio> | null = null;
+  const openStudio = async () => {
+    try {
+      const { url } = await (studio ??= startStudioServer({ gateway: `http://127.0.0.1:${agentPort}`, token: agentKey(projectRoot), projectRoot }));
+      console.log(statusLine('ok', 'studio', 'open', url));
+      openInBrowser(url);
+    } catch (err) {
+      studio = null;
+      console.log(statusLine('fail', 'studio', (err as Error).message));
+    }
+  };
+
   // Stopping
   const shutdown = async (code = 0) => {
     if (stopping) return;
@@ -355,6 +378,7 @@ async function runDev(projectRoot: string, options: DevOptions, freeModels: Free
     console.log(statusLine('wait', 'stopping', ''));
     for (const child of [appProcess, agentProcess]) if (child) killTree(child);
     await freeModels.stop?.().catch(() => {});
+    await studio?.then(s => s.close()).catch(() => {});
     console.log(statusLine('ok', 'stopped', ''));
     process.exit(code);
   };
@@ -370,6 +394,7 @@ async function runDev(projectRoot: string, options: DevOptions, freeModels: Free
       if (key === '\u0003' || key === 'q') { void shutdown(0); return; }
       if (key === 'o') { openInBrowser(options.app ? `http://localhost:${port}` : `http://127.0.0.1:${agentPort}/health`); return; }
       if (key === 'c') { console.clear(); printBanner('dev'); links(); return; }
+      if (key === 's' && options.agents) { void openStudio(); return; }
       if (key === 'f' && options.agents) { console.log(freeLine()); return; }
       if (key === 'r' && options.agents && agentProcess) {
         const old = agentProcess;
@@ -422,6 +447,18 @@ function waitForExit(child: ChildProcess, timeoutMs: number): Promise<void> {
   });
 }
 
+/** A port nothing listens on (another app's dev server often has 4555) */
+function freePort(): Promise<number> {
+  return new Promise((done, fail) => {
+    const probe = createServer();
+    probe.once('error', fail);
+    probe.listen(0, '127.0.0.1', () => {
+      const { port } = probe.address() as AddressInfo;
+      probe.close(() => done(port));
+    });
+  });
+}
+
 async function runLegacyDev(projectRoot: string): Promise<void> {
   // Import and run the legacy DevServer from @kernova/core
   const configPath = join(projectRoot, 'kernova.config.json');
@@ -443,6 +480,8 @@ async function runLegacyDev(projectRoot: string): Promise<void> {
     rootDir: projectRoot,
     kernel: { environment: 'development', debug: false },
     agentDirs: ['src/agents'],
+    // Core's own small Studio: the CLI's is started below instead
+    noStudio: true,
     onStatus: (message: string, type: string) => {
       switch (type) {
         case 'success': success(message); break;
@@ -460,11 +499,23 @@ async function runLegacyDev(projectRoot: string): Promise<void> {
   console.log('');
   success('kernova runtime is running');
   console.log(`    Agents:  ${status.registeredAgents}`);
+  // Studio reads the kernel through its gateway, on this computer only
+  const token = process.env.KERNOVA_API_KEY || randomBytes(24).toString('hex');
+  const studio = await (async () => {
+    const gatewayPort = await freePort();
+    await kernel.gateway.start({ port: gatewayPort, host: '127.0.0.1', auth: { tokens: [token] } });
+    return startStudioServer({ gateway: `http://127.0.0.1:${gatewayPort}`, token, projectRoot });
+  })().catch((err: Error) => {
+    warn(`Studio is off: ${err.message}`);
+    return null;
+  });
+  if (studio) console.log(`    Studio:  ${studio.url}`);
   console.log('');
   info('Press Ctrl+C to stop.');
 
   const shutdown = async () => {
     info('Shutting down...');
+    await studio?.close();
     await server.stop();
     process.exit(0);
   };

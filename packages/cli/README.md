@@ -57,7 +57,7 @@ Requirements: Node.js **22+**. New projects use free models, so no AI key is nee
 | [`kernova free connect`](https://docs-app.kernova.site/guides/free-models-in-your-tools/) | Set up Claude Code, Codex, Continue, OpenCode, Aider or the Cline CLI to use them (`disconnect` undoes it) |
 | [`kernova connect freellmapi`](#kernova-connect-freellmapi) | Use free models from a running FreeLLMAPI |
 | [`kernova serve`](#kernova-serve) | Run agents as a long-lived daemon |
-| [`kernova studio`](#kernova-studio) | Open the admin dashboard |
+| [`kernova studio`](#kernova-studio) | Open Studio, the dashboard for your running app |
 | [`kernova agent <action>`](#kernova-agent) | Create, list, and inspect agents |
 | [`kernova schedule <action>`](#kernova-schedule) | Manage scheduled jobs |
 | [`kernova queue <action>`](#kernova-queue) | Inspect the task queue and replay dead letters |
@@ -224,12 +224,21 @@ Starts the kernel and runs the scheduler, task queue, and triggers persistently,
 ### `kernova studio`
 
 ```bash
-kernova studio                                 # http://localhost:4200, token from $KERNOVA_API_KEY
-kernova studio --port 8080
+kernova studio                                 # finds the running app and opens http://localhost:4200
+kernova studio --gateway http://localhost:3000 # an app at another address
 kernova studio --gateway https://staging.example.com --token $STAGING_TOKEN
 ```
 
-A web dashboard for agents, events, memory, workflows, logs, monitoring, plugins, and permissions. It ships inside the CLI package, so there is nothing else to install. `--gateway` sets the Kernova Gateway the dashboard reads from (default `http://localhost:3000`) and `--token` its token. Studio listens on localhost and forwards API calls to the gateway with the token, so the token never reaches the browser.
+Studio is a dashboard for your running app: ask its agents something, read its conversations and memories, and follow its events, errors, model use and free-model savings. Run it in the app's folder while `kernova dev` runs, or press `s` in `kernova dev`. It ships inside the CLI package, so there is nothing else to install.
+
+| Option | Description |
+|--------|-------------|
+| `--port <number>` | Studio's port (default `4200`, or the next free one) |
+| `--gateway <url>` | The app's address, when it isn't found by itself |
+| `--token <token>` | The app's key (default `KERNOVA_API_KEY`, also from `.env.local`) |
+| `--no-open` | Don't open the browser |
+
+Studio listens on this computer only and adds the app's key to requests itself, so the key never reaches the browser. Apps need `@kernova/framework` 2.7 or later.
 
 ### `kernova agent`
 
@@ -282,7 +291,7 @@ Creates an agents-only project with a starter `.agent.yaml`. New projects should
 |----------|---------|
 | `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GEMINI_API_KEY`, ... | Model provider keys |
 | `KERNOVA_PORT` | Agent server port (default `4555`) |
-| `KERNOVA_API_KEY` | Require a bearer token on agent requests; the gateway token for `serve --port` and `studio` |
+| `KERNOVA_API_KEY` | Require a bearer token on agent requests; the token for `serve --port` and `studio` |
 | `KERNOVA_DATA_DIR` | Default data directory for `serve`, `status`, `schedule`, `queue`, `triggers` |
 | `KERNOVA_CLOUD_URL` | Override the Kernova Cloud endpoint |
 

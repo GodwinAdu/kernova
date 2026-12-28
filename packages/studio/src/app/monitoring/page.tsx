@@ -1,78 +1,38 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { fetchMetrics, type Metrics } from '@/lib/api';
+import { compact, count, duration, money, uptime } from '@/lib/format';
+import { usePoll } from '@/lib/use-poll';
+import { DataTable, type Column } from '@/components/data-table';
+import { PageHeader, Problem } from '@/components/page';
 import { StatCard } from '@/components/stat-card';
-import { fetchHealth, fetchMetrics, type Metrics } from '@/lib/api';
+
+type ModelRow = Metrics['last24h']['models'][number] & { id: string };
+
+const columns: Column<ModelRow>[] = [
+  { header: 'Model', render: m => <span className="font-mono text-xs text-zinc-200">{m.id}</span> },
+  { header: 'Answered', render: m => <span className="tabular-nums">{count(m.requests)}</span> },
+  { header: 'Failed', render: m => <span className={`tabular-nums ${m.failed ? 'text-red-300' : 'text-zinc-500'}`}>{count(m.failed)}</span> },
+  { header: 'Tokens', render: m => <span className="tabular-nums">{compact(m.tokens)}</span> },
+  { header: 'Average time', render: m => <span className="tabular-nums">{duration(m.avgLatencyMs)}</span> },
+];
 
 export default function MonitoringPage() {
-  const [metrics, setMetrics] = useState<Metrics>({ totalTokens: 0, totalRequests: 0, errorRate: 0, avgLatency: 0, activeAgents: 0, pendingTasks: 0, uptime: 0 });
-  const [health, setHealth] = useState<{ status: string }>({ status: 'connecting' });
-
-  useEffect(() => {
-    const load = async () => {
-      setHealth(await fetchHealth());
-      setMetrics(await fetchMetrics());
-    };
-    load();
-    const interval = setInterval(load, 5000);
-    return () => clearInterval(interval);
-  }, []);
-
-  const formatUptime = (seconds: number) => {
-    const d = Math.floor(seconds / 86400);
-    const h = Math.floor((seconds % 86400) / 3600);
-    const m = Math.floor((seconds % 3600) / 60);
-    return `${d}d ${h}h ${m}m`;
-  };
-
-  const isHealthy = health.status === 'ok';
-
+  const { data: metrics, error } = usePoll(fetchMetrics, 5000);
+  const day = metrics?.last24h;
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold text-white">Monitoring Dashboard</h1>
-        <p className="text-sm text-zinc-500 mt-0.5">Platform health and performance metrics • Auto-refreshing</p>
+      <PageHeader title="Monitoring">Model use over the last 24 hours{metrics ? `. This process has been up ${uptime(metrics.uptime)}.` : ''}</PageHeader>
+      {error && <Problem>{error}</Problem>}
+      {day?.partial && <p className="text-xs text-amber-300">This app is busy: the figures cover its latest 5,000 model events.</p>}
+      <div className="grid grid-cols-2 gap-4 lg:grid-cols-5">
+        <StatCard title="Model calls" value={day ? count(day.requests) : '–'} />
+        <StatCard title="Failed" value={metrics ? `${(metrics.errorRate * 100).toFixed(1)}%` : '–'} subtitle={day ? `${count(day.failed)} calls; another model may have answered` : undefined} />
+        <StatCard title="Tokens in" value={day ? compact(day.promptTokens) : '–'} />
+        <StatCard title="Tokens out" value={day ? compact(day.completionTokens) : '–'} />
+        <StatCard title="Estimated cost" value={day ? money(day.costUsd) : '–'} />
       </div>
-
-      {/* Health Banner */}
-      <div className={`${isHealthy ? 'bg-emerald-500/10 border-emerald-500/20' : 'bg-red-500/10 border-red-500/20'} border rounded-lg p-4 flex items-center gap-3`}>
-        <span className={`w-4 h-4 rounded-full ${isHealthy ? 'bg-emerald-500' : 'bg-red-500'}`} />
-        <div>
-          <p className={`${isHealthy ? 'text-emerald-400' : 'text-red-400'} font-medium`}>System {isHealthy ? 'healthy' : 'offline'}</p>
-          <p className="text-xs text-zinc-500">Uptime: {formatUptime(metrics.uptime)}</p>
-        </div>
-      </div>
-
-      {/* Metrics Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-        <StatCard title="Total Requests" value={metrics.totalRequests.toLocaleString()} icon="↗" trend="up" subtitle="All time" />
-        <StatCard title="Token Usage" value={`${(metrics.totalTokens / 1_000_000).toFixed(2)}M`} icon="⚙" trend="neutral" subtitle="Total consumed" />
-        <StatCard title="Error Rate" value={`${(metrics.errorRate * 100).toFixed(2)}%`} icon="⚠" trend="down" subtitle="Current" />
-        <StatCard title="Avg Latency" value={`${metrics.avgLatency}ms`} icon="⚡" trend="down" subtitle="Response time" />
-      </div>
-
-      {/* Token Breakdown */}
-      <div className="bg-zinc-900 border border-zinc-800 rounded-lg p-4">
-        <h2 className="text-sm font-medium text-zinc-400 mb-4">Token Usage Breakdown (estimated)</h2>
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-          <div className="text-center">
-            <p className="text-xl font-semibold text-white font-mono">{Math.floor(metrics.totalTokens * 0.6 / 1000)}k</p>
-            <p className="text-xs text-zinc-500 mt-1">Input tokens</p>
-          </div>
-          <div className="text-center">
-            <p className="text-xl font-semibold text-white font-mono">{Math.floor(metrics.totalTokens * 0.3 / 1000)}k</p>
-            <p className="text-xs text-zinc-500 mt-1">Output tokens</p>
-          </div>
-          <div className="text-center">
-            <p className="text-xl font-semibold text-white font-mono">{Math.floor(metrics.totalTokens * 0.08 / 1000)}k</p>
-            <p className="text-xs text-zinc-500 mt-1">Context tokens</p>
-          </div>
-          <div className="text-center">
-            <p className="text-xl font-semibold text-white font-mono">{Math.floor(metrics.totalTokens * 0.02 / 1000)}k</p>
-            <p className="text-xs text-zinc-500 mt-1">Tool tokens</p>
-          </div>
-        </div>
-      </div>
+      <DataTable columns={columns} data={day ? day.models.map(m => ({ ...m, id: `${m.provider}:${m.model}` })) : null} empty="No model calls in the last 24 hours." />
     </div>
   );
 }

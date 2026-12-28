@@ -125,6 +125,7 @@ Submit an intent directly to the kernel. This is the native Kernova API — use 
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
 | `goal` | `string` | Yes | What the agent should accomplish |
+| `agent` | `string` | No | The id or name of the agent to answer (default: the one that fits best) |
 | `type` | `"query" \| "action"` | No | Intent classification |
 | `priority` | `"low" \| "medium" \| "high" \| "critical"` | No | Execution priority |
 | `owner` | `string` | No | Identifier of the requesting user/system |

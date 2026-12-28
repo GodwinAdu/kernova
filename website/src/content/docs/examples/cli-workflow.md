@@ -116,17 +116,17 @@ Register new agents in `src/main.ts` the same way as `assistant`.
 
 ## 4. Run in development mode
 
-`kernova dev` loads the agents in `src/agents/`, reloads them when files change, and starts the development dashboard:
+`kernova dev` loads the agents in `src/agents/`, reloads them when files change, and starts [Studio](/guides/studio):
 
 ```
   → Starting legacy kernova runtime for "my-support-bot"...
   ✓ Agent 'assistant' loaded (178ms)
   ✓ Agent 'escalation-handler' loaded (4ms)
   → Watching: src/agents
-  → Studio: http://localhost:4200
 
   ✓ kernova runtime is running
     Agents:  2
+    Studio:  http://localhost:4200
 ```
 
 ## 5. Run agent config files with the daemon

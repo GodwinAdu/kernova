@@ -473,4 +473,43 @@ describe('framework server', () => {
     expect(runs.some(r => r.trigger === 'off')).toBe(false);
   });
 
+  it('shows Studio its agents, conversations, events and memories', async () => {
+    const get = async (path: string) => (await fetch(`${base}${path}`)).json();
+    await post('/agents/open', { input: 'hello studio', threadId: 'studio-1', user: { id: 'ama' } });
+    await post('/memory', { content: 'Ama likes tea', user: 'ama' });
+
+    expect(await get('/v1/studio')).toMatchObject({ name: 'test-app', kind: 'framework' });
+    const agents = (await get('/v1/agents')).agents;
+    expect(agents.find((a: any) => a.id === 'tooly')).toMatchObject({ name: 'Tooly', model: 'ollama:default-model', tools: ['whoami'] });
+    expect(agents.find((a: any) => a.id === 'open').requests24h).toBeGreaterThan(0);
+
+    expect((await get('/v1/conversations')).conversations.map((c: any) => c.id)).toContain('studio-1');
+    expect((await get('/v1/conversations/studio-1')).messages.map((m: any) => m.content)).toEqual(['hello studio', 'reply from default-model']);
+    const [event] = (await get('/v1/events?category=agent&limit=1')).events;
+    expect(event).toMatchObject({ type: 'agent.request.completed', data: { agent: 'open', threadId: 'studio-1' } });
+    expect(JSON.stringify(event)).not.toContain('hello studio');
+    const found = await (await post('/v1/memory/search', { query: 'tea' })).json();
+    expect(found.results).toMatchObject([{ content: 'Ama likes tea', owner: 'ama' }]);
+    expect((await get('/logs')).logs.length).toBeGreaterThan(0);
+  });
+
+  it('counts a streamed answer that failed as failed', async () => {
+    // The kernel's own fallbacks are out of the way: this stream ends in an error the client is told about
+    const spy = vi.spyOn(app.kernel.models, 'stream').mockImplementation(async function* () { throw new Error('no model answered'); } as any);
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
+    expect(await (await post('/agents/open/stream', { input: 'hi' })).text()).toContain('no model answered');
+    spy.mockRestore();
+    errors.mockRestore();
+    const [event] = (await (await fetch(`${base}/v1/events?category=agent&limit=1`)).json()).events;
+    expect(event).toMatchObject({ type: 'agent.request.failed', severity: 'error', data: { agent: 'open', error: 'no model answered' } });
+  });
+
+  it('refuses Studio requests from web pages, and in production without a key', async () => {
+    expect((await fetch(`${base}/v1/events`, { headers: { Origin: 'https://example.com' } })).status).toBe(403);
+    expect((await fetch(`${base}/v1/memory/search`, { method: 'POST', headers: { Origin: 'http://localhost:3000' }, body: '{"query":""}' })).status).toBe(403);
+    vi.stubEnv('NODE_ENV', 'production');
+    expect((await fetch(`${base}/v1/conversations`)).status).toBe(403);
+    vi.unstubAllEnvs();
+    expect((await fetch(`${base}/v1/conversations`)).status).toBe(200);
+  });
 });

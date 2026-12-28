@@ -2,34 +2,27 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useEffect, useState } from 'react';
-import { isGatewayConnected } from '@/lib/api';
+import { useConnection } from './connection';
 
+/** `feature`: what the app must report for the page to be shown (see StudioApi in @kernova/core) */
 const navItems = [
   { href: '/', label: 'Dashboard', icon: DashboardIcon },
-  { href: '/agents', label: 'Agents', icon: AgentsIcon },
-  { href: '/workflows', label: 'Workflows', icon: WorkflowIcon },
-  { href: '/memory', label: 'Memory', icon: MemoryIcon },
-  { href: '/events', label: 'Events', icon: EventsIcon },
-  { href: '/plugins', label: 'Plugins', icon: PluginsIcon },
-  { href: '/context', label: 'Context', icon: ContextIcon },
-  { href: '/deploy', label: 'Deploy', icon: DeployIcon },
-  { href: '/monitoring', label: 'Monitoring', icon: MonitorIcon },
-  { href: '/free-models', label: 'Free Models', icon: FreeIcon },
-  { href: '/logs', label: 'Logs', icon: LogsIcon },
-  { href: '/permissions', label: 'Permissions', icon: PermIcon },
+  { href: '/agents', label: 'Agents', icon: AgentsIcon, feature: 'agents' },
+  { href: '/conversations', label: 'Conversations', icon: ChatIcon, feature: 'conversations' },
+  { href: '/memory', label: 'Memory', icon: MemoryIcon, feature: 'memory' },
+  { href: '/events', label: 'Events', icon: EventsIcon, feature: 'events' },
+  { href: '/logs', label: 'Logs', icon: LogsIcon, feature: 'logs' },
+  { href: '/monitoring', label: 'Monitoring', icon: MonitorIcon, feature: 'monitoring' },
+  { href: '/free-models', label: 'Free Models', icon: FreeIcon, feature: 'free-models' },
+  { href: '/plugins', label: 'Tools', icon: PluginsIcon, feature: 'plugins' },
+  { href: '/workflows', label: 'Workflows', icon: WorkflowIcon, feature: 'workflows' },
+  { href: '/permissions', label: 'Permissions', icon: PermIcon, feature: 'permissions' },
 ];
 
 export function Sidebar() {
   const pathname = usePathname();
-  const [connected, setConnected] = useState(false);
-
-  useEffect(() => {
-    const check = async () => setConnected(await isGatewayConnected());
-    check();
-    const interval = setInterval(check, 5000);
-    return () => clearInterval(interval);
-  }, []);
+  const { connection, about } = useConnection();
+  const connected = connection.status === 'ready';
 
   return (
     <aside className="w-60 h-screen bg-zinc-950/80 backdrop-blur-xl border-r border-zinc-800/60 flex flex-col fixed left-0 top-0 z-50">
@@ -44,14 +37,14 @@ export function Sidebar() {
           </div>
           <div>
             <h1 className="text-sm font-semibold text-white tracking-tight">Kernova Studio</h1>
-            <p className="text-[10px] text-zinc-500 font-medium uppercase tracking-wider">Developer Platform</p>
+            <p className="text-[10px] text-zinc-500 font-medium uppercase tracking-wider">Local dashboard</p>
           </div>
         </div>
       </div>
 
       {/* Navigation */}
       <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-0.5">
-        {navItems.map((item) => {
+        {navItems.filter(item => !item.feature || about?.features.includes(item.feature)).map((item) => {
           const isActive = pathname === item.href;
           const Icon = item.icon;
           return (
@@ -78,8 +71,8 @@ export function Sidebar() {
       <div className="px-4 py-3 border-t border-zinc-800/60">
         <div className="flex items-center gap-2.5">
           <span className={`w-2 h-2 rounded-full ${connected ? 'bg-emerald-400 animate-pulse-dot' : 'bg-zinc-600'}`} />
-          <span className="text-[11px] text-zinc-500 font-medium">
-            {connected ? 'Gateway connected' : 'Gateway offline'}
+          <span className="truncate text-[11px] text-zinc-400 font-medium">
+            {connected ? connection.name ?? 'Connected' : connection.status === 'connecting' ? 'Connecting…' : 'Not connected'}
           </span>
         </div>
       </div>
@@ -148,25 +141,6 @@ function PluginsIcon({ active }: { active: boolean }) {
   );
 }
 
-function ContextIcon({ active }: { active: boolean }) {
-  return (
-    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" className={active ? 'text-kernova-400' : 'text-zinc-500 group-hover:text-zinc-400'}>
-      <circle cx="8" cy="8" r="6" stroke="currentColor" strokeWidth="1.3" />
-      <circle cx="8" cy="8" r="2.5" stroke="currentColor" strokeWidth="1.3" />
-      <path d="M8 2V4M8 12V14M2 8H4M12 8H14" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" />
-    </svg>
-  );
-}
-
-function DeployIcon({ active }: { active: boolean }) {
-  return (
-    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" className={active ? 'text-kernova-400' : 'text-zinc-500 group-hover:text-zinc-400'}>
-      <path d="M8 2L8 10M8 10L5 7M8 10L11 7" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round" />
-      <path d="M3 12H13V14H3V12Z" stroke="currentColor" strokeWidth="1.3" />
-    </svg>
-  );
-}
-
 function FreeIcon({ active }: { active: boolean }) {
   return (
     <svg width="16" height="16" viewBox="0 0 16 16" fill="none" className={active ? 'text-kernova-400' : 'text-zinc-500 group-hover:text-zinc-400'}>
@@ -200,6 +174,15 @@ function PermIcon({ active }: { active: boolean }) {
       <rect x="4" y="7" width="8" height="6" rx="1" stroke="currentColor" strokeWidth="1.3" />
       <path d="M6 7V5C6 3.9 6.9 3 8 3C9.1 3 10 3.9 10 5V7" stroke="currentColor" strokeWidth="1.3" />
       <circle cx="8" cy="10" r="1" fill="currentColor" />
+    </svg>
+  );
+}
+
+function ChatIcon({ active }: { active: boolean }) {
+  return (
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" className={active ? 'text-kernova-400' : 'text-zinc-500 group-hover:text-zinc-400'}>
+      <path d="M2 3.5H14V11H8L4.5 13.5V11H2V3.5Z" stroke="currentColor" strokeWidth="1.3" strokeLinejoin="round" />
+      <path d="M5 6.2H11M5 8.4H9" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" />
     </svg>
   );
 }

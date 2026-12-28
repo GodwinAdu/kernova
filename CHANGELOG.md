@@ -7,7 +7,33 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Studio has a Conversations page** (`@kernova/framework`, Studio): what people asked your agents and what they answered.
+- **Press `s` in `kernova dev` to open Studio** (`@kernova/cli`).
+- **`StudioApi`** (`@kernova/core`): what Studio reads from a kernel, for servers of your own. The gateway and the framework's server both answer with it.
+- **Events for every agent request** (`@kernova/framework`): `agent.request.completed` and `agent.request.failed`, with the agent, the time and the tokens, streamed answers included. `model.completed` events also carry the prompt and completion tokens and the estimated cost.
+- **`agent` in `POST /v1/intents`** (`@kernova/core`): the id or name of the agent to answer.
+
+### Changed
+
+- **A Cloud login saved with the old address moves to `https://www.kernovacloud.com` by itself** (`@kernova/cli`), with the same key. Before, `kernova doctor` asked you to log in again.
+- **`kernova dev` in an agents-only project opens the full Studio** (`@kernova/cli`). `StudioServer` in `@kernova/core`, the small one it used before, is deprecated.
+- **Studio's pages show real figures only.** Monitoring covers the last 24 hours, restarts included: calls, failures, tokens in and out, answer times and cost, for each model.
+
+### Fixed
+
+- **`kernova studio` works with apps run by `kernova dev`** (`@kernova/cli`, `@kernova/framework`). It looked for a gateway on port 3000, where Next.js runs, and the agent server didn't answer Studio's requests, so every page stayed empty. Now it finds the running app by itself, uses the key in `.env.local`, takes the next port when 4200 is busy, opens the browser, and connects when the app starts later. When it can't connect, it says why and what to do.
+- **`GET /logs` on an app's agent server** (`@kernova/framework`) always answered with an empty list.
+- **A failed call to an app's only model** is now a `model.failed` event (`@kernova/core`), like one with fallbacks.
+
+### Removed
+
+- **Studio's Context and Deploy pages, and the gateway endpoints behind them** (`@kernova/core`): `/v1/context/:id`, `/v1/deployments`, its `restart`, and `/v1/plugins/install`. Their figures were made up, and restarting or installing did nothing.
+
 ### Documentation
+
+- **The Studio guide is rewritten** for apps run by `kernova dev`, with each page and what to do when Studio can't connect.
 
 - **A new docs home page:** an agent and its answer, the command to start in your package manager, clear places to begin, `kernova free`, and a map of the docs.
 - **The light theme's colours are readable:** the version and package manager menus had dark text on a dark background.

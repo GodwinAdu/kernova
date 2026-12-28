@@ -103,7 +103,7 @@ export function printHelp(): void {
 
   Operate:
     serve               Run agents as a long-lived daemon
-    studio              Open the Kernova Studio dashboard
+    studio              Open Studio: your running app's agents, chats and use
     status              Show runtime status
     agent <action>      Manage agents (create, list, inspect)
     schedule <action>   Manage scheduled jobs (list, enable, disable)
@@ -125,7 +125,7 @@ export function printHelp(): void {
     kernova logs -f
     kernova env set API_URL=https://api.example.com
     kernova serve --config ./agents/ --watch
-    kernova studio --gateway http://localhost:3000
+    kernova studio
 
   Documentation: ${DOCS_URL}
   `);
