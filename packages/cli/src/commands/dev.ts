@@ -27,6 +27,7 @@ import { LineSplitter, readAgentLine, readAppLine, agentSummary, appSummary, sec
 import { parseEnv } from '../env-file.js';
 import { findFreeLLMAPI, isFreeLLMAPI, rootUrl, startManagedFreeLLMAPI, withFreeFallback, DESKTOP_PORT } from '../freellmapi.js';
 import { readFreeMonth, savingsText } from '../free-savings.js';
+import { openInBrowser } from '../open-browser.js';
 
 interface ProjectType {
   mode: 'fullstack' | 'agents-only' | 'legacy';
@@ -419,18 +420,6 @@ function waitForExit(child: ChildProcess, timeoutMs: number): Promise<void> {
     const timer = setTimeout(resolve, timeoutMs);
     child.once('exit', () => { clearTimeout(timer); resolve(); });
   });
-}
-
-/** Opens a URL in the default browser */
-function openInBrowser(url: string): void {
-  const [command, args] = process.platform === 'win32'
-    ? ['explorer.exe', [url]]
-    : process.platform === 'darwin' ? ['open', [url]] : ['xdg-open', [url]];
-  try {
-    spawn(command, args as string[], { stdio: 'ignore', detached: true }).on('error', () => {}).unref();
-  } catch {
-    // No browser to open
-  }
 }
 
 async function runLegacyDev(projectRoot: string): Promise<void> {

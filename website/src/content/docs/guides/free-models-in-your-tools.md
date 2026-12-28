@@ -45,9 +45,27 @@ Check it from another terminal:
 curl http://127.0.0.1:4141/health
 ```
 
+### Its page
+
+`kernova free` has a page of its own, for doing all of this with a mouse. Press **`o`** in its terminal, or start it with `kernova free --open`. Nothing extra is installed.
+
+| Section | What it's for |
+|---|---|
+| **Home** | What you've saved this month, which models answer and in what order, and each request as it's answered |
+| **Tools** | Connect and disconnect Claude Code, Codex, Continue, OpenCode, Aider and the Cline CLI |
+| **Keys** | Get a free key, paste it, and have it tested and in use at once, with no restart |
+| **Models** | Every free model in the order it's tried, its limits, how much is used, and which are paused and why |
+| **Try it** | Ask something, and see which model answers and how fast |
+
+The page can change your keys and settings, so it's well guarded:
+- **It opens only from the terminal.** The address holds a code that changes at each start. Going to `http://127.0.0.1:4141` without it shows how to open the page, and nothing else.
+- **Only on this computer,** also when you use `--host`. Other websites are turned away.
+- **Saved keys are never shown,** only their last four characters. A key the provider refuses isn't saved.
+- **What you ask isn't kept.** The request list shows the tool, the model, the tokens and the time, and is gone when `kernova free` stops.
+
 ## 2. Add free keys (recommended)
 
-With no keys, the keyless models answer: they work, but they're weak and slow, and others may see your prompts. A free key or two makes a big difference. Put them in `~/.kernova/.env` (`C:\Users\<you>\.kernova\.env` on Windows), so they work from any folder:
+With no keys, the keyless models answer: they work, but they're weak and slow, and others may see your prompts. A free key or two makes a big difference. The easiest way is the page: press `o`, open **Keys**, and paste them. Or put them in `~/.kernova/.env` (`C:\Users\<you>\.kernova\.env` on Windows), so they work from any folder:
 
 ```bash
 # ~/.kernova/.env
@@ -56,7 +74,7 @@ GEMINI_API_KEY=AIza...        # free: https://aistudio.google.com/apikey
 OPENROUTER_API_KEY=sk-or-...  # free models: https://openrouter.ai/keys
 ```
 
-Restart `kernova free` after adding keys. `kernova models free` lists every free provider, its limits, and where to get its key. Keys are also read from the environment and from the current folder's `.env.local` and `.env`.
+Restart `kernova free` after adding keys to a file. `kernova models free` lists every free provider, its limits, and where to get its key. Keys are also read from the environment and from the current folder's `.env.local` and `.env`.
 
 ## 3. Connect your tools
 
@@ -397,4 +415,5 @@ Clients then send the token as their API key: `apiKey: 'my-long-secret'`, `ANTHR
 | A connected tool gets no answer | Start `kernova free`, or `kernova free status` to check. If you started it with `--port`, connect again with the same port: `kernova free connect --port 4142` |
 | `…isn't plain JSON (comments?)` | The settings file has comments, which Kernova won't rewrite. Add the settings by hand (above) |
 | `Continue still uses the old config.json` | Open Continue once to move it to `config.yaml`, then connect again |
+| `Open this page from your terminal` | The page needs the code of the current start: press `o` in the terminal running `kernova free`, or open the page address it shows |
 | A tool should go back to normal | `kernova free disconnect <tool>` |

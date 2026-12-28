@@ -13,6 +13,7 @@
  */
 
 import type { ServerResponse } from 'node:http';
+import type { StreamChunk } from '@kernova/types';
 import type { ModelRouter } from '../../models/model-router.js';
 import { NoFreeModelError } from '../../models/free-catalog.js';
 import { ModelApiError, modelNames, sse, targetFor, type FormatWriter, type ModelApiFormat, type ParsedCall } from './common.js';
@@ -42,6 +43,15 @@ export interface ModelApiRequest {
   /** The parsed JSON body (null when there is none, or it isn't JSON) */
   body: Record<string, unknown> | null;
   headers: Record<string, string | string[] | undefined>;
+  /** Told once how the request went: the model that answered and its tokens, or the error */
+  onAnswer?: (answer: ModelApiAnswer) => void;
+}
+
+export interface ModelApiAnswer {
+  provider?: string;
+  model?: string;
+  tokens?: number;
+  error?: string;
 }
 
 export const MODEL_API_PREFIX = '/models';
@@ -75,16 +85,16 @@ export class ModelApi {
     }
     if (this.formats.has('openai') && path === '/v1/chat/completions' && method === 'POST') {
       const writer = openAIWriter(Boolean((body?.stream_options as { include_usage?: unknown } | undefined)?.include_usage));
-      await this.run(res, writer, () => readOpenAI(this.body(body), this.target(body?.model)), 'openai');
+      await this.run(req, res, writer, () => readOpenAI(this.body(body), this.target(body?.model)), 'openai');
       return true;
     }
     if (this.formats.has('openai') && path === '/v1/responses' && method === 'POST') {
-      await this.run(res, responsesWriter(body), () => readResponses(this.body(body), this.target(body?.model)), 'openai');
+      await this.run(req, res, responsesWriter(body), () => readResponses(this.body(body), this.target(body?.model)), 'openai');
       return true;
     }
     if (this.formats.has('anthropic')) {
       if (path === '/v1/messages' && method === 'POST') {
-        await this.run(res, anthropicWriter(), () => readAnthropic(this.body(body), this.target(body?.model)), 'anthropic');
+        await this.run(req, res, anthropicWriter(), () => readAnthropic(this.body(body), this.target(body?.model)), 'anthropic');
         return true;
       }
       if (path === '/v1/messages/count_tokens' && method === 'POST') {
@@ -101,7 +111,7 @@ export class ModelApi {
       if (call && method === 'POST') {
         const streaming = call[2] === 'streamGenerateContent';
         const writer = geminiWriter(query.get('alt') === 'sse');
-        await this.run(res, writer, () => readGemini(this.body(body), this.target(decodeURIComponent(call[1])), streaming), 'gemini');
+        await this.run(req, res, writer, () => readGemini(this.body(body), this.target(decodeURIComponent(call[1])), streaming), 'gemini');
         return true;
       }
     }
@@ -111,7 +121,7 @@ export class ModelApi {
         return true;
       }
       if (path === '/api/chat' && method === 'POST') {
-        await this.run(res, ollamaWriter(), () => readOllama(this.body(body), this.target(body?.model)), 'ollama');
+        await this.run(req, res, ollamaWriter(), () => readOllama(this.body(body), this.target(body?.model)), 'ollama');
         return true;
       }
     }
@@ -134,19 +144,24 @@ export class ModelApi {
     return body;
   }
 
-  private async run(res: ServerResponse, writer: FormatWriter, read: () => ParsedCall, format: ModelApiFormat): Promise<void> {
+  private async run(req: ModelApiRequest, res: ServerResponse, writer: FormatWriter, read: () => ParsedCall, format: ModelApiFormat): Promise<void> {
     let call: ParsedCall;
+    const failed = (error: unknown) => req.onAnswer?.({ error: this.describe(error).message });
     try {
       call = read();
     } catch (error) {
+      failed(error);
       this.fail(res, writer, error);
       return;
     }
 
     if (!call.stream) {
       try {
-        this.json(res, 200, writer.json(await this.router.complete(call.request)));
+        const answer = await this.router.complete(call.request);
+        this.json(res, 200, writer.json(answer));
+        req.onAnswer?.({ provider: answer.provider, model: answer.model, tokens: answer.usage?.totalTokens });
       } catch (error) {
+        failed(error);
         this.fail(res, writer, error);
       }
       return;
@@ -154,11 +169,12 @@ export class ModelApi {
 
     // The first line is awaited before the headers go out, so a failure before any answer still
     // gets its own status
-    const lines = writer.stream(this.router.stream(call.request));
+    const lines = writer.stream(req.onAnswer ? told(this.router.stream(call.request), req.onAnswer) : this.router.stream(call.request));
     let first: IteratorResult<string>;
     try {
       first = await lines.next();
     } catch (error) {
+      failed(error);
       this.fail(res, writer, error);
       return;
     }
@@ -174,6 +190,7 @@ export class ModelApi {
         res.write(next.value);
       }
     } catch (error) {
+      failed(error);
       const { status, message } = this.describe(error);
       if (writer.streamError) res.write(writer.streamError(status, message));
       else if (writer.streamType === 'text/event-stream') res.write(sse(writer.error(status, message), format === 'anthropic' ? 'error' : undefined));
@@ -199,4 +216,16 @@ export class ModelApi {
     res.writeHead(status, { 'Content-Type': 'application/json' });
     res.end(JSON.stringify(body));
   }
+}
+
+/** The same chunks, telling `onAnswer` who answered once the last one has gone by */
+async function* told(chunks: AsyncIterable<StreamChunk>, onAnswer: (answer: ModelApiAnswer) => void): AsyncGenerator<StreamChunk> {
+  const answer: ModelApiAnswer = {};
+  for await (const chunk of chunks) {
+    if (chunk.provider) answer.provider = chunk.provider;
+    if (chunk.model) answer.model = chunk.model;
+    if (chunk.usage) answer.tokens = chunk.usage.totalTokens;
+    yield chunk;
+  }
+  onAnswer(answer);
 }

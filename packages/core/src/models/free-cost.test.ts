@@ -91,4 +91,15 @@ describe('what the free models saved', () => {
     expect(report.models.every(m => m.provider === 'groq')).toBe(true);
     expect(report.models.reduce((sum, m) => sum + (m.sharedLimits ? 0 : m.month.requests), 0)).toBeLessThanOrEqual(2);
   });
+
+  it('the report gives the order models are tried in, and which are paused', async () => {
+    const r = router({ default: { provider: 'free', model: '' } });
+    const [first, second] = r.freeReport('smart').models;
+    expect(first.paused).toBeUndefined();
+    r.cooldowns.record({ provider: first.provider, model: first.model }, { kind: 'rate_limit', message: 'busy' } as never);
+    const after = r.freeReport('smart').models;
+    expect(after.find(m => m.model === first.model)!.paused).toMatchObject({ until: expect.any(Number), reason: expect.any(String) });
+    expect(after.find(m => m.model === second.model)!.paused).toBeUndefined();
+    expect(after.map(m => m.model).sort()).toEqual(r.freeReport().models.map(m => m.model).sort());
+  });
 });

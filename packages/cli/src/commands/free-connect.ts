@@ -244,7 +244,7 @@ async function run(args: ToolArgs, ctx: ToolContext): Promise<void> {
   let close: (() => Promise<void>) | undefined;
   if (!(await serverUp(ctx))) {
     const options = parseFreeArgs(['--port', String(args.port), ...(args.profile ? ['--profile', args.profile] : [])]);
-    const server = await startFreeServer(options, false);
+    const server = await startFreeServer(options, { log: false });
     close = server.close;
     console.log(statusLine('ok', 'free', `free models at ${ctx.base} for this session`, server.keyed.length ? server.keyed.join(', ') : 'keyless models only'));
   } else if (args.profile) {
