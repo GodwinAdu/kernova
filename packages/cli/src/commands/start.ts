@@ -237,7 +237,8 @@ export function agentEnv(
 ): NodeJS.ProcessEnv {
   const env: NodeJS.ProcessEnv = { ...base };
   loadEnvFiles(projectRoot, env, PRODUCTION_ENV_FILES);
-  return { ...env, NODE_ENV: 'production', KERNOVA_PORT: String(agentPort) };
+  // KERNOVA_URL is for tools that call the server they run in
+  return { ...env, NODE_ENV: 'production', KERNOVA_PORT: String(agentPort), KERNOVA_URL: env.KERNOVA_URL || `http://localhost:${agentPort}` };
 }
 
 function generateProductionEntry(projectRoot: string, port: number, internal: boolean): string {

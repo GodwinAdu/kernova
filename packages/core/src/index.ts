@@ -24,6 +24,7 @@ export { MemoryEngine } from './memory/memory-engine.js';
 export type { MemoryEngineConfig } from './memory/memory-engine.js';
 export { MemoryStore } from './memory/memory-store.js';
 export type { MemoryStoreConfig } from './memory/memory-store.js';
+export { findByWords, searchWords } from './memory/search-words.js';
 
 export { createMemoryProvider, SqliteMemoryProvider, PostgresMemoryProvider, InMemoryProvider } from './memory/providers/index.js';
 export { createConversationStore, PostgresConversationStore, SqliteConversationStore } from './memory/providers/index.js';

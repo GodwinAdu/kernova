@@ -20,7 +20,7 @@ import { discoverTools } from './discover-tools.js';
 import { discoverMemory } from './discover-memory.js';
 import { TeamExecutorLocal } from './team-executor-local.js';
 import { ConnectionPool, RecallCache, EmbeddingCache, createSSEStream } from './performance.js';
-import { createUserMemory } from './user-memory.js';
+import { createUserMemory, type UserMemory } from './user-memory.js';
 import { parseInstructions, selectInstructions } from './dynamic-instructions.js';
 import { createWebSocketServer } from './websocket.js';
 import { cronMatches, getNextCronTime } from './cron.js';
@@ -167,7 +167,7 @@ export async function createServer(options: ServerOptions = {}) {
           url: config.memory.url || process.env.DATABASE_URL,
           path: `${projectRoot}/kernova-data/memory.db`,
           table: config.memory.table,
-          options: config.memory.options,
+          options: { vectorDimensions: (config.memory as any).vectorDimensions, ...config.memory.options },
         });
 
         // Verify the provider works with a test query
@@ -200,6 +200,8 @@ export async function createServer(options: ServerOptions = {}) {
       let adapter: any;
       const memConfig = config.memory as any;
       const dbUrl = memConfig?.url || process.env.DATABASE_URL;
+      // The v1 provider keeps the table it's given (its columns differ), so v2 gets one next to it
+      const table = memoryProvider && memConfig?.table ? `${memConfig.table}_v2` : memConfig?.table;
       const adapterType = memConfig?.adapter || memConfig?.provider || (dbUrl ? 'postgres' : 'sqlite');
 
       if (typeof adapterType === 'object' && adapterType.name) {
@@ -209,25 +211,25 @@ export async function createServer(options: ServerOptions = {}) {
         adapter = new PostgresMemoryAdapter({
           url: dbUrl,
           pool: await ConnectionPool.getPool(dbUrl),
-          table: memConfig?.table,
+          table,
           schema: memConfig?.schema,
           vectorDimensions: memConfig?.vectorDimensions || memConfig?.embedding?.dimensions || 1536,
         });
       } else if (adapterType === 'sqlite') {
         adapter = new SqliteMemoryAdapter({
           path: memConfig?.path || `${projectRoot}/kernova-data/memory.db`,
-          table: memConfig?.table,
+          table,
         });
       } else if (adapterType === 'memory') {
         adapter = new InMemoryAdapter();
       } else if (dbUrl) {
         // Default: postgres if DATABASE_URL is set
-        adapter = new PostgresMemoryAdapter({ url: dbUrl, pool: await ConnectionPool.getPool(dbUrl), table: memConfig?.table });
+        adapter = new PostgresMemoryAdapter({ url: dbUrl, pool: await ConnectionPool.getPool(dbUrl), table });
       } else {
         // Default: SQLite for local dev
         adapter = new SqliteMemoryAdapter({
           path: `${projectRoot}/kernova-data/memory.db`,
-          table: memConfig?.table,
+          table,
         });
       }
 
@@ -408,7 +410,7 @@ export async function createServer(options: ServerOptions = {}) {
     };
 
     // Create the executor — uses the kernel's model router + tools
-    const executor = createAgentExecutor(def, tools, projectRoot, config);
+    const executor = createAgentExecutor(def, tools, projectRoot, config, toolMemory);
 
     kernel.agentRegistry.register(coreDefinition as any, executor);
     agentRouteMap.set(agent.route, definitionId);
@@ -1264,54 +1266,11 @@ function buildRoutes(
     handler: async (req, res) => {
       const url = new URL(req.url || '/', `http://${req.headers.host}`);
       const query = url.searchParams.get('q') || '';
-      const limit = parseInt(url.searchParams.get('limit') || '10');
+      const limit = Math.max(1, parseInt(url.searchParams.get('limit') || '') || 10);
       // Management route: every user's memories, or one user's with ?user=
       const user = url.searchParams.get('user') || undefined;
 
-      let results: any[] = [];
-
-      // Use PostgreSQL memory provider when available (supports text search + vectors)
-      if (memoryProvider) {
-        try {
-          const searchResults = await memoryProvider.search({
-            query,
-            limit: user ? limit * 4 : limit,
-            layer: 'longterm',
-          });
-          results = searchResults
-            .filter((r: any) => !user || (r.entry?.metadata ?? r.metadata)?.owner === user)
-            .slice(0, limit)
-            .map((r: any) => ({
-            id: r.entry?.id || r.id,
-            content: r.entry?.content || r.content || '',
-            score: r.score || 0.5,
-            tags: r.entry?.tags || r.tags || [],
-            metadata: r.entry?.metadata || r.metadata || {},
-            createdAt: r.entry?.createdAt || r.createdAt || '',
-          }));
-        } catch (err: any) {
-          console.error('[Memory Search] Provider search failed:', err.message);
-        }
-      }
-
-      // Fallback to kernel memory engine
-      if (results.length === 0) {
-        const kernelResults = await kernel.memoryEngine.query({
-          query,
-          limit,
-          layers: ['longterm'],
-          ...(user && { ownerId: user }),
-        });
-        results = (kernelResults || []).map((r: any) => ({
-          id: r.id,
-          content: r.content,
-          score: r.score,
-          tags: r.tags || [],
-          metadata: r.metadata,
-          createdAt: r.createdAt,
-        }));
-      }
-
+      const results = await userMemory.search(query, { user, limit });
       sendJson(res, 200, {
         entries: results,
         query,
@@ -1358,14 +1317,11 @@ function buildRoutes(
     method: 'DELETE',
     pattern: /^\/memory\/([^/]+)$/,
     handler: async (req, res, match) => {
-      const id = match[1];
+      let id = match[1];
+      try { id = decodeURIComponent(id); } catch { /* not encoded: look for it as it is */ }
 
-      try {
-        await kernel.memoryEngine.delete(id);
-        sendJson(res, 200, { deleted: true, id });
-      } catch {
-        sendJson(res, 404, { error: `Memory entry "${id}" not found` });
-      }
+      if (await userMemory.remove(id)) sendJson(res, 200, { deleted: true, id });
+      else sendJson(res, 404, { error: `Memory entry "${id}" not found` });
     },
   });
 
@@ -1681,6 +1637,7 @@ function createAgentExecutor(
   tools: DiscoveredTool[],
   projectRoot: string,
   config: KernovaFrameworkConfig,
+  userMemory: UserMemory,
 ): (intent: any, context: any, agentTools: any) => Promise<any> {
   return async (intent, context, agentTools) => {
     const startTime = Date.now();
@@ -1717,16 +1674,16 @@ function createAgentExecutor(
           return agentTools.turn({ ...rest, ...(named && { model: named.model, ...(named.provider && { provider: named.provider }) }) });
         },
         recall: async (query, opts) => {
-          const memories = await agentTools.recall(query);
-          return memories.map((m: string) => ({
-            content: m,
-            score: 1,
-            tags: [],
-            createdAt: new Date(),
+          const memories = await userMemory.find(query, request?.userId, opts?.limit);
+          return memories.map(({ content, score, tags, createdAt }) => ({
+            content,
+            score: score ?? 1,
+            tags,
+            createdAt: new Date(createdAt || Date.now()),
           }));
         },
         remember: async (content, tags) => {
-          await agentTools.remember(content, 'longterm');
+          await userMemory.save(content, request?.userId, { tags });
         },
         delegate: async (agentName, input) => {
           const result = await agentTools.delegate(agentName, input);

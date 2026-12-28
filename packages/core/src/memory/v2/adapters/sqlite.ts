@@ -329,6 +329,10 @@ export class SqliteMemoryAdapter implements MemoryAdapter {
 
     if (options.namespace) { sql += ` AND namespace = ?`; params.push(options.namespace); }
     if (options.layer) { sql += ` AND layer = ?`; params.push(options.layer); }
+    for (const tag of options.tags ?? []) {
+      sql += ` AND tags LIKE ?`;
+      params.push(`%"${tag}"%`);
+    }
     sql += ` AND (expires_at IS NULL OR expires_at > ?)`;
     params.push(new Date().toISOString());
     sql += ` ORDER BY created_at DESC LIMIT ?`;

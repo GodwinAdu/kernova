@@ -15,6 +15,7 @@
  */
 
 import type { MemoryAdapter, MemoryEntry, MemoryLayer, MemoryFilter } from '../types.js';
+import { isWrongVectorSize, wrongVectorSizeAdvice } from '../../vector-size.js';
 
 export interface PostgresAdapterConfig {
   /** PostgreSQL connection URL */
@@ -33,6 +34,7 @@ export class PostgresMemoryAdapter implements MemoryAdapter {
   private config: PostgresAdapterConfig;
   private table: string;
   private schema: string;
+  private warnedOfVectorSize = false;
 
   constructor(config: PostgresAdapterConfig) {
     this.config = config;
@@ -123,6 +125,16 @@ export class PostgresMemoryAdapter implements MemoryAdapter {
   }
 
   async store(entry: MemoryEntry): Promise<void> {
+    try {
+      await this.insert(entry);
+    } catch (err) {
+      if (!entry.embedding || !isWrongVectorSize(err)) throw err;
+      this.warnOfVectorSize(entry.embedding.length);
+      await this.insert({ ...entry, embedding: undefined });
+    }
+  }
+
+  private async insert(entry: MemoryEntry): Promise<void> {
     const t = `${this.schema}.${this.table}`;
     const embeddingStr = entry.embedding ? `[${entry.embedding.join(',')}]` : null;
 
@@ -220,7 +232,15 @@ export class PostgresMemoryAdapter implements MemoryAdapter {
     }
 
     params.push(id);
-    await this.pool.query(`UPDATE ${t} SET ${sets.join(', ')} WHERE id = $${idx}`, params);
+    const sql = `UPDATE ${t} SET ${sets.join(', ')} WHERE id = $${idx}`;
+    try {
+      await this.pool.query(sql, params);
+    } catch (err) {
+      if (!updates.embedding || !isWrongVectorSize(err)) throw err;
+      this.warnOfVectorSize(updates.embedding.length);
+      // The old vector was the old content's
+      await this.pool.query(sql, [...params.slice(0, -2), null, id]);
+    }
   }
 
   async count(filter?: MemoryFilter): Promise<number> {
@@ -294,9 +314,16 @@ export class PostgresMemoryAdapter implements MemoryAdapter {
       return rows.map((r: any) => ({ entry: this.rowToEntry(r), score: parseFloat(r.score) }));
     }
 
-    // Fallback to ILIKE
-    const likeSql = `SELECT * FROM ${t} WHERE content ILIKE $1 AND (expires_at IS NULL OR expires_at > NOW()) ORDER BY created_at DESC LIMIT $2`;
-    const likeRows = await this.pool.query(likeSql, [`%${query}%`, options.limit]);
+    // Fallback to ILIKE, within the same namespace, layer and tags
+    let likeSql = `SELECT * FROM ${t} WHERE content ILIKE $1`;
+    const likeParams: any[] = [`%${query}%`];
+    idx = 2;
+    if (options.namespace) { likeSql += ` AND namespace = $${idx++}`; likeParams.push(options.namespace); }
+    if (options.layer) { likeSql += ` AND layer = $${idx++}`; likeParams.push(options.layer); }
+    if (options.tags?.length) { likeSql += ` AND tags ?| $${idx++}`; likeParams.push(options.tags); }
+    likeSql += ` AND (expires_at IS NULL OR expires_at > NOW()) ORDER BY created_at DESC LIMIT $${idx++}`;
+    likeParams.push(options.limit);
+    const likeRows = await this.pool.query(likeSql, likeParams);
     return likeRows.rows.map((r: any) => ({ entry: this.rowToEntry(r), score: 0.4 }));
   }
 
@@ -340,6 +367,12 @@ export class PostgresMemoryAdapter implements MemoryAdapter {
   }
 
   // ─── Private ───────────────────────────────────────────
+
+  private warnOfVectorSize(size: number): void {
+    if (this.warnedOfVectorSize) return;
+    this.warnedOfVectorSize = true;
+    console.warn(wrongVectorSizeAdvice(this.table, size));
+  }
 
   private rowToEntry(row: any): MemoryEntry {
     return {

@@ -93,19 +93,20 @@ async function searchMemories(
     timestamp: m.createdAt ?? '',
   });
 
-  let found: StudioMemory[];
+  // New memories go to the first store the app has; the others can hold earlier ones
+  let found: StudioMemory[] = [];
   if (memoryEngine) {
     const list = await memoryEngine.list({ limit: 1000, ...(layer && { layer }), ...(owner && { namespace: owner }) });
-    found = list.map((m: any) => entry(m, m.namespace === shared ? undefined : m.namespace)).filter(has);
-  } else if (memoryProvider) {
-    const list = await memoryProvider.getAll({ limit: 1000, ...(layer && { layer }) });
-    found = list.map((m: any) => entry(m, m.metadata?.owner)).filter(has);
-  } else {
-    const list = await kernel.memoryEngine.query({
-      ...(query && { query }), ...(layer && { layers: [layer as any] }), ...(owner && { ownerId: owner }), limit,
-    });
-    found = list.map((m: any) => entry(m, m.owner === 'system' ? undefined : m.owner));
+    found.push(...list.map((m: any) => entry(m, m.namespace === shared ? undefined : m.namespace)).filter(has));
   }
+  if (memoryProvider) {
+    const list = await memoryProvider.getAll({ limit: 1000, ...(layer && { layer }) });
+    found.push(...list.map((m: any) => entry(m, m.metadata?.owner)).filter(has));
+  }
+  const list = await kernel.memoryEngine.query({
+    ...(query && { query }), ...(layer && { layers: [layer as any] }), ...(owner && { ownerId: owner }), limit,
+  });
+  found.push(...list.map((m: any) => entry(m, m.owner === 'system' ? undefined : m.owner)));
   if (owner) found = found.filter(m => m.owner === owner);
   if (!query) found.sort((a, b) => b.timestamp.localeCompare(a.timestamp));
   return found.slice(0, limit);

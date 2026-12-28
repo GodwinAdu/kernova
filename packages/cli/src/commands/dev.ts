@@ -262,7 +262,15 @@ async function runDev(projectRoot: string, options: DevOptions, freeModels: Free
     const child = spawn(process.execPath, tsxWatchArgs(entry), {
       cwd: projectRoot,
       stdio: ['ignore', 'pipe', 'pipe'],
-      env: { ...process.env, ...childColour, ...freeModels.env, KERNOVA_PORT: String(agentPort), NODE_ENV: 'development' },
+      env: {
+        ...process.env,
+        ...childColour,
+        ...freeModels.env,
+        KERNOVA_PORT: String(agentPort),
+        // For tools that call the server they run in: another app can be on the usual port
+        KERNOVA_URL: process.env.KERNOVA_URL || `http://localhost:${agentPort}`,
+        NODE_ENV: 'development',
+      },
     });
     pipeLines(child, onAgentLine);
     agentProcess = child;

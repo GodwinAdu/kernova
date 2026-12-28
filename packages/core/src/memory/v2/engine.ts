@@ -36,6 +36,32 @@ import type {
 import { DEFAULT_SCORING, DEFAULT_COMPACTION } from './types.js';
 import { InProcessWorkingMemory } from './working-memory.js';
 import { scoreResults, normalizeWeights } from './scoring.js';
+import { findByWords } from '../search-words.js';
+
+interface SearchFilter {
+  namespace?: string;
+  layer?: MemoryLayer;
+  tags?: string[];
+}
+
+interface Found {
+  entry: MemoryEntry;
+  similarity: number;
+}
+
+/** A namespace can be one user's memories: never pass on another's, whatever the adapter answers */
+function inNamespace<T extends { entry: MemoryEntry }>(results: T[], { namespace }: SearchFilter): T[] {
+  return results.filter(({ entry }) => !namespace || !entry.namespace || entry.namespace === namespace);
+}
+
+function merge(first: Found[], more: Found[]): Found[] {
+  const ids = new Set(first.map(r => r.entry.id));
+  return [...first, ...more.filter(r => !ids.has(r.entry.id))];
+}
+
+function isExpired(entry: MemoryEntry): boolean {
+  return Boolean(entry.expiresAt) && new Date(entry.expiresAt!).getTime() <= Date.now();
+}
 
 export class KernovaMemoryEngine {
   /** Working memory (ephemeral, in-process) */
@@ -187,56 +213,26 @@ export class KernovaMemoryEngine {
       Object.assign(queryObj, modified);
     }
 
-    let rawResults: Array<{ entry: MemoryEntry; similarity: number }> = [];
-
-    // Strategy 1: Vector search (semantic, preferred)
-    if (this.embed && queryObj.query) {
-      try {
-        const embedding = queryObj.embedding || await this.embed(queryObj.query);
-        if (embedding) {
-          rawResults = await this.adapter.searchByVector(embedding, {
-            limit: queryObj.limit * 2, // Over-fetch for reranking
-            namespace: queryObj.namespace,
-            layer: queryObj.layer,
-            minScore: queryObj.minScore || 0.2,
-            tags: queryObj.tags,
-          });
-        }
-      } catch {
-        // Vector search failed — fall through to text search
+    // By meaning first, filled up with what the words find; single words only when neither finds any
+    const filter: SearchFilter = { namespace: queryObj.namespace, layer: queryObj.layer, tags: queryObj.tags };
+    let rawResults: Found[] = [];
+    if (queryObj.query) {
+      rawResults = await this.byMeaning(queryObj.query, filter, {
+        limit: queryObj.limit * 2, // Over-fetch for reranking
+        minScore: queryObj.minScore || 0.2,
+        embedding: queryObj.embedding,
+      });
+      if (rawResults.length < queryObj.limit) {
+        const words = await this.byWords(queryObj.query, filter, queryObj.limit).catch(() => []);
+        rawResults = merge(rawResults, words);
       }
-    }
-
-    // Strategy 2: Text search (fallback or supplement)
-    if (rawResults.length < (queryObj.limit || 15) && queryObj.query) {
-      try {
-        const textResults = await this.adapter.searchByText(queryObj.query, {
-          limit: queryObj.limit || 15,
-          namespace: queryObj.namespace,
-          layer: queryObj.layer,
-          tags: queryObj.tags,
-        });
-
-        // Merge text results (avoid duplicates)
-        const existingIds = new Set(rawResults.map(r => r.entry.id));
-        for (const tr of textResults) {
-          if (!existingIds.has(tr.entry.id)) {
-            rawResults.push({ entry: tr.entry, similarity: tr.score * 0.8 }); // Slight penalty vs vector
-          }
-        }
-      } catch {
-        // Text search failed — use what we have
+      if (rawResults.length === 0) {
+        rawResults = await this.byAnyWord(queryObj.query, filter, queryObj.limit).catch(() => []);
       }
     }
 
     // Filter expired entries
-    if (!queryObj.includeExpired) {
-      const now = Date.now();
-      rawResults = rawResults.filter(r => {
-        if (!r.entry.expiresAt) return true;
-        return new Date(r.entry.expiresAt).getTime() > now;
-      });
-    }
+    if (!queryObj.includeExpired) rawResults = rawResults.filter(r => !isExpired(r.entry));
 
     // Apply scoring algorithm
     const scoringConfig = queryObj.scoring || this.scoring;
@@ -276,6 +272,29 @@ export class KernovaMemoryEngine {
     return results
       .map(r => `• ${r.entry.content}`)
       .join('\n');
+  }
+
+  /**
+   * Find memories to look at or manage: in every namespace unless one is given, the ones with the
+   * query's words first, then the ones close in meaning. Unlike recall(), it runs no hooks and
+   * doesn't count as an access.
+   *
+   * @throws when the store can't be searched
+   */
+  async search(query: string, options: {
+    namespace?: string;
+    layer?: MemoryLayer;
+    tags?: string[];
+    limit?: number;
+  } = {}): Promise<Array<{ entry: MemoryEntry; score: number }>> {
+    const { limit = 15, ...filter } = options;
+    let found = await this.byWords(query, filter, limit);
+    if (found.length < limit) found = merge(found, await this.byMeaning(query, filter, { limit, minScore: 0.4 }));
+    if (found.length === 0) found = await this.byAnyWord(query, filter, limit);
+    return found
+      .filter(r => !isExpired(r.entry))
+      .slice(0, limit)
+      .map(({ entry, similarity }) => ({ entry, score: similarity }));
   }
 
   // ─── FORGET ────────────────────────────────────────────────────────────────
@@ -387,6 +406,40 @@ export class KernovaMemoryEngine {
   }
 
   // ─── Private ───────────────────────────────────────────────────────────────
+
+  /** Memories close in meaning to the query; none without embeddings or when the search fails */
+  private async byMeaning(
+    query: string,
+    filter: SearchFilter,
+    options: { limit: number; minScore: number; embedding?: number[] },
+  ): Promise<Found[]> {
+    if (!this.embed) return [];
+    try {
+      const embedding = options.embedding || await this.embed(query);
+      if (!embedding) return [];
+      const results = await this.adapter.searchByVector(embedding, { ...filter, limit: options.limit, minScore: options.minScore });
+      return inNamespace(results, filter);
+    } catch {
+      return []; // The words are searched too
+    }
+  }
+
+  /** Memories the store finds for the query as it was written */
+  private async byWords(query: string, filter: SearchFilter, limit: number): Promise<Found[]> {
+    const results = await this.adapter.searchByText(query, { ...filter, limit });
+    return inNamespace(results, filter)
+      .map(({ entry, score }) => ({ entry, similarity: score * 0.8 })); // Slight penalty vs vector
+  }
+
+  /** Memories with any of the query's telling words: "What's my cat's name?" finds "The cat is called Pixel" */
+  private async byAnyWord(query: string, filter: SearchFilter, limit: number): Promise<Found[]> {
+    const results = await findByWords(
+      query,
+      async word => inNamespace(await this.adapter.searchByText(word, { ...filter, limit }), filter),
+      ({ entry }) => entry.id,
+    );
+    return results.map(({ result, matched }) => ({ entry: result.entry, similarity: matched * 0.8 }));
+  }
 
   private async updateAccessCounts(ids: string[]): Promise<void> {
     const now = new Date().toISOString();

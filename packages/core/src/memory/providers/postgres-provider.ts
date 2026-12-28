@@ -12,6 +12,7 @@
  */
 
 import type { MemoryProvider, MemoryEntry, MemorySearchOptions, MemorySearchResult } from './types.js';
+import { isWrongVectorSize, wrongVectorSizeAdvice } from '../vector-size.js';
 
 export interface PostgresProviderConfig {
   url: string;
@@ -24,6 +25,7 @@ export class PostgresMemoryProvider implements MemoryProvider {
   private pool: any = null;
   private config: PostgresProviderConfig;
   private table: string;
+  private warnedOfVectorSize = false;
 
   constructor(config: PostgresProviderConfig) {
     this.config = config;
@@ -150,6 +152,10 @@ export class PostgresMemoryProvider implements MemoryProvider {
         ]
       );
     } catch (err: any) {
+      if (entry.embedding && isWrongVectorSize(err)) {
+        this.warnOfVectorSize(entry.embedding.length);
+        return this.store({ ...entry, embedding: undefined });
+      }
       console.error(`[PostgresMemory] ✗ Store failed:`, err.message);
       console.error(`[PostgresMemory]   Entry ID: ${entry.id}, Content length: ${entry.content?.length}`);
       throw err; // Re-throw so caller knows it failed
@@ -265,8 +271,20 @@ export class PostgresMemoryProvider implements MemoryProvider {
     sql += ` ORDER BY embedding <=> $1::vector LIMIT $${paramIdx++}`;
     params.push(options.limit || 10);
 
-    const { rows } = await this.pool.query(sql, params);
-    return rows.map((r: any) => ({ entry: this.rowToEntry(r), score: r.score }));
+    try {
+      const { rows } = await this.pool.query(sql, params);
+      return rows.map((r: any) => ({ entry: this.rowToEntry(r), score: r.score }));
+    } catch (err) {
+      if (!isWrongVectorSize(err)) throw err;
+      this.warnOfVectorSize(embedding.length);
+      return []; // The caller searches the words next
+    }
+  }
+
+  private warnOfVectorSize(size: number): void {
+    if (this.warnedOfVectorSize) return;
+    this.warnedOfVectorSize = true;
+    console.warn(wrongVectorSizeAdvice(this.table, size));
   }
 
   private async textSearch(options: MemorySearchOptions): Promise<MemorySearchResult[]> {
@@ -336,12 +354,15 @@ export class PostgresMemoryProvider implements MemoryProvider {
   }
 
   private rowToEntry(row: any): MemoryEntry {
+    const metadata = typeof row.metadata === 'string' ? JSON.parse(row.metadata) : (row.metadata || {});
+    // A table made by memory v2 says whose a memory is in its own column
+    const owner = row.namespace && row.namespace !== 'default' ? { owner: row.namespace } : {};
     return {
       id: row.id,
       content: row.content,
       layer: row.layer,
       tags: typeof row.tags === 'string' ? JSON.parse(row.tags) : (row.tags || []),
-      metadata: typeof row.metadata === 'string' ? JSON.parse(row.metadata) : (row.metadata || {}),
+      metadata: { ...metadata, ...owner },
       relevance: row.relevance,
       confidence: row.confidence,
       createdAt: row.created_at?.toISOString?.() || row.created_at,
