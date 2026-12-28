@@ -16,7 +16,7 @@ To upgrade, see [Upgrading](/versions/upgrading/#from-25-to-26). Every change is
 One command starts them, and opens a page to manage them:
 
 ```bash
-npx @kernova/cli free --open
+npx @kernova/cli@latest free --open
 ```
 
 It runs on your computer and speaks the OpenAI, Anthropic, Gemini and Ollama APIs, so most AI tools can use it. Kernova picks the best free model your keys allow, and moves to the next when one is busy or used up. You don't need a key to start; a free one from Groq or Gemini gives much better answers.
@@ -24,7 +24,7 @@ It runs on your computer and speaks the OpenAI, Anthropic, Gemini and Ollama API
 ### Connect a tool in one step
 
 ```bash
-npx @kernova/cli free connect
+npx @kernova/cli@latest free connect
 ```
 
 It finds Claude Code, Codex, Continue, OpenCode, Aider and the Cline CLI on your computer, asks which to connect, and writes only the settings each one needs. Your earlier settings are kept, and `kernova free disconnect` puts them back.
@@ -32,7 +32,7 @@ It finds Claude Code, Codex, Continue, OpenCode, Aider and the Cline CLI on your
 To try one session without changing any settings:
 
 ```bash
-npx @kernova/cli free run claude   # or codex, opencode, aider
+npx @kernova/cli@latest free run claude   # or codex, opencode, aider
 ```
 
 ### A page to manage it
