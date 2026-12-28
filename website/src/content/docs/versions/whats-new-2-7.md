@@ -1,10 +1,6 @@
 ---
 title: What's New in 2.7
 description: Kernova Studio works with every running app, shows real data only, and has a page for your users' conversations.
-sidebar:
-  badge:
-    text: New
-    variant: tip
 ---
 
 Kernova 2.7 (released 2026-12-28) repairs Studio, the dashboard for the app running on your computer. It used to stay empty with apps run by `kernova dev`, and some of its pages showed made-up figures. Now it finds your app by itself, and everything on it comes from that app.

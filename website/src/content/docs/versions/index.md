@@ -17,13 +17,13 @@ Every package follows [Semantic Versioning](https://semver.org/): `MAJOR.MINOR.P
 
 The packages are versioned separately, because not all of them change in every release. A Kernova release is named after `@kernova/core`'s version, and its notes list every package it publishes. The current versions are at the top of the [Changelog](/versions/changelog/).
 
-Use a caret range (`^2.7.0`) so you get fixes and features without breaking changes, and upgrade the `@kernova` packages together, so each has the versions of the others it was released with.
+Use a caret range (`^2.8.0`) so you get fixes and features without breaking changes, and upgrade the `@kernova` packages together, so each has the versions of the others it was released with.
 
 ## Supported versions
 
 | Version | Status | Fixes |
 |---|---|---|
-| Latest minor (2.7) | Active | Features, bug fixes and security fixes |
+| Latest minor (2.8) | Active | Features, bug fixes and security fixes |
 | Earlier 2.x | Not supported | Upgrade to the latest minor, following [Upgrading](/versions/upgrading/) |
 | 1.x | End of life | None. See [Upgrading from 1.x](/versions/upgrading/#from-1x-to-2x) |
 
@@ -41,6 +41,7 @@ Pick a version from the menu at the top of the page. Each earlier version's docs
 
 | Version | Released | Docs |
 |---|---|---|
+| 2.7 | 2026-12-28 | [v2.7.0](https://github.com/GodwinAdu/kernova/tree/v2.7.0/website/src/content/docs) |
 | 2.6 | 2026-12-28 | [v2.6.0](https://github.com/GodwinAdu/kernova/tree/v2.6.0/website/src/content/docs) |
 | 2.5 | 2026-12-27 | [v2.5.1](https://github.com/GodwinAdu/kernova/tree/v2.5.1/website/src/content/docs) |
 | 2.3 | 2026-12-11 | [v2.3.1](https://github.com/GodwinAdu/kernova/tree/v2.3.1/website/src/content/docs) |
@@ -51,7 +52,8 @@ Pick a version from the menu at the top of the page. Each earlier version's docs
 
 ## Release notes
 
-- [What's new in 2.7](/versions/whats-new-2-7/): the latest release, explained.
+- [What's new in 2.8](/versions/whats-new-2-8/): the latest release, explained.
+- [What's new in 2.7](/versions/whats-new-2-7/): Studio, with real figures and your users' conversations.
 - [What's new in 2.6](/versions/whats-new-2-6/): free models in your coding tools, free web search and safety checks.
 - [What's new in 2.5](/versions/whats-new-2-5/): free models built in, the model API and fusion.
 - [Changelog](/versions/changelog/): every release, what it added, changed and fixed.
