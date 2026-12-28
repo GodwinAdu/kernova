@@ -45,7 +45,7 @@ import {
   type FailureKind,
   type ModelTarget,
 } from './failover.js';
-import { FREE_PROVIDER, freeChain, needsOf, NoFreeModelError, parseFreeProfile, type FreeModel } from './free-catalog.js';
+import { FREE_PROVIDER, freeChain, needsOf, NoFreeModelError, parseFreeProfile, type FreeModel, type FreeProfile } from './free-catalog.js';
 import { FreeModelList } from './free-list.js';
 import { FreeUsageTracker } from './free-usage.js';
 import { FreeScorer } from './free-scoring.js';
@@ -218,6 +218,8 @@ export interface FreeReport {
     usedFraction: number | null;
     /** The provider counts all its models together; today and month are the provider's */
     sharedLimits?: boolean;
+    /** Skipped for now: it failed, was busy, or its free limit is used up. `until` is epoch ms */
+    paused?: { reason: string; until: number };
   }>;
 }
 
@@ -733,12 +735,24 @@ export class ModelRouter {
    * and this month's total with what it would have cost on a paid model (about $3 per million
    * tokens, Kernova's usual estimate). For dashboards: `kernova models free`, Studio, `/free-models`.
    */
-  freeReport(): FreeReport {
+  freeReport(profile?: FreeProfile): FreeReport {
     const total = this.freeUsage.monthTotal();
-    const models = this.freeList.models()
-      .filter(m => this.freeAllowed(m.provider) && Boolean(this.providers.get(m.provider)?.isAvailable()))
+    const available = (id: string) => this.freeAllowed(id) && Boolean(this.providers.get(id)?.isAvailable());
+    const all = this.freeList.models();
+    let usable = all.filter(m => available(m.provider));
+    if (profile) {
+      const chain = this.freeScorer.order(freeChain({ profile, models: all, available }), {
+        profile,
+        usedFraction: m => this.freeUsage.usedFraction(m, this.keysOf(m.provider)),
+        sample: false,
+      });
+      const tried = new Set(chain.map(m => `${m.provider}/${m.model}`));
+      usable = [...chain, ...usable.filter(m => !tried.has(`${m.provider}/${m.model}`))];
+    }
+    const models = usable
       .map(m => {
         const use = this.freeUsage.usage(m);
+        const pause = this.cooldowns.pauseFor(m) ?? this.freeUsage.check(m, { keys: this.keysOf(m.provider) });
         return {
           provider: m.provider,
           model: m.model,
@@ -748,6 +762,7 @@ export class ModelRouter {
           month: use.month,
           usedFraction: this.freeUsage.usedFraction(m, this.keysOf(m.provider)),
           ...(m.limits.sharedAcrossModels && { sharedLimits: true }),
+          ...(pause && { paused: { reason: pause.reason, until: pause.untilMs } }),
         };
       });
     return {

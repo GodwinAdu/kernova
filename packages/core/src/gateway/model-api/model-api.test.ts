@@ -4,6 +4,7 @@ import { KernovaKernel } from '../../kernel.js';
 import type { GatewayConfig } from '../agent-gateway.js';
 import type { ModelProvider } from '../../models/provider.js';
 import { targetFor } from './common.js';
+import { ModelApi } from './index.js';
 
 /** Answers "hello" in two streamed pieces, or calls `weather` when the request offers it and no result came back yet */
 function provider() {
@@ -149,6 +150,20 @@ describe('model API', () => {
       const body = await (await call('/v1/models')).json();
       expect(body.data.map((m: { id: string }) => m.id)).toEqual(['default', 'rec']);
     });
+  });
+
+  it('tells who answered, once, streamed or not, and why when nothing did', async () => {
+    const rec = provider();
+    const kernel = new KernovaKernel({ environment: 'production', ephemeral: true, providers: [rec] });
+    const api = new ModelApi(kernel.models);
+    const res = { writeHead() {}, write() {}, end() {} } as never;
+    const told: unknown[] = [];
+    const ask = (body: Record<string, unknown>) => api.handle({ method: 'POST', path: '/v1/chat/completions', query: new URLSearchParams(), headers: {}, body, onAnswer: a => told.push(a) }, res);
+    const messages = [{ role: 'user', content: 'hi' }];
+    await ask({ model: 'x', messages });
+    await ask({ model: 'x', messages, stream: true });
+    await ask({ model: 'x', messages: [] });
+    expect(told).toEqual([{ provider: 'rec', model: 'rec-1', tokens: 15 }, { provider: 'rec', model: 'rec-1', tokens: 15 }, { error: 'messages is required' }]);
   });
 
   describe('OpenAI Responses (Codex)', () => {

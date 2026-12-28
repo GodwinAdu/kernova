@@ -10,6 +10,7 @@
  *   kernova free                   http://127.0.0.1:4141
  *   kernova free --port 8080
  *   kernova free --profile fast    smart (default), fast or tools
+ *   kernova free --open            also open its page in the browser (or press o)
  *   kernova free --host 0.0.0.0 --token <secret>   reachable from other machines (token required)
  *
  *   kernova free connect [tool...]    point Claude Code, Codex, Continue, OpenCode, Aider or Cline at it
@@ -30,11 +31,14 @@ import {
   ModelApi,
   MODEL_API_PREFIX,
   type FreeProfile,
+  type ModelApiAnswer,
 } from '@kernova/core';
 import { loadEnvFiles } from '../env-file.js';
 import { printBanner, paint } from '../ui.js';
 import { box, statusLine, seconds } from '../dev-ui.js';
 import { compact, money } from '../free-savings.js';
+import { FreeUi, KEY_NAMES, type FreeUiOptions } from '../free-ui.js';
+import { openInBrowser } from '../open-browser.js';
 import { connectedTools } from '../free-tools.js';
 import { FREE_SUBCOMMANDS, handleFreeTools } from './free-connect.js';
 
@@ -43,6 +47,8 @@ export interface FreeOptions {
   host: string;
   profile: FreeProfile;
   token?: string;
+  /** Open the page in the browser at start */
+  open?: boolean;
   help?: boolean;
 }
 
@@ -56,6 +62,7 @@ export function parseFreeArgs(args: string[], env: NodeJS.ProcessEnv = process.e
       return next;
     };
     if (arg === '--help' || arg === '-h') options.help = true;
+    else if (arg === '--open') options.open = true;
     else if (arg === '--port' || arg === '-p') {
       const port = Number(value());
       if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('--port takes a number from 1 to 65535');
@@ -103,7 +110,10 @@ export function apiPath(pathname: string): string {
 
 export interface FreeServer {
   base: string;
-  kernel: KernovaKernel;
+  /** The address that opens its page: holds this start's code */
+  page: string;
+  /** The kernel in use now: changing a key on the page makes a new one */
+  kernel(): KernovaKernel;
   /** The free providers with a key set up */
   keyed: string[];
   /** How many free models can answer */
@@ -111,20 +121,35 @@ export interface FreeServer {
   close(): Promise<void>;
 }
 
-/** Start the local free model server. `log` prints a line per request. */
-export async function startFreeServer(options: FreeOptions, log = true): Promise<FreeServer> {
+/** Start the local free model server. `log` prints a line per request (default: yes). */
+export async function startFreeServer(options: FreeOptions, { log = true, checkKey }: { log?: boolean } & Pick<FreeUiOptions, 'checkKey'> = {}): Promise<FreeServer> {
   // Keys: the environment first, then ~/.kernova/.env, then this folder's .env files
   const kernovaHome = join(homedir(), '.kernova');
+  const shell = new Set(KEY_NAMES.filter(name => process.env[name]));
   loadEnvFiles(kernovaHome, process.env, ['.env']);
   loadEnvFiles(resolve(process.cwd()));
 
-  const kernel = new KernovaKernel({
+  const newKernel = () => new KernovaKernel({
     // Personal use on this computer: keyless providers are allowed, as while developing
     environment: 'development',
     dataDir: join(kernovaHome, 'free'),
     models: { default: { provider: 'free', model: options.profile } },
   });
-  const api = new ModelApi(kernel.models);
+  let kernel = newKernel();
+  let api = new ModelApi(kernel.models);
+  const ui = new FreeUi({
+    kernel: () => kernel,
+    // Requests being answered finish on the kernel they started with
+    reload: () => {
+      kernel = newKernel();
+      api = new ModelApi(kernel.models);
+    },
+    profile: options.profile,
+    tools: { home: homedir(), env: process.env, base: baseOf({ host: isLoopback(options.host) ? options.host : '127.0.0.1', port: options.port }), token: options.token ?? 'kernova' },
+    folder: resolve(process.cwd()),
+    shell,
+    ...(checkKey && { checkKey }),
+  });
 
   const setUp = new Set(detectProvidersFromCatalog().map(p => p.id));
   const keyed = Object.values(FREE_PROVIDERS).filter(p => !p.keyless && !p.unofficial && setUp.has(p.provider));
@@ -141,12 +166,14 @@ export async function startFreeServer(options: FreeOptions, log = true): Promise
     const url = new URL(req.url ?? '/', 'http://local');
     const method = req.method ?? 'GET';
 
-    // A web page in a browser could otherwise reach this server and spend your free quota
-    if (req.headers.origin) {
+    if (await ui.handle(req, res, url)) return;
+    // Its own page may use the models (Try it). Any other web page could spend your free quota
+    const ownPage = ui.allows(req);
+    if (req.headers.origin && !ownPage) {
       json(res, 403, { error: 'kernova free answers tools on this computer, not web pages' });
       return;
     }
-    if (options.token && !sameToken(tokenOf(req), options.token)) {
+    if (options.token && !ownPage && !sameToken(tokenOf(req), options.token)) {
       json(res, 401, { error: 'Unauthorized: send the token as a Bearer token or x-api-key' });
       return;
     }
@@ -176,13 +203,17 @@ export async function startFreeServer(options: FreeOptions, log = true): Promise
     }
 
     const since = Date.now();
+    let answer: ModelApiAnswer = {};
     res.on('finish', () => {
-      if (!log || method !== 'POST') return;
-      const who = String(req.headers['user-agent'] ?? '').split(/[\s/]/)[0] || 'client';
+      if (method !== 'POST') return;
+      const who = ownPage ? 'Try it' : clientName(String(req.headers['user-agent'] ?? ''));
+      // Counting tokens asks no model
+      if (!url.pathname.endsWith('/count_tokens')) ui.record({ at: since, who, status: res.statusCode, ms: Date.now() - since, ...answer });
+      if (!log) return;
       const mark = res.statusCode < 400 ? paint.green('✓') : paint.red('✗');
-      console.log(`  ${paint.dim(new Date().toTimeString().slice(0, 8))} ${mark} ${apiPath(url.pathname).padEnd(24)} ${paint.dim(`${who} · ${res.statusCode} · ${seconds(Date.now() - since)}`)}`);
+      console.log(`  ${paint.dim(new Date().toTimeString().slice(0, 8))} ${mark} ${apiPath(url.pathname).padEnd(24)} ${paint.dim(`${[who, answer.model && `${answer.provider}:${answer.model}`, res.statusCode].filter(Boolean).join(' · ')} · ${seconds(Date.now() - since)}`)}`);
     });
-    const handled = await api.handle({ method, path: apiPath(url.pathname), query: url.searchParams, body, headers: req.headers }, res);
+    const handled = await api.handle({ method, path: apiPath(url.pathname), query: url.searchParams, body, headers: req.headers, onAnswer: a => { answer = a; } }, res);
     if (!handled) json(res, 404, { error: `Not found: ${method} ${url.pathname}` });
   };
 
@@ -193,16 +224,29 @@ export async function startFreeServer(options: FreeOptions, log = true): Promise
     server.listen(options.port, options.host, () => resolveListen());
   });
 
+  const base = baseOf(options);
   return {
-    base: baseOf(options),
-    kernel,
+    base,
+    page: `${options.host === '0.0.0.0' ? `http://127.0.0.1:${options.port}` : base}/open/${ui.code}`,
+    kernel: () => kernel,
     keyed: keyed.map(p => p.name),
     usable: usable.length,
     close: async () => {
       server.close();
+      // The page keeps a connection open, which would go on being answered
+      server.closeAllConnections();
       await kernel.stop().catch(() => {});
     },
   };
+}
+
+/** A tool's name from its User-Agent, as people know it */
+export function clientName(userAgent: string): string {
+  const id = userAgent.split(/[\s/]/)[0];
+  const known: Array<[RegExp, string]> = [
+    [/^claude-cli/i, 'Claude Code'], [/^codex/i, 'Codex'], [/opencode/i, 'OpenCode'], [/cline/i, 'Cline'], [/continue/i, 'Continue'], [/aider|litellm/i, 'Aider'],
+  ];
+  return known.find(([pattern]) => pattern.test(userAgent))?.[1] ?? (id.slice(0, 40) || 'client');
 }
 
 /** The address tools use for a server started with these options */
@@ -224,7 +268,7 @@ export async function handleFree(args: string[]): Promise<void> {
 
   const started = Date.now();
   printBanner('free');
-  const { base, kernel, keyed, usable, close } = await startFreeServer(options);
+  const { base, page, kernel, keyed, usable, close } = await startFreeServer(options);
   const connected = connectedTools(homedir());
 
   const token = options.token ?? 'kernova';
@@ -256,11 +300,18 @@ export async function handleFree(args: string[]): Promise<void> {
   console.log(`  ${paint.dim('Claude Code:')} ${claude}`);
   console.log(`  ${paint.dim('Model names:')} free, free:fast, free:tools, or provider:model (any other name: free:${options.profile})`);
   if (!isLoopback(options.host)) console.log(`  ${paint.yellow('▲')} Reachable from other machines; clients must send the token.`);
-  console.log(`  ${paint.dim('Ctrl+C to stop')}`);
+  const keys = Boolean(process.stdin.isTTY);
+  console.log(`  ${paint.dim('Its page (keys, tools, use):')} ${paint.cyan(page)}`);
+  console.log(keys ? `  ${paint.dim('Press')} o ${paint.dim('to open its page,')} q ${paint.dim('or Ctrl+C to stop')}` : `  ${paint.dim('Ctrl+C to stop')}`);
   console.log('');
+  if (options.open) openInBrowser(page);
 
+  let stopping = false;
   const stop = async () => {
-    const report = kernel.models.freeReport();
+    if (stopping) return;
+    stopping = true;
+    if (keys) { try { process.stdin.setRawMode(false); } catch { /* not a terminal any more */ } }
+    const report = kernel().models.freeReport();
     console.log('');
     console.log(statusLine('ok', 'free', `${report.requests.toLocaleString('en-US')} requests, ${compact(report.tokens)} tokens this month: about ${money(report.savedUsd)} saved`));
     await close();
@@ -268,6 +319,15 @@ export async function handleFree(args: string[]): Promise<void> {
   };
   process.on('SIGINT', () => void stop());
   process.on('SIGTERM', () => void stop());
+  if (keys) {
+    process.stdin.setRawMode(true);
+    process.stdin.resume();
+    process.stdin.on('data', (data: Buffer) => {
+      const key = data.toString();
+      if (key === '\u0003' || key === 'q') void stop();
+      else if (key === 'o') openInBrowser(page);
+    });
+  }
   await new Promise(() => {});
 }
 
@@ -306,6 +366,7 @@ function printFreeHelp(): void {
   Options:
     --port <n>        Port (default 4141, or KERNOVA_FREE_PORT)
     --profile <name>  smart (default), fast or tools
+    --open            Open its page in the browser: keys, tools, limits, savings (or press o)
     --host <address>  Listen on another address; needs --token
     --token <secret>  Clients must send it (Bearer, x-api-key); or KERNOVA_FREE_TOKEN
 `);

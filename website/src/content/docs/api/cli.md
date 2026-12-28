@@ -337,7 +337,7 @@ See [Free Models, Built In](/guides/providers/#free-models-built-in).
 Free AI models on your computer, for the tools you already use. **Step-by-step setup for each tool, with code: [Free Models in Your Tools](/guides/free-models-in-your-tools/).** It starts a local server at `http://127.0.0.1:4141` that speaks the OpenAI, Anthropic, Gemini and Ollama APIs, and answers with Kernova's free chain: the free models your keys allow, then keyless ones. When a model is busy or used up, the next one answers. No project is needed.
 
 ```bash
-kernova free [--port 4141] [--profile smart|fast|tools] [--host <address> --token <secret>]
+kernova free [--open] [--port 4141] [--profile smart|fast|tools] [--host <address> --token <secret>]
 ```
 
 ```
@@ -355,6 +355,7 @@ kernova free [--port 4141] [--profile smart|fast|tools] [--host <address> --toke
   Claude Code: ANTHROPIC_BASE_URL=http://127.0.0.1:4141 ANTHROPIC_AUTH_TOKEN=kernova claude
 ```
 
+- **Its page:** press `o` (or start with `--open`) for a page with your savings, tools, keys, models and a chat to try them. It opens only with the code in the address the terminal shows, and only on this computer. See [Its page](/guides/free-models-in-your-tools/#its-page).
 - **Set up your tools in one step:** `kernova free connect` writes the settings for Claude Code, Codex, Continue, OpenCode, Aider and the Cline CLI; `kernova free disconnect` puts them back. See [below](#kernova-free-connect).
 - **Claude Code:** set `ANTHROPIC_BASE_URL` to the address and `ANTHROPIC_AUTH_TOKEN` to anything (your token with `--token`). In PowerShell: `$env:ANTHROPIC_BASE_URL="http://127.0.0.1:4141"; $env:ANTHROPIC_AUTH_TOKEN="kernova"; claude`.
 - **OpenAI SDKs, Cursor and other OpenAI tools:** base URL `http://127.0.0.1:4141/v1`, any API key.

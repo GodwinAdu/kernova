@@ -353,7 +353,7 @@ export type { TriggerStoreConfig } from './triggers/trigger-store.js';
 export { AgentGateway } from './gateway/index.js';
 export type { GatewayConfig, GatewayAuthConfig } from './gateway/index.js';
 export { ModelApi, isModelApiPath, MODEL_API_PREFIX, MODEL_API_FORMATS } from './gateway/model-api/index.js';
-export type { ModelApiOptions, ModelApiRequest, ModelApiFormat } from './gateway/model-api/index.js';
+export type { ModelApiOptions, ModelApiRequest, ModelApiAnswer, ModelApiFormat } from './gateway/model-api/index.js';
 
 export { HotReloader } from './hot-reload/index.js';
 export type { HotReloaderConfig } from './hot-reload/index.js';
