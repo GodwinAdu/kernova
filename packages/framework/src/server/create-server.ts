@@ -1098,7 +1098,8 @@ function buildRoutes(
         }
         const fullContent = reply.text();
         try {
-          if (fullContent && store !== false) await conversationStore.addMessage(resolvedThreadId, 'assistant', fullContent);
+          // A reply that failed halfway isn't part of the conversation; one the reader stopped is
+          if (fullContent && store !== false && (!outcome.error || signal.aborted)) await conversationStore.addMessage(resolvedThreadId, 'assistant', fullContent);
         } finally {
           stream.end();
         }
@@ -1703,6 +1704,7 @@ function createAgentExecutor(
         user: request?.userId ? { id: request.userId } : intent.metadata?.user,
         history: agentTools.conversation,
         memories: request?.memories ?? '',
+        callerInstructions: request?.callerInstructions ?? '',
         data: request?.data ?? {},
         ...(request?.trigger && { trigger: request.trigger }),
         autonomous: request?.autonomous ?? false,

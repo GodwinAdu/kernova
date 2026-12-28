@@ -19,6 +19,7 @@ import {
   DEFAULT_AGENT_TIMEOUT_MS,
 } from '../agents/agent-limits.js';
 import { ModelFailoverError } from '../models/failover.js';
+import { BudgetExceededError } from '../governance/budget-manager.js';
 
 function apiError(status: number, message = `Provider API error (${status})`) {
   return Object.assign(new Error(message), { status });
@@ -221,6 +222,45 @@ describe('agent limits in the kernel', () => {
     expect(intent.result?.summary).toBe('It is now.');
     expect(requests).toHaveLength(2);
     expect(requests[1].messages.some((m) => m.role === 'tool')).toBe(true);
+  });
+
+  it("tries an agent's own model turn again when nobody was reading along", async () => {
+    let streams = 0;
+    const provider = scriptedProvider((call) => { if (call === 1) throw apiError(503); return { content: 'whole' }; });
+    provider.stream = async function* (): AsyncGenerator<StreamChunk> {
+      streams++;
+      yield { content: 'Half', done: false } as StreamChunk;
+      throw apiError(503);
+    };
+    const kernel = await startKernel(provider, { retries: 1 });
+    const { definition } = defineAgent({ name: 'helper', instructions: 'Hi.' } as AgentSpec);
+    const id = kernel.agentRegistry.list()[0].id;
+    kernel.agentRegistry.register(
+      { ...kernel.agentRegistry.list()[0], id, config: { ...definition.config, retries: { maxAttempts: 2, backoffMs: 5 } } },
+      async (_intent, _context, tools) => {
+        const { content } = await tools.turn({ messages: [{ role: 'user', content: 'hi' }] });
+        return { success: true, summary: content, data: content, evidence: { sources: [], confidence: 1, reasoning: '' }, durationMs: 1 };
+      },
+    );
+
+    const intent = await kernel.submit({ goal: 'Hello?' });
+    expect(intent.result?.summary).toBe('whole');
+    expect([provider.calls(), streams]).toEqual([2, 0]);
+  });
+
+  it('reports a budget that ran out on the last answer, not "too many tools"', async () => {
+    const provider = scriptedProvider(() => ({ content: '' }));
+    const complete = provider.complete;
+    provider.complete = async (req) => {
+      const tool = req.tools?.find((t) => t.name.endsWith('date-time'));
+      if (!tool) throw new BudgetExceededError('no budget left');
+      return { ...(await complete(req)), toolCalls: [{ id: 't', name: tool.name, arguments: {} }] };
+    };
+    const kernel = await startKernel(provider);
+
+    const intent = await kernel.submit({ goal: 'What time is it?' });
+    expect(intent.result?.success).toBe(false);
+    expect(JSON.stringify(intent.result)).toContain('no budget left');
   });
 
   it('does not retry a stream that already sent text', async () => {

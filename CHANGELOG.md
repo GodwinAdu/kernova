@@ -10,7 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - **Agents show what they're doing** (`@kernova/framework`). While a tool runs, a streamed reply says so ("Searching the web…"). Give a tool its own words with `status` in `defineTool`; `useAgentStream` returns it as `status`, and new projects' chat page shows it.
-- **Agents that run their own loop** (`@kernova/framework`). An agent's `handler` gets `ctx.model()` for model calls on any provider or the free models, with fallbacks, budgets and Studio included, and also `history`, `memories`, `data`, `useTool`, `status`, `signal`, `trigger` and `autonomous`. `ctx.emit` now reaches the person waiting.
+- **Agents that run their own loop** (`@kernova/framework`). An agent's `handler` gets `ctx.model()` for model calls on any provider or the free models, with fallbacks, budgets and Studio included, and also `history`, `memories`, `callerInstructions`, `data`, `useTool`, `status`, `signal`, `trigger` and `autonomous`. `ctx.emit` now reaches the person waiting.
 - **`onTool` and `conversation` for `kernel.submit()`** (`@kernova/core`): follow each tool as it runs, and pass the conversation when your app keeps it. Agents get `tools.turn()` for model calls of their own.
 - **`"store": false`** on `/agents/:name` and `/agents/:name/stream`: the messages aren't saved in the thread.
 

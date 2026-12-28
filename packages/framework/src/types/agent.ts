@@ -41,6 +41,8 @@ export interface AgentContext {
   history: Array<{ role: 'user' | 'assistant' | 'system'; content: string }>;
   /** What Kernova remembers about the user, ready to put in the instructions (empty when there's nothing) */
   memories: string;
+  /** System messages sent to `/v1/chat/completions` (empty elsewhere): add them to your instructions to follow them */
+  callerInstructions: string;
   /** The `context` sent with the request */
   data: Record<string, unknown>;
   /** The trigger that started this run, when a trigger did */
