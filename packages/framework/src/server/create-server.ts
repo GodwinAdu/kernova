@@ -1708,7 +1708,8 @@ function createAgentExecutor(
         autonomous: request?.autonomous ?? false,
         signal: request?.signal ?? new AbortController().signal,
         status: (text) => request?.onStatus?.(text),
-        useTool: (name, params) => agentTools.useTool(name, params),
+        // By the name the app gave it; the kernel's IDs also carry the plugin's
+        useTool: (name, params) => agentTools.useTool(agentTools.listTools().find((t: { id: string; name: string }) => t.name === name)?.id ?? name, params),
         model: ({ model, ...rest }) => {
           const named = model ? resolveAgentModel(config, model) : undefined;
           return agentTools.turn({ ...rest, ...(named && { model: named.model, ...(named.provider && { provider: named.provider }) }) });
