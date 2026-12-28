@@ -1,10 +1,6 @@
 ---
 title: What's New in 2.5
 description: Free models built in, a model API in four formats, fusion, a response cache, speech and images, and skills you can install.
-sidebar:
-  badge:
-    text: New
-    variant: tip
 ---
 
 Kernova 2.5 (released 2026-12-26) makes AI models free to start with. An app can answer using the free tiers of the providers you have keys for, with no model bill from Kernova. It also brings the model API, fusion, a response cache, speech and images, and tools to install Agent Skills.

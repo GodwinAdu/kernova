@@ -14,17 +14,21 @@ This page is built from [`CHANGELOG.md`](https://github.com/GodwinAdu/kernova/bl
 
 | Package | Version | What it is |
 |---|---|---|
-| [`@kernova/cli`](https://www.npmjs.com/package/@kernova/cli) | 1.8.0 | Kernova CLI - Developer tools for the Intelligent Systems Runtime |
+| [`@kernova/cli`](https://www.npmjs.com/package/@kernova/cli) | 1.9.0 | Kernova CLI - Developer tools for the Intelligent Systems Runtime |
 | [`@kernova/client`](https://www.npmjs.com/package/@kernova/client) | 0.1.1 | Kernova client: talk to Kernova agents from any JavaScript app (web, React Native, Expo, Node), with streaming and React hooks |
-| [`@kernova/core`](https://www.npmjs.com/package/@kernova/core) | 2.5.1 | Kernova Core - The AI Agent Runtime Engine |
+| [`@kernova/core`](https://www.npmjs.com/package/@kernova/core) | 2.6.0 | Kernova Core - The AI Agent Runtime Engine |
 | [`@kernova/expo`](https://www.npmjs.com/package/@kernova/expo) | 0.1.1 | Kernova for Expo and React Native: chat with your Kernova agents from a mobile app, with streaming replies, auto-detected dev server, and secure token storage |
-| [`@kernova/framework`](https://www.npmjs.com/package/@kernova/framework) | 2.5.1 | Full-stack AI agent framework — frontend + agents in one project |
+| [`@kernova/framework`](https://www.npmjs.com/package/@kernova/framework) | 2.6.0 | Full-stack AI agent framework — frontend + agents in one project |
 | [`@kernova/sdk`](https://www.npmjs.com/package/@kernova/sdk) | 2.3.0 | Kernova SDK - High-level API for building intelligent applications |
 | [`@kernova/types`](https://www.npmjs.com/package/@kernova/types) | 1.4.0 | Kernova Type Definitions - The Universal Object Model |
-| [`create-kernova-app`](https://www.npmjs.com/package/create-kernova-app) | 1.6.0 | Create a full-stack Kernova AI agent app |
+| [`create-kernova-app`](https://www.npmjs.com/package/create-kernova-app) | 1.7.0 | Create a full-stack Kernova AI agent app |
 | [`kernova`](https://www.npmjs.com/package/kernova) | 1.0.1 | The Kernova CLI: run `npx kernova` to create, develop, and deploy AI agent apps |
 
-## [Unreleased]
+## [2.6.0] — 2026-12-28
+
+Releases: `@kernova/core` 2.6.0, `@kernova/framework` 2.6.0, `@kernova/cli` 1.9.0, `create-kernova-app` 1.7.0.
+
+`npx @kernova/cli free` runs Claude Code, Codex and your other AI tools on free models, with one command to connect them and a page to manage them. Agents also get free web search and free safety checks. [What's new in 2.6](https://docs-app.kernova.site/versions/whats-new-2-6/) explains it all; [Upgrading](https://docs-app.kernova.site/versions/upgrading/#from-25-to-26) lists what to check.
 
 ### Added
 
@@ -41,6 +45,7 @@ This page is built from [`CHANGELOG.md`](https://github.com/GodwinAdu/kernova/bl
 - **Free web search, built in** (`@kernova/core`). The `web-search` tool now works with no setup and no key. It tries the search services the app has keys for (Tavily, Exa, Linkup, Brave, a SearXNG server), then keyless ones (Keenable, and Parallel while developing); one that's out of credits or down is paused and the next answers. Results say which service answered. `KERNOVA_SEARCH` picks the services, or `off` turns search off. Before, `web-search` was offered only when the app supplied its own search backend.
 - **`web-read` tool** (`@kernova/core`). Reads a web page as clean text: title, headings, paragraphs, lists and links. It runs on the app, with `http-fetch`'s guards, so it's free and private.
 - **New apps search the web for free** (`create-kernova-app`, `kernova create`). The starter agents list `web-search` and `web-read`. The generated `agents/tools/web-search.ts` is gone: create-kernova-app's used Tavily or DuckDuckGo instant answers, and `kernova create`'s returned a made-up example result. An app's own `web-search` or `web-read` tool still takes the place of the built-in one.
+- **Free safety checks** (`@kernova/core`, `@kernova/framework`). `safety: true` in kernova.config (or on an agent) checks what users send for sexual content, hate, harassment, self-harm, violence and illicit activity, and refuses flagged messages with `400` before the agent runs. `output: true` also checks answers that aren't streamed. It uses free services the app has keys for: OpenAI's moderation endpoint, Mistral's moderation, or Groq's `gpt-oss-safeguard-20b` safety model. Refusals are `governance.safety.flagged` events without the text. In core: `createFreeModeration()`.
 - **Triggers can take a `filter`** (`@kernova/framework`). Only events whose data match it start a run: `filter: { channelType: 'whatsapp' }`. A list means any of its values, and a key can be a path (`'sender.id'`). It works in `triggers/*.ts` and in an agent's `triggers`. Before, `filter` was accepted but ignored, so every matching event started a run.
 - **Schedules report the runs they missed** (`@kernova/framework`). When the app starts again, each cron time that passed while it was stopped (up to a week back) is logged and sent as a `scheduler.job.missed` event. With `catchUp: true` on a schedule or cron trigger, the task runs once at start to make up for them. Before, missed times were skipped without a word.
 

@@ -5,7 +5,7 @@ sidebar:
   hidden: true
 banner:
   content: |
-    Kernova 2.5 is out: free models built in, the model API, fusion and more. <a href="/versions/whats-new-2-5/">See what's new</a>
+    Kernova 2.6 is out: free models in Claude Code, Codex and your other tools, with one command. <a href="/versions/whats-new-2-6/">See what's new</a>
 ---
 
 **Stop rebuilding AI infrastructure from scratch.** Kernova gives you everything you need to build intelligent applications — memory, agents, tools, events, auth, and orchestration — in one cohesive runtime.

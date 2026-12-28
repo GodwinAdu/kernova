@@ -43,5 +43,5 @@ Everyone taking part in Kernova's spaces follows the [Code of Conduct](/communit
 ## Follow releases
 
 - **[Changelog](/versions/changelog/):** every release, built from `CHANGELOG.md`.
-- **[What's new in 2.5](/versions/whats-new-2-5/):** the latest release.
+- **[What's new in 2.6](/versions/whats-new-2-6/):** the latest release.
 - **Watch the repository** on GitHub (**Watch → Custom → Releases**) to be told when a version is published.
