@@ -4,7 +4,7 @@ description: "Give your agents intelligent memory — store, recall, and forget 
 ---
 
 :::caution[Experimental]
-Memory v2 (`memory: { version: 2 }`, the engine and the storage adapters on this page) is experimental. The core kernel does not use it, no test covers the engine or the adapters yet, and the adapters' database drivers are not installed for you. Without `version: 2`, agents use the default SQLite memory.
+Memory v2 (`memory: { version: 2 }`, the engine and the storage adapters on this page) is experimental. The core kernel does not use it, only the SQLite, in-memory and (in part) PostgreSQL adapters have tests, and the adapters' database drivers are not installed for you. Without `version: 2`, agents use the default SQLite memory.
 :::
 
 Kernova's memory system gives your agents the ability to remember information across conversations, sessions, and time. It's designed as a **three-layer architecture** that developers can configure from zero-config to fully custom.
@@ -67,12 +67,44 @@ Memories belong to the user who saved them. When a signed-in user talks to an ag
   - with memory v2 it is the namespace: the user's id, or `default` for shared;
   - with a v1 `provider` it is `metadata.owner`;
   - otherwise it is the memory's owner in `kernova.db` (`system` for shared).
-- **`GET /memory/search` and `POST /memory`** are management routes: admin-only with sign-in, otherwise behind your API key. They see every user's memories. Pass `?user=<id>` to search one user's, and `"user": "<id>"` in `POST /memory` to save one for a user.
+- **An agent's own `ctx.remember()` and `ctx.recall()`** use the same memory, for the user it's answering.
+- **`GET /memory/search`, `POST /memory` and `DELETE /memory/:id`** are management routes: admin-only with sign-in, otherwise behind your API key. They see every user's memories. Pass `?user=<id>` to search one user's, and `"user": "<id>"` in `POST /memory` to save one for a user.
 
 ```typescript
 memory: {
   autoRecall: true,
   shared: false, // signed-in users never see memories that have no user
+},
+```
+
+### Search and delete memories
+
+```bash
+# Save one for a user
+curl -X POST http://localhost:4555/memory -H "Content-Type: application/json" \
+  -d '{"content": "Ama has a cat called Pixel", "user": "ama"}'
+
+# Find it: a question works too. Without q you get the latest memories
+curl "http://localhost:4555/memory/search?q=What+is+my+cat%27s+name%3F&user=ama&limit=10"
+
+# Delete it by the id the search gave (404 when there's none)
+curl -X DELETE http://localhost:4555/memory/mem_abc123
+```
+
+Each entry has its `id`, `content`, `tags`, `metadata`, `createdAt`, and `owner` (missing on shared memories).
+
+### Without an embedding model
+
+Memory works without embeddings: it looks for the words of the question, and if they aren't all in one memory, for the ones that matter ("cat", "name"). With an embedding model it also finds memories that say the same thing in other words.
+
+PostgreSQL stores embeddings of one size, 1536 numbers unless you set another. If your model makes another size, memories are still saved and found by their words, and the server tells you once. To search by meaning, set the size and use a new table, because an existing table keeps its size (memories in the old table aren't moved):
+
+```typescript
+memory: {
+  version: 2,
+  url: process.env.DATABASE_URL,
+  vectorDimensions: 3072, // what your embedding model makes
+  table: 'memories_3072',
 },
 ```
 
@@ -173,7 +205,7 @@ memory: {
 
 ## Storage Adapters
 
-Kernova includes **12 adapters**, all experimental and untested (see the note at the top). Each one needs its database driver installed in your app. You can also implement your own.
+Kernova includes **12 adapters**, all experimental (see the note at the top). Each one needs its database driver installed in your app. You can also implement your own.
 
 ### PostgreSQL + pgvector (Recommended for Production)
 
@@ -568,8 +600,8 @@ const prefs = await engine.recall("how should I talk to the user?", {
   namespace: 'user-preferences',
 });
 
-// Recall across all namespaces
-const everything = await engine.recall("what do I know about this user?");
+// Without a namespace, recall reads the default one. search() looks through all of them
+const everything = await engine.search('deploy', { limit: 20 });
 ```
 
 ### Forget (Delete)
@@ -782,7 +814,7 @@ If you're already using the v1 memory system (`createMemoryProvider`), v2 is a d
   }
 ```
 
-Your existing data in `agent_memories` remains accessible. The v2 engine creates a new table (`kernova_memories`) for new entries, and the v1 system remains as a fallback.
+New memories go to a new table: `kernova_memories`, or your `table` name with `_v2` at the end. The ones you already have, in `agent_memories` or in the default SQLite memory, stay where they are and are still recalled, searched and deleted along with the new ones.
 
 ---
 

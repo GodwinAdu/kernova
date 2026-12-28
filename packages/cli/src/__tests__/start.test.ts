@@ -52,6 +52,11 @@ describe('kernova start: the agent backend environment', () => {
     expect(env.KERNOVA_PORT).toBe('4600');
   });
 
+  it('gives tools the address of the server they run in, unless the project sets one', () => {
+    expect(agentEnv(project('url', {}), 4600, {}).KERNOVA_URL).toBe('http://localhost:4600');
+    expect(agentEnv(project('own-url', { '.env': 'KERNOVA_URL=https://agents.example.com\n' }), 4600, {}).KERNOVA_URL).toBe('https://agents.example.com');
+  });
+
   it('works without any env files, and leaves the given environment untouched', () => {
     const base = { PATH: '/usr/bin' };
     const env = agentEnv(project('none', {}), 4555, base);

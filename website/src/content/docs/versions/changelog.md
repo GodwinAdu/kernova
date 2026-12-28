@@ -24,6 +24,30 @@ This page is built from [`CHANGELOG.md`](https://github.com/GodwinAdu/kernova/bl
 | [`create-kernova-app`](https://www.npmjs.com/package/create-kernova-app) | 1.9.0 | Create a full-stack Kernova AI agent app |
 | [`kernova`](https://www.npmjs.com/package/kernova) | 1.0.1 | The Kernova CLI: run `npx kernova` to create, develop, and deploy AI agent apps |
 
+## [Unreleased]
+
+### Security
+
+- **A user's memories stay theirs on PostgreSQL** (`@kernova/core`). With memory v2 (`version: 2`) on PostgreSQL, a recall that found nothing by meaning or full-text search could return another user's memories. If your app has sign-in and uses memory v2 with PostgreSQL, update.
+
+### Added
+
+- **`engine.search()`** (`@kernova/core`): find memories in every namespace, or in one.
+
+### Changed
+
+- **Turning on memory v2 or a provider keeps what the app already remembered** (`@kernova/framework`). Earlier memories are recalled, searched and shown in Studio along with the new ones.
+- **`GET /memory/search` says whose each memory is** (`owner`), and fails when the memory store can't be read instead of answering with nothing.
+
+### Fixed
+
+- **`GET /memory/search` finds memories saved with memory v2** (`@kernova/framework`), and **`DELETE /memory/:id` really deletes them**. It said "deleted" while the memory stayed. It now answers 404 when there's no such memory.
+- **Memory answers questions without an embedding model** (`@kernova/core`, `@kernova/framework`). "What's my cat's name?" found nothing unless a memory had all those words.
+- **An agent's own `ctx.remember()` and `ctx.recall()` use the app's memory** (`@kernova/framework`), with their tags. They always used the local SQLite file.
+- **Memories are saved when the embedding model's size doesn't fit the PostgreSQL table** (`@kernova/core`). Saving failed; now they're found by their words, and the server says how to get search by meaning.
+- **Memory v2 saves with a `provider` and a `table` name of your own** (`@kernova/framework`). It shared the table of the older memory and every save failed; it now uses `<table>_v2`.
+- **Tools that call their own server reach the right one** (`@kernova/cli`). `kernova dev` and `kernova start` give the agents `KERNOVA_URL`, so a second app's tools no longer call the first app.
+
 ## [2.8.0] — 2026-12-28
 
 Releases: `@kernova/core` 2.8.0, `@kernova/framework` 2.8.0, `@kernova/cli` 1.11.0, `create-kernova-app` 1.9.0.
