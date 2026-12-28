@@ -14,7 +14,7 @@ From nothing to Claude Code answering with a free model, using the page. You nee
 **1. Start it and open its page.**
 
 ```bash
-npx @kernova/cli free --open
+npx @kernova/cli@latest free --open
 ```
 
 Your browser opens the page. Leave the terminal running: it's what answers your tools.
@@ -40,13 +40,13 @@ claude -p "Read the README and list three things a new contributor should know"
 ### The same in the terminal
 
 ```bash
-npx @kernova/cli free                  # start it; leave it running
+npx @kernova/cli@latest free                  # start it; leave it running
 
 # then, in another terminal:
-npx @kernova/cli free connect claude   # connect
+npx @kernova/cli@latest free connect claude   # connect
 claude -p "Read the README and list three things a new contributor should know"
-npx @kernova/cli free status           # what's connected
-npx @kernova/cli free disconnect       # put it back
+npx @kernova/cli@latest free status           # what's connected
+npx @kernova/cli@latest free disconnect       # put it back
 ```
 
 ### More things to try
@@ -61,12 +61,12 @@ npx @kernova/cli free disconnect       # put it back
 | See why an answer came from another model | **Models** shows which are paused, why, and for how long |
 | Use it from your own code | Any OpenAI SDK with base URL `http://127.0.0.1:4141/v1` ([examples](#openai-sdk-javascript)) |
 
-`kernova` on its own works after `npm i -g @kernova/cli`. Otherwise write `npx @kernova/cli` in its place.
+`kernova` on its own works after `npm i -g @kernova/cli`. Otherwise write `npx @kernova/cli@latest` in its place. (`@latest` matters: without it, `npx` runs a copy you already have, even an old one.)
 
 ## 1. Start it
 
 ```bash
-npx @kernova/cli free
+npx @kernova/cli@latest free
 ```
 
 Or, with the CLI installed (`npm i -g @kernova/cli`), just `kernova free`. You'll see:
@@ -462,6 +462,7 @@ Clients then send the token as their API key: `apiKey: 'my-long-secret'`, `ANTHR
 
 | You see | What to do |
 |---|---|
+| `Unknown command: free` | Your installed CLI is older than 1.9.0. Update it with `npm i -g @kernova/cli@latest`, or run `npx @kernova/cli@latest free` |
 | `Port 4141 is in use` | Another copy is running, or another program uses the port: `kernova free --port 4142` |
 | `kernova free answers tools on this computer, not web pages` | A browser page called it. Call it from code or a tool instead |
 | `No free model is set up` | Add a free key to `~/.kernova/.env` and restart |

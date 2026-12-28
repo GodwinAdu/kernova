@@ -50,7 +50,7 @@ That gives you:
 **Free AI models in Claude Code, Codex and your other tools (no project needed):**
 
 ```bash
-npx @kernova/cli free --open
+npx @kernova/cli@latest free --open
 ```
 
 It runs on your computer and answers from the free tiers of Groq, Gemini, Cloudflare and others, moving to the next when one runs out. Connect Claude Code, Codex, Continue, OpenCode, Aider or the Cline CLI with one click, and undo it with another. [Try it in five minutes](https://docs-app.kernova.site/guides/free-models-in-your-tools/#try-it-in-five-minutes).
