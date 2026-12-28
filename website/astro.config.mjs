@@ -23,6 +23,7 @@ export default defineConfig({
       customCss: ['./src/styles/custom.css'],
       // The version pill beside the title, and the package-manager pill in the header
       components: {
+        Hero: './src/components/Hero.astro',
         SiteTitle: './src/components/SiteTitle.astro',
         SocialIcons: './src/components/SocialIcons.astro',
       },

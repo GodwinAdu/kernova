@@ -5,10 +5,25 @@
   --sl-font-system-mono: 'JetBrains Mono', 'Fira Code', monospace;
 }
 
+/* Light pages: a pale tint with dark text on it, not the dark theme's pair */
+[data-theme='light'] {
+  --sl-color-accent-low: #e0e7ff;
+  --sl-color-accent: #4f46e5;
+  --sl-color-accent-high: #312e81;
+}
+
 [data-theme='dark'] {
   --sl-color-accent-low: #1e1b4b;
   --sl-color-accent: #818cf8;
   --sl-color-accent-high: #e0e7ff;
+}
+
+/* The surface of panels on the home page: a step off the page in both themes */
+:root {
+  --kn-panel: var(--sl-color-gray-6);
+}
+:root[data-theme='light'] {
+  --kn-panel: var(--sl-color-gray-7);
 }
 
 /* ── Package-manager variants (src/plugins/package-managers.mjs) ───────────────
@@ -58,34 +73,7 @@
   font-weight: 600;
 }
 
-/* ── Link cards and pills (home page, framework introduction) ─────────────── */
-.kn-cards {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
-  gap: 1rem;
-  margin-block: 2rem;
-}
-.kn-cards a {
-  display: flex;
-  flex-direction: column;
-  gap: 0.25rem;
-  padding: 1rem;
-  border: 1px solid var(--sl-color-gray-5);
-  border-radius: 0.5rem;
-  color: var(--sl-color-white);
-  text-decoration: none;
-  transition: border-color 0.15s;
-}
-.kn-cards a:hover {
-  border-color: var(--sl-color-accent);
-}
-.kn-cards .kn-card-icon {
-  font-size: 1.5rem;
-}
-.kn-cards a span:last-child {
-  color: var(--sl-color-gray-3);
-  font-size: var(--sl-text-sm);
-}
+/* ── Link pills (framework introduction) ──────────────────────────────────── */
 .kn-pills {
   display: flex;
   flex-wrap: wrap;

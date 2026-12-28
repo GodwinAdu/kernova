@@ -1,0 +1,116 @@
+---
+/** The opening of the docs home: what Kernova is, the command to start, and an agent at work */
+import { Code } from '@astrojs/starlight/components';
+import Command from './Command.astro';
+
+const agent = `import { defineAgent } from '@kernova/framework';
+
+export default defineAgent({
+  name: 'Assistant',
+  model: 'free',
+  instructions: 'Search the web and name your sources.',
+  tools: ['web-search', 'web-read'],
+});`;
+---
+
+<div class="hero not-content">
+  <div class="copy">
+    <h1 id="_top" data-page-title>Build AI agents that start out free</h1>
+    <p class="lead">
+      Kernova is an open-source TypeScript framework for AI apps. Your agents get tools, memory, web search and a chat
+      page, and run on free models until you need more.
+    </p>
+    <Command command="npx create-kernova-app my-app" />
+    <p class="after">
+      <a href="/framework/create-project/">See what you get</a>
+      <span>Node.js 22 or newer. No AI key needed to start.</span>
+    </p>
+  </div>
+  <div class="work">
+    <Code code={agent} lang="ts" title="agents/assistant.agent.ts" />
+    <div class="chat" role="img" aria-label="Example chat: the agent searches the web, reads a page and answers with its source">
+      <p class="asked">Which Node.js version should I use?</p>
+      <p class="did">web-search <span>·</span> web-read</p>
+      <p class="answered">The current LTS release. It gets fixes for the longest time. <span class="source">Source: nodejs.org</span></p>
+    </div>
+  </div>
+</div>
+
+<style>
+  .hero {
+    display: grid;
+    gap: 3rem;
+    padding-block: 2.5rem 3rem;
+  }
+  .copy,
+  .work {
+    min-width: 0;
+  }
+  h1 {
+    max-width: 13ch;
+    font-size: clamp(2.5rem, 1.6rem + 4.2vw, 4.25rem);
+    font-weight: 700;
+    line-height: 1.02;
+    letter-spacing: -0.04em;
+    text-wrap: balance;
+    color: var(--sl-color-white);
+  }
+  .lead {
+    max-width: 34rem;
+    margin-block: 1.5rem 2rem;
+    font-size: var(--sl-text-lg);
+    line-height: 1.6;
+    color: var(--sl-color-gray-2);
+  }
+  .after {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 1rem;
+    margin-top: 1rem;
+    font-size: var(--sl-text-sm);
+    color: var(--sl-color-gray-3);
+  }
+  .after a {
+    color: var(--sl-color-text-accent);
+    font-weight: 600;
+    text-underline-offset: 0.25em;
+  }
+  .chat {
+    display: grid;
+    gap: 0.625rem;
+    margin: 1rem 0 0;
+    padding: 1.125rem;
+    border: 1px solid var(--sl-color-gray-5);
+    border-radius: 0.625rem;
+    background: var(--kn-panel);
+    font-size: var(--sl-text-sm);
+    line-height: 1.55;
+  }
+  .asked {
+    justify-self: end;
+    padding: 0.5rem 0.875rem;
+    border-radius: 0.875rem 0.875rem 0.25rem 0.875rem;
+    background: var(--sl-color-accent-low);
+    color: var(--sl-color-accent-high);
+  }
+  .did {
+    font-family: var(--sl-font-system-mono);
+    font-size: var(--sl-text-xs);
+    color: var(--sl-color-gray-3);
+  }
+  .answered {
+    max-width: 34rem;
+    color: var(--sl-color-white);
+  }
+  .source {
+    color: var(--sl-color-gray-3);
+  }
+  @media (min-width: 64rem) {
+    .hero {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
+      align-items: center;
+      gap: 3.5rem;
+      padding-block: 4.5rem 5rem;
+    }
+  }
+</style>
