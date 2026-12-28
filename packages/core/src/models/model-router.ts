@@ -64,7 +64,8 @@ import {
 } from './tool-call-rescue.js';
 
 /** A model to try; `free` when it came from a `free` target, so its free allowance is counted */
-type Candidate = ModelTarget & { free?: FreeModel; promptTokens?: number };
+/** `standIn`: a free model answering for a paid one */
+type Candidate = ModelTarget & { free?: FreeModel; promptTokens?: number; standIn?: boolean };
 
 /** The conversation the model calls running now belong to (ModelRouter.inThread) */
 const threadScope = new AsyncLocalStorage<string>();
@@ -712,7 +713,10 @@ export class ModelRouter {
     const wantsFree = [primary, ...chain].some(t => t.provider === FREE_PROVIDER);
     const needs = wantsFree ? needsOf(request) : undefined;
     const threadId = this.threadOf(request);
-    const expanded: Candidate[] = [primary, ...chain].flatMap(t => (t.provider === FREE_PROVIDER ? this.freeCandidates(t.model, needs!, threadId) : [t]));
+    const standIn = primary.provider !== FREE_PROVIDER;
+    const expanded: Candidate[] = [primary, ...chain].flatMap(t => (t.provider === FREE_PROVIDER
+      ? this.freeCandidates(t.model, needs!, threadId).map(c => ({ ...c, ...(standIn && { standIn }) }))
+      : [t]));
     for (const t of expanded) {
       const resolved: Candidate = { ...t, provider: t.provider, model: t.model || this.defaultModelOf(t.provider) };
       const key = `${resolved.provider}/${resolved.model}`;
@@ -991,8 +995,10 @@ export class ModelRouter {
   }
 
   /** The request as sent to one candidate */
-  private requestFor(request: CompletionRequest, target: ModelTarget): CompletionRequest {
+  private requestFor(request: CompletionRequest, target: Candidate): CompletionRequest {
     const { fallbacks: _fallbacks, ...rest } = request;
+    // Reasoning settings were chosen for the paid model; a free one standing in for it may refuse them
+    if (target.standIn) delete rest.reasoning;
     return { ...rest, provider: target.provider, model: target.model };
   }
 

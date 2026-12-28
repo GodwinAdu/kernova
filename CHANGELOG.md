@@ -23,6 +23,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **Streamed replies no longer go silent when an agent uses tools** (`@kernova/framework`). The answer after a tool came all at once at the end; now every word arrives as it's written, on `/agents/:name/stream` and on `/v1/chat/completions` with `stream: true`.
 - **An agent that runs out of steps answers with what it found** (`@kernova/core`), instead of only saying it made too many tool calls.
+- **Free models standing in for a paid one no longer get its reasoning settings** (`@kernova/core`). Some refused the request because of them, so a weaker model answered.
 
 ## [2.7.0] — 2026-12-28
 
