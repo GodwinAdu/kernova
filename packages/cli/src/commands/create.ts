@@ -322,7 +322,7 @@ import { useAgentStream } from '@kernova/framework/react';
 import { useState } from 'react';
 
 export default function ChatPage() {
-  const { messages, send, isStreaming, streamingContent, error } = useAgentStream('assistant');
+  const { messages, send, isStreaming, streamingContent, status, error } = useAgentStream('assistant');
   const [input, setInput] = useState('');
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -358,7 +358,7 @@ export default function ChatPage() {
           <div style={{ marginBottom: '1.5rem', opacity: 0.7 }}>
             <div style={{ fontSize: '0.75rem', fontWeight: 600, color: '#999', marginBottom: '0.25rem' }}>Agent</div>
             <div style={{ padding: '0.75rem 1rem', borderRadius: '12px', background: '#f0f0f0' }}>
-              {streamingContent || '...'}
+              {streamingContent}{status ? <em> {status}</em> : !streamingContent && '...'}
             </div>
           </div>
         )}

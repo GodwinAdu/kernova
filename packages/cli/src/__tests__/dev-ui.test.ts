@@ -40,6 +40,14 @@ describe('kernova dev output', () => {
     expect(agentSummary(facts)).toBe('1 agent · 1 tool · sqlite memory · skill clear-writing');
   });
 
+  it('leaves out each trigger\'s schedule, but not what a trigger says when it runs', () => {
+    const kind = (line: string) => readAgentLine(line, {}).kind;
+    expect(kind('  ⏰ Trigger: "digest" → cron: 0 8 * * *')).toBe('hide');
+    expect(kind('  ⏰ Trigger: "digest" missed 2 runs while the app was stopped (last at 2026-12-28T08:00:00.000Z)')).toBe('hide');
+    expect(kind('  ⏰ Trigger: "digest" missed 1 run while the app was stopped (last at 2026-12-28T08:00:00.000Z): running it now')).toBe('show');
+    expect(kind('  ⏰ Trigger "digest" failed: no model')).toBe('show');
+  });
+
   it('shows everything else, and knows a reload and a failed start', () => {
     const facts: AgentFacts = {};
     expect(readAgentLine('[assistant] calling tool search', facts)).toEqual({ kind: 'show' });

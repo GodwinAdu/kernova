@@ -208,6 +208,22 @@ describe('ModelRouter failover', () => {
   });
 });
 
+describe('free models behind a paid one', () => {
+  it("don't get the paid model's reasoning settings; asking for free keeps them", async () => {
+    const paid = fakeProvider('openai', httpError(429, 'no credit left'));
+    const groq = fakeProvider('groq', 'ok');
+    const r = router([paid, groq]);
+    const withReasoning: CompletionRequest = { ...ask, reasoning: { effort: 'medium' } };
+
+    await r.complete({ ...withReasoning, fallbacks: [{ provider: 'free', model: '' }] });
+    expect(paid.requests[0].reasoning).toEqual({ effort: 'medium' });
+    expect(groq.requests[0].reasoning).toBeUndefined();
+
+    await r.complete({ ...withReasoning, provider: 'free', model: '' });
+    expect(groq.requests[1].reasoning).toEqual({ effort: 'medium' });
+  });
+});
+
 describe('ModelFallbackManager', () => {
   it('sends each candidate to its own provider', async () => {
     const openai = fakeProvider('openai', httpError(500, 'down'));

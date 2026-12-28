@@ -7,7 +7,7 @@
  */
 
 import { AsyncLocalStorage } from 'node:async_hooks';
-import type { KernovaKernel } from '@kernova/core';
+import type { KernovaKernel, SubmitOptions } from '@kernova/core';
 
 export interface RequestContext {
   /** Conversation thread (`trigger_<name>` for trigger runs) */
@@ -20,6 +20,16 @@ export interface RequestContext {
   autonomous: boolean;
   /** Route of the agent handling the request */
   agent?: string;
+  /** What the app remembers about the user, for the agent's instructions */
+  memories?: string;
+  /** Instructions sent with the request (system messages of an OpenAI-style request) */
+  callerInstructions?: string;
+  /** The `context` sent with the request */
+  data?: Record<string, unknown>;
+  /** Aborted when the person who asked is gone (they closed the page, or pressed stop) */
+  signal?: AbortSignal;
+  /** Shows a line about what the agent is doing */
+  onStatus?: (status: string) => void;
 }
 
 const storage = new AsyncLocalStorage<RequestContext>();
@@ -37,16 +47,22 @@ export function runInRequestContext<T>(context: RequestContext, fn: () => T): T 
 type SubmitInput = Parameters<KernovaKernel['submit']>[0];
 
 /** Submits an intent to the kernel inside a request context taken from its metadata */
-export function submitInContext(kernel: KernovaKernel, input: SubmitInput): ReturnType<KernovaKernel['submit']> {
+export function submitInContext(
+  kernel: KernovaKernel,
+  input: SubmitInput,
+  options?: SubmitOptions,
+  request?: Pick<RequestContext, 'memories' | 'callerInstructions' | 'data' | 'signal' | 'onStatus'>,
+): ReturnType<KernovaKernel['submit']> {
   const meta = (input.metadata ?? {}) as Record<string, unknown>;
   const owner = typeof input.owner === 'string' && input.owner !== 'system' ? input.owner : undefined;
   return runInRequestContext({
+    ...request,
     threadId: typeof meta.threadId === 'string' ? meta.threadId : undefined,
     userId: owner,
     trigger: typeof meta.triggerName === 'string' ? meta.triggerName : undefined,
     autonomous: meta.autonomous === true,
     agent: typeof meta.agentRoute === 'string' ? meta.agentRoute : undefined,
-  }, () => kernel.submit(input));
+  }, () => kernel.submit(input, options));
 }
 
 /** The request-related fields of a tool's context */

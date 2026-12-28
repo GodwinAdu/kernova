@@ -93,6 +93,11 @@ export interface ToolDefinition<TParams extends Record<string, unknown> = Record
   /** Parameter schema */
   parameters: ToolParameters;
   /**
+   * What people see while the tool runs ("Checking your calendar…"): text, or a function of the
+   * arguments. Default: "Using <name>…"
+   */
+  status?: string | ((params: Record<string, unknown>) => string);
+  /**
    * Execute the tool. Arguments are checked against `parameters` first: required ones are
    * present, defaults are filled in, numbers and booleans sent as text are converted, and enum
    * values are matched. When they don't fit, the model gets an error and `execute` isn't called

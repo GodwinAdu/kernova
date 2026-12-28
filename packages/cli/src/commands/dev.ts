@@ -27,7 +27,7 @@ import { networkInterfaces } from 'node:os';
 import { printBanner, success, info, warn, error, paint, colour } from '../ui.js';
 import { LineSplitter, readAgentLine, readAppLine, agentSummary, appSummary, seconds, statusLine, box, logLine, shortcuts, type AgentFacts, type AppFacts } from '../dev-ui.js';
 import { parseEnv } from '../env-file.js';
-import { findFreeLLMAPI, isFreeLLMAPI, rootUrl, startManagedFreeLLMAPI, withFreeFallback, DESKTOP_PORT } from '../freellmapi.js';
+import { findFreeLLMAPI, isFreeLLMAPI, isPortFree, rootUrl, startManagedFreeLLMAPI, withFreeFallback, DESKTOP_PORT } from '../freellmapi.js';
 import { readFreeMonth, savingsText } from '../free-savings.js';
 import { openInBrowser } from '../open-browser.js';
 import { startStudioServer, writeDevNote, type RunningStudio } from '../studio-server.js';
@@ -70,7 +70,6 @@ export async function handleDev(args: string[]): Promise<void> {
   const agentsOnly = args.includes('--agents-only');
   const appOnly = args.includes('--app-only');
   const port = getPort(args) || 3000;
-  const agentPort = getAgentPort(args) || 4555;
   const free = args.includes('--free');
   const verbose = args.includes('--verbose');
 
@@ -78,6 +77,21 @@ export async function handleDev(args: string[]): Promise<void> {
     // Fall back to legacy DevServer from @kernova/core
     await runLegacyDev(projectRoot);
     return;
+  }
+
+  const withApp = project.mode === 'fullstack' && !agentsOnly;
+  const chosenPort = getAgentPort(args);
+  let agentPort = chosenPort || 4555;
+  if (!appOnly || !withApp) {
+    // Something else finds the agents by their port when Kernova doesn't start the page itself
+    const canMove = withApp && !chosenPort && !args.includes('--lan');
+    const free = await findAgentPort(agentPort, canMove);
+    if (!free) {
+      error(`Port ${agentPort} is in use, probably by another Kernova app. Stop that app, or choose another port: kernova dev --agent-port ${agentPort + 1}`);
+      process.exit(1);
+    }
+    if (free !== agentPort) info(`Port ${agentPort} is in use by another app, so this app's agents are on ${free}.`);
+    agentPort = free;
   }
 
   // Free models: run FreeLLMAPI in Docker (--free), or check the one the project is connected to
@@ -91,7 +105,6 @@ export async function handleDev(args: string[]): Promise<void> {
     warn('  Anyone on this network can reach them. Use `auth` in kernova.config.ts so only your app gets in.');
   }
 
-  const withApp = project.mode === 'fullstack' && !agentsOnly;
   await runDev(projectRoot, { port, agentPort, agents: !appOnly || !withApp, app: withApp, verbose }, freeModels);
 }
 
@@ -445,6 +458,18 @@ function waitForExit(child: ChildProcess, timeoutMs: number): Promise<void> {
     const timer = setTimeout(resolve, timeoutMs);
     child.once('exit', () => { clearTimeout(timer); resolve(); });
   });
+}
+
+/**
+ * The port for this app's agents: the one asked for, or the next free one when it may move. Two
+ * apps on one port looked fine, because the first app answered the second one's health check, and
+ * the second app's chat then talked to the first app's agents.
+ */
+export async function findAgentPort(wanted: number, canMove: boolean): Promise<number | null> {
+  for (let port = wanted; port < wanted + (canMove ? 50 : 1); port++) {
+    if (await isPortFree(port)) return port;
+  }
+  return null;
 }
 
 /** A port nothing listens on (another app's dev server often has 4555) */

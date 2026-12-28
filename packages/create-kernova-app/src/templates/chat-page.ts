@@ -5,7 +5,7 @@ import { useState, useRef, useEffect } from 'react';
 import Link from 'next/link';
 
 export default function ChatPage() {
-  const { messages, send, isStreaming, streamingContent, abort, clear, error } = useAgentStream('assistant');
+  const { messages, send, isStreaming, streamingContent, status, abort, clear, error } = useAgentStream('assistant');
   const [input, setInput] = useState('');
   const scrollRef = useRef<HTMLDivElement>(null);
 
@@ -149,6 +149,7 @@ export default function ChatPage() {
                 <div className="flex-1 min-w-0">
                   <div className="rounded-2xl rounded-bl-md bg-[var(--muted)] px-5 py-3.5 text-[15px] leading-relaxed">
                     <p className="whitespace-pre-wrap break-words">{streamingContent}<span className="inline-block w-[3px] h-[18px] bg-violet-500 ml-0.5 animate-typing rounded-full" /></p>
+                    {status && <p className="mt-2 text-sm text-[var(--muted-foreground)]">{status}</p>}
                   </div>
                 </div>
               </div>
@@ -162,18 +163,18 @@ export default function ChatPage() {
               </div>
             )}
 
-            {/* Loading dots */}
+            {/* Waiting: what the agent is doing, or dots */}
             {isStreaming && !streamingContent && (
               <div className="animate-fade-in flex gap-4">
                 <div className="h-8 w-8 shrink-0 rounded-lg bg-gradient-to-br from-violet-600 to-blue-600 flex items-center justify-center shadow-sm">
                   <svg width="12" height="12" viewBox="0 0 16 16" fill="none"><path d="M8 1L14.9282 5V11L8 15L1.07179 11V5L8 1Z" fill="white"/></svg>
                 </div>
                 <div className="rounded-2xl rounded-bl-md bg-[var(--muted)] px-5 py-4">
-                  <div className="flex gap-1.5">
+                  {status ? <p className="text-sm text-[var(--muted-foreground)] animate-pulse">{status}</p> : <div className="flex gap-1.5">
                     <div className="h-2 w-2 rounded-full bg-[var(--muted-foreground)]/60 animate-bounce [animation-delay:0ms]" />
                     <div className="h-2 w-2 rounded-full bg-[var(--muted-foreground)]/60 animate-bounce [animation-delay:150ms]" />
                     <div className="h-2 w-2 rounded-full bg-[var(--muted-foreground)]/60 animate-bounce [animation-delay:300ms]" />
-                  </div>
+                  </div>}
                 </div>
               </div>
             )}

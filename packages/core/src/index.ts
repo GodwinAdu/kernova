@@ -50,7 +50,7 @@ export type {
 export { DEFAULT_SCORING, DEFAULT_COMPACTION } from './memory/v2/index.js';
 
 export { AgentRegistry } from './agents/agent-registry.js';
-export type { AgentExecutor, AgentTools } from './agents/agent-registry.js';
+export type { AgentExecutor, AgentTools, ModelTurn, ModelTurnRequest, ToolStep } from './agents/agent-registry.js';
 export { AgentCoordinator } from './agents/coordinator.js';
 export type { DelegationResult, CoordinatorConfig } from './agents/coordinator.js';
 export { AgentTimeoutError, DEFAULT_AGENT_TIMEOUT_MS, StreamInterruptedError } from './agents/agent-limits.js';

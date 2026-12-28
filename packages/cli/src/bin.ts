@@ -66,6 +66,9 @@ function stopOnCtrlC(): { signal: AbortSignal } {
   return { signal: stop.signal };
 }
 
+/** Commands that print help of their own; `kernova <any other> --help` prints the general help */
+const OWN_HELP = new Set(['free', 'models', 'schedule', 'serve', 'studio', 'triggers']);
+
 async function main() {
   const args = process.argv.slice(2);
   const command = args[0];
@@ -86,6 +89,13 @@ async function main() {
     console.error(`Unknown command: ${command}`);
     console.error(`Run 'kernova --help' for available commands.`);
     process.exit(1);
+  }
+
+  // Without this, `kernova dev --help` started the app
+  if (!OWN_HELP.has(command) && (args.includes('--help') || args[1] === '-h')) {
+    printBanner();
+    printHelp();
+    return;
   }
 
   try {

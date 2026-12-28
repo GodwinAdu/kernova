@@ -81,6 +81,8 @@ export function readAgentLine(raw: string, facts: AgentFacts): { kind: AgentLine
     || /^\[Kernova\] Kernel started/.test(line)
     || /^\[MemoryEngine\] Initialized/.test(line)
     || /^✓ (Rate limiter|Middleware):/.test(line)
+    // The summary counts them; with many triggers these buried everything else on each reload
+    || /^[⏰⚡] Trigger: ".*" (→|missed .*\)$)/u.test(line)
   ) return { kind: 'hide' };
 
   return { kind: 'show' };

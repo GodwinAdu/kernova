@@ -2,7 +2,33 @@
  * Agent definition types for file-based agent routing.
  */
 
-import type { ReasoningOptions, ResponseFormat } from '@kernova/types';
+import type { ModelMessage, ReasoningOptions, ResponseFormat, TokenUsage, ToolCall, ToolSpec } from '@kernova/types';
+
+/** A model call from an agent's own loop (AgentContext.model) */
+export interface AgentModelRequest {
+  /** The whole conversation to answer: instructions (role `system`), earlier turns, and tool results */
+  messages: ModelMessage[];
+  /** Tools the model may ask for. They aren't run: run the ones in `toolCalls` yourself */
+  tools?: ToolSpec[];
+  /** A model named in kernova.config's `models`, or a model ID like `free:fast` (default: the agent's) */
+  model?: string;
+  temperature?: number;
+  maxTokens?: number;
+  reasoning?: ReasoningOptions;
+  responseFormat?: ResponseFormat;
+  /** Receives the text as it's written. Pass `ctx.emit` to stream it to the user */
+  onText?: (text: string) => void;
+}
+
+/** What the model answered */
+export interface AgentModelReply {
+  content: string;
+  /** The tools it asked for, when it did */
+  toolCalls?: ToolCall[];
+  /** Send this back with the turn (some models need it to carry on reasoning) */
+  providerData?: Record<string, unknown>;
+  usage: TokenUsage;
+}
 
 export interface AgentContext {
   /** The user's message or goal */
@@ -11,6 +37,27 @@ export interface AgentContext {
   threadId: string;
   /** User metadata */
   user?: { id: string; [key: string]: unknown };
+  /** Earlier messages of the conversation, oldest first */
+  history: Array<{ role: 'user' | 'assistant' | 'system'; content: string }>;
+  /** What Kernova remembers about the user, ready to put in the instructions (empty when there's nothing) */
+  memories: string;
+  /** The `context` sent with the request */
+  data: Record<string, unknown>;
+  /** The trigger that started this run, when a trigger did */
+  trigger?: string;
+  /** True when no person asked for this run (a trigger or schedule) */
+  autonomous: boolean;
+  /**
+   * One model call, for an agent that runs its own loop: any provider or the free models, with
+   * fallbacks and retries, counted in budgets and shown in Studio
+   */
+  model: (request: AgentModelRequest) => Promise<AgentModelReply>;
+  /** Runs a registered tool, with its argument checks and approval */
+  useTool: (name: string, params: Record<string, unknown>) => Promise<unknown>;
+  /** Shows what the agent is doing ("Checking your calendar…") to whoever waits for the reply */
+  status: (text: string) => void;
+  /** Aborted when the person who asked is gone: they closed the page, or pressed stop */
+  signal: AbortSignal;
   /** Memory recall helper */
   recall: (query: string, options?: { limit?: number }) => Promise<MemoryResult[]>;
   /** Memory store helper */
@@ -43,7 +90,7 @@ export interface AgentContext {
    * Useful for knowing who to delegate to.
    */
   teamMembers?: Array<{ agent: string; role: string; description?: string; specialization?: string[] }>;
-  /** Emit a streaming chunk */
+  /** Send a piece of the reply as it's written. The text you return isn't sent again after it */
   emit: (chunk: string) => void;
   /** Log a message */
   log: (message: string) => void;

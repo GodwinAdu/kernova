@@ -358,7 +358,8 @@ export function applyFailover(kernel: KernovaKernel, config: KernovaFrameworkCon
   const show = (t: { provider: string; model: string }) => (t.model ? `${t.provider}:${t.model}` : t.provider);
   const parts = chains.map(c => `${show(c.primary)} → ${c.chain.map(show).join(' → ')}`);
   if (any.length) parts.push(`any other model → ${any.map(show).join(' → ')}`);
-  return parts.join('; ');
+  // Several names for one model give the same line
+  return [...new Set(parts)].join('; ');
 }
 
 /** "free", "free:fast", "free:smart", "free:tools", "free:vision" → the free chain (core's free-catalog) */

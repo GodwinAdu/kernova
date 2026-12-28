@@ -284,7 +284,7 @@ Settings for [Agent Skills](/framework/skills) (`SKILL.md` folders). Scripts in 
 reflection: { enabled: true, threshold: 0.7, maxAttempts: 2 }
 ```
 
-Self-reflection: after each answer, an extra model call grades it and answers scoring below `threshold` are regenerated (up to `maxAttempts` times). Off by default, because it adds at least one model call per answer. An agent can turn it on or off for itself with its own `reflection` field. Streaming answers (`/agents/:name/stream` without tool calls) aren't graded.
+Self-reflection: after each answer, an extra model call grades it and answers scoring below `threshold` are regenerated (up to `maxAttempts` times). Off by default, because it adds at least one model call per answer. An agent can turn it on or off for itself with its own `reflection` field. Streamed answers (`/agents/:name/stream`) aren't graded, because they've already been sent.
 
 ### `safety`
 
