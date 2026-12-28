@@ -30,6 +30,7 @@ This page is built from [`CHANGELOG.md`](https://github.com/GodwinAdu/kernova/bl
 
 - **A new docs home page:** an agent and its answer, the command to start in your package manager, clear places to begin, `kernova free`, and a map of the docs.
 - **The light theme's colours are readable:** the version and package manager menus had dark text on a dark background.
+- **`npx @kernova/cli@latest free`:** the guides now name the latest version, because plain `npx` runs a copy that is already installed, which may not have `free`.
 
 ## [2.6.0] — 2026-12-28
 
