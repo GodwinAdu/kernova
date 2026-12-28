@@ -69,6 +69,12 @@ function stopOnCtrlC(): { signal: AbortSignal } {
 /** Commands that print help of their own; `kernova <any other> --help` prints the general help */
 const OWN_HELP = new Set(['free', 'models', 'schedule', 'serve', 'studio', 'triggers']);
 
+/** Options followed by a value, which may itself be "--help": kernova logs --search --help */
+const TAKES_VALUE = new Set(['--search', '--q', '-q']);
+
+/** Whether `args` (after the command) ask for help */
+const wantsHelp = (args: string[]) => args[0] === '-h' || args.some((arg, i) => arg === '--help' && !TAKES_VALUE.has(args[i - 1]));
+
 async function main() {
   const args = process.argv.slice(2);
   const command = args[0];
@@ -92,7 +98,7 @@ async function main() {
   }
 
   // Without this, `kernova dev --help` started the app
-  if (!OWN_HELP.has(command) && (args.includes('--help') || args[1] === '-h')) {
+  if (!OWN_HELP.has(command) && wantsHelp(args.slice(1))) {
     printBanner();
     printHelp();
     return;

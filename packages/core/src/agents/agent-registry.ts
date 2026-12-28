@@ -22,6 +22,7 @@ import { ModelRouter } from '../models/model-router.js';
 import type { PluginRegistry, ToolCaller, ToolDefinition } from '../plugins/plugin-registry.js';
 import { AgentCoordinator, type DelegationResult } from './coordinator.js';
 import { generateId, now } from '../utils.js';
+import { BudgetExceededError } from '../governance/budget-manager.js';
 import { AgentTimeoutError, StreamInterruptedError, agentTimeoutMs, retryPolicy, withAgentTimeout, withModelRetries } from './agent-limits.js';
 
 /** A model reply that asked for tools, handed to an intent in `metadata.firstModelResponse` */
@@ -401,11 +402,15 @@ export class AgentRegistry {
       streaming: Boolean(onToken),
       streamed: () => sent,
       turn: async ({ onText, ...request }) => {
-        const turn = await self.streamTurn(registered, intent, {
+        const full: CompletionRequest = {
           ...self.modelSettings(registered.definition),
           ...request,
           metadata: { intentId: intent.id, agentId: instance.id, purpose: 'reasoning' },
-        }, onText ?? (() => {}));
+        };
+        // With nobody reading along, a reply that breaks off halfway can simply be asked for again
+        const turn: ModelTurn = onText
+          ? await self.streamTurn(registered, intent, full, onText)
+          : await self.callModel(registered, intent.id, () => self.modelRouter.complete(full));
         instance.metrics.tokensConsumed += turn.usage.totalTokens;
         return turn;
       },
@@ -864,7 +869,8 @@ export class AgentRegistry {
       instance.metrics.tokensConsumed += last.usage.totalTokens;
       if (last.content.trim()) return last.content;
     } catch (error) {
-      if (error instanceof StreamInterruptedError) throw error;
+      // A budget that ran out is the answer to report, not "too many tools"
+      if (error instanceof StreamInterruptedError || error instanceof BudgetExceededError) throw error;
     }
     return '[Max tool iterations reached. The agent called too many tools without producing a final answer.]';
   }

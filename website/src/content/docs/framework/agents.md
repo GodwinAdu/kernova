@@ -132,6 +132,7 @@ export default defineAgent({
 |---|---|
 | `input`, `history`, `threadId`, `user` | The message, the conversation before it, and whose it is |
 | `memories` | What Kernova remembers about the user, ready for your instructions |
+| `callerInstructions` | System messages sent to `/v1/chat/completions`; empty elsewhere |
 | `data` | The `context` sent with the request |
 | `model(request)` | One model call. Returns `content`, `toolCalls` and `usage`; `onText` gets the text as it's written |
 | `useTool(name, params)` | Runs a tool, with its checks and approval |

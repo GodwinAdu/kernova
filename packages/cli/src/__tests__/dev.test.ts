@@ -20,6 +20,7 @@ describe('kernova dev', () => {
     try {
       expect(await findAgentPort(port, true)).toBeGreaterThan(port);
       expect(await findAgentPort(port, false)).toBeNull();
+      expect(await findAgentPort(port, true, port + 1)).toBeGreaterThan(port + 1); // the page's port
     } finally {
       await new Promise(done => other.close(done));
     }

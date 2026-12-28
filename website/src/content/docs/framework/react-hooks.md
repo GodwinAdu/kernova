@@ -129,7 +129,7 @@ Without React, read `POST /agents/:name/stream` as Server-Sent Events:
 | `{"tool":{"id","name","state":"done","durationMs"}}` | It's finished (`failed` when it returned an error) |
 | `{"error":"…"}` | The agent couldn't answer |
 
-A tool's arguments and result are never sent. To answer without saving the messages in the thread, send `"store": false`.
+A tool's arguments and result are never sent, except what the tool puts in its own `status` text, so keep private values out of it. To answer without saving the messages in the thread, send `"store": false`.
 
 ## useMemory — Read/Write Agent Memory
 

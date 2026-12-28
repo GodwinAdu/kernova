@@ -181,6 +181,8 @@ function writeProject(root: string, ollamaUrl: string): void {
     name: 'Own loop', instructions: '', middleware: [],
     handler: async (ctx) => {
       ctx.status('Thinking it over…');
+      if (ctx.input === 'break halfway') { ctx.emit('Half an ans'); throw new Error('The model went away'); }
+      if (ctx.input === 'who called?') return ctx.callerInstructions;
       if (ctx.input === 'use a tool') return String(await ctx.useTool('whoami', {}));
       const reply = await ctx.model({
         model: 'fast',
@@ -444,6 +446,16 @@ describe('framework server', () => {
     expect(first.map(e => e.choices?.[0]?.delta?.content ?? '').join('')).toBe('reply from fast-model');
 
     expect((await (await post('/agents/own-loop', { input: 'use a tool' })).json()).content).toBe('recorded');
+
+    // What the caller of the OpenAI-style endpoint asked for reaches it too
+    const asked = await (await post('/v1/chat/completions', { model: 'own-loop', messages: [{ role: 'system', content: 'Speak French.' }, { role: 'user', content: 'who called?' }] })).json();
+    expect(asked.choices[0].message.content).toBe('Speak French.');
+
+    // A reply that failed halfway isn't kept in the conversation
+    const broken = await events(await post('/agents/own-loop/stream', { input: 'break halfway', threadId: 'own2' }));
+    expect(JSON.stringify(broken)).toContain('The model went away');
+    const kept = await get('/threads/own2/messages') as { messages: Array<{ role: string }> };
+    expect(kept.messages.map(m => m.role)).toEqual(['user']);
 
     const whole = await (await post('/agents/own-loop', { input: 'two', threadId: 'own1', context: { shout: true } })).json();
     expect(whole.content).toBe('reply from fast-model!');

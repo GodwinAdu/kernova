@@ -85,7 +85,7 @@ export async function handleDev(args: string[]): Promise<void> {
   if (!appOnly || !withApp) {
     // Something else finds the agents by their port when Kernova doesn't start the page itself
     const canMove = withApp && !chosenPort && !args.includes('--lan');
-    const free = await findAgentPort(agentPort, canMove);
+    const free = await findAgentPort(agentPort, canMove, withApp ? port : undefined);
     if (!free) {
       error(`Port ${agentPort} is in use, probably by another Kernova app. Stop that app, or choose another port: kernova dev --agent-port ${agentPort + 1}`);
       process.exit(1);
@@ -465,9 +465,10 @@ function waitForExit(child: ChildProcess, timeoutMs: number): Promise<void> {
  * apps on one port looked fine, because the first app answered the second one's health check, and
  * the second app's chat then talked to the first app's agents.
  */
-export async function findAgentPort(wanted: number, canMove: boolean): Promise<number | null> {
+export async function findAgentPort(wanted: number, canMove: boolean, appPort?: number): Promise<number | null> {
   for (let port = wanted; port < wanted + (canMove ? 50 : 1); port++) {
-    if (await isPortFree(port)) return port;
+    // The page's own port is free now only because the page hasn't started yet
+    if (port !== appPort && await isPortFree(port)) return port;
   }
   return null;
 }
