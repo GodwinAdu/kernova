@@ -54,7 +54,7 @@ export function gradient(text: string): string {
   }).join('') + '\x1b[39m';
 }
 
-/** "◆ KERNOVA  v1.9.0  dev": the CLI's name, version and, when given, the command */
+/** "◆ KERNOVA  v1.10.0  dev": the CLI's name, version and, when given, the command */
 export function printBanner(command?: string): void {
   console.log(`\n  ${paint.bold(gradient('◆ K E R N O V A'))}  ${paint.dim(`v${VERSION}`)}${command ? `  ${paint.dim('·')}  ${command}` : ''}\n`);
 }

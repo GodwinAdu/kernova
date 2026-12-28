@@ -68,7 +68,7 @@ kernova dev --verbose
 In full-stack mode, this starts both the Next.js frontend and the agent backend behind a single URL. Once both answer, it shows one line for each, a box with the links, and then their logs:
 
 ```
-  ◆ K E R N O V A  v1.9.0  ·  dev
+  ◆ K E R N O V A  v1.10.0  ·  dev
 
   ✓ agents   ready in 2.6s  ·  1 agent · 1 tool · sqlite memory · skill clear-writing
   ✓ app      ready in 1.5s  ·  Next.js 16.5.3 · Turbopack

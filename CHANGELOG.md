@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.7.0] — 2026-12-28
+
+Releases: `@kernova/core` 2.7.0, `@kernova/framework` 2.7.0, `@kernova/cli` 1.10.0, `create-kernova-app` 1.8.0.
+
+Studio works with apps run by `kernova dev`, finds them by itself, and shows real data only. [What's new in 2.7](https://docs-app.kernova.site/versions/whats-new-2-7/) explains it; [Upgrading](https://docs-app.kernova.site/versions/upgrading/#from-26-to-27) lists what to check.
+
 ### Added
 
 - **Studio has a Conversations page** (`@kernova/framework`, Studio): what people asked your agents and what they answered.
@@ -34,7 +40,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Documentation
 
 - **The Studio guide is rewritten** for apps run by `kernova dev`, with each page and what to do when Studio can't connect.
-
 - **A new docs home page:** an agent and its answer, the command to start in your package manager, clear places to begin, `kernova free`, and a map of the docs.
 - **The light theme's colours are readable:** the version and package manager menus had dark text on a dark background.
 - **`npx @kernova/cli@latest free`:** the guides now name the latest version, because plain `npx` runs a copy that is already installed, which may not have `free`.

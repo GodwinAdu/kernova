@@ -14,17 +14,21 @@ This page is built from [`CHANGELOG.md`](https://github.com/GodwinAdu/kernova/bl
 
 | Package | Version | What it is |
 |---|---|---|
-| [`@kernova/cli`](https://www.npmjs.com/package/@kernova/cli) | 1.9.0 | Kernova CLI - Developer tools for the Intelligent Systems Runtime |
+| [`@kernova/cli`](https://www.npmjs.com/package/@kernova/cli) | 1.10.0 | Kernova CLI - Developer tools for the Intelligent Systems Runtime |
 | [`@kernova/client`](https://www.npmjs.com/package/@kernova/client) | 0.1.1 | Kernova client: talk to Kernova agents from any JavaScript app (web, React Native, Expo, Node), with streaming and React hooks |
-| [`@kernova/core`](https://www.npmjs.com/package/@kernova/core) | 2.6.0 | Kernova Core - The AI Agent Runtime Engine |
+| [`@kernova/core`](https://www.npmjs.com/package/@kernova/core) | 2.7.0 | Kernova Core - The AI Agent Runtime Engine |
 | [`@kernova/expo`](https://www.npmjs.com/package/@kernova/expo) | 0.1.1 | Kernova for Expo and React Native: chat with your Kernova agents from a mobile app, with streaming replies, auto-detected dev server, and secure token storage |
-| [`@kernova/framework`](https://www.npmjs.com/package/@kernova/framework) | 2.6.0 | Full-stack AI agent framework — frontend + agents in one project |
+| [`@kernova/framework`](https://www.npmjs.com/package/@kernova/framework) | 2.7.0 | Full-stack AI agent framework — frontend + agents in one project |
 | [`@kernova/sdk`](https://www.npmjs.com/package/@kernova/sdk) | 2.3.0 | Kernova SDK - High-level API for building intelligent applications |
 | [`@kernova/types`](https://www.npmjs.com/package/@kernova/types) | 1.4.0 | Kernova Type Definitions - The Universal Object Model |
-| [`create-kernova-app`](https://www.npmjs.com/package/create-kernova-app) | 1.7.0 | Create a full-stack Kernova AI agent app |
+| [`create-kernova-app`](https://www.npmjs.com/package/create-kernova-app) | 1.8.0 | Create a full-stack Kernova AI agent app |
 | [`kernova`](https://www.npmjs.com/package/kernova) | 1.0.1 | The Kernova CLI: run `npx kernova` to create, develop, and deploy AI agent apps |
 
-## [Unreleased]
+## [2.7.0] — 2026-12-28
+
+Releases: `@kernova/core` 2.7.0, `@kernova/framework` 2.7.0, `@kernova/cli` 1.10.0, `create-kernova-app` 1.8.0.
+
+Studio works with apps run by `kernova dev`, finds them by itself, and shows real data only. [What's new in 2.7](https://docs-app.kernova.site/versions/whats-new-2-7/) explains it; [Upgrading](https://docs-app.kernova.site/versions/upgrading/#from-26-to-27) lists what to check.
 
 ### Added
 
@@ -53,7 +57,6 @@ This page is built from [`CHANGELOG.md`](https://github.com/GodwinAdu/kernova/bl
 ### Documentation
 
 - **The Studio guide is rewritten** for apps run by `kernova dev`, with each page and what to do when Studio can't connect.
-
 - **A new docs home page:** an agent and its answer, the command to start in your package manager, clear places to begin, `kernova free`, and a map of the docs.
 - **The light theme's colours are readable:** the version and package manager menus had dark text on a dark background.
 - **`npx @kernova/cli@latest free`:** the guides now name the latest version, because plain `npx` runs a copy that is already installed, which may not have `free`.
