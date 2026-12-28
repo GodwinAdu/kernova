@@ -1,13 +1,12 @@
 /**
- * Kernova Studio API Client
- * 
- * Connects to the Kernova Gateway API for real-time data.
- * Falls back gracefully when Gateway is unavailable.
+ * What Studio reads from the running app.
+ *
+ * `kernova studio` serves these pages and forwards their calls to the app, adding its key.
  */
 
 declare global {
   interface Window {
-    /** Set by `kernova studio` when it serves the static export: the path of its gateway proxy */
+    /** Set by `kernova studio` when it serves the static export: the path of its proxy to the app */
     __KERNOVA_GATEWAY__?: string;
   }
 }
@@ -17,102 +16,178 @@ const API_URL =
   process.env.NEXT_PUBLIC_KERNOVA_URL ||
   'http://localhost:3000';
 
-/** Through `kernova studio`'s proxy (a relative path), which adds the gateway token itself */
+/** Through `kernova studio`'s proxy (a relative path), which adds the app's key itself */
 const VIA_PROXY = API_URL.startsWith('/');
 
 /** For `npm run dev` against a gateway directly (exposes the token to the browser: local use only) */
 const DEV_TOKEN = process.env.NEXT_PUBLIC_KERNOVA_TOKEN;
 
-async function request<T>(path: string, options?: RequestInit): Promise<T> {
+const headers: Record<string, string> = VIA_PROXY
+  ? { 'X-Kernova-Studio': '1' }
+  : DEV_TOKEN ? { Authorization: `Bearer ${DEV_TOKEN}` } : {};
+
+async function request<T>(path: string, options?: { method: string; body?: unknown }): Promise<T> {
   const res = await fetch(`${API_URL}${path}`, {
-    ...options,
-    headers: {
-      'Content-Type': 'application/json',
-      ...(VIA_PROXY ? { 'X-Kernova-Studio': '1' } : DEV_TOKEN ? { Authorization: `Bearer ${DEV_TOKEN}` } : {}),
-      ...options?.headers,
-    },
+    method: options?.method ?? 'GET',
+    headers: { ...headers, ...(options?.body !== undefined && { 'Content-Type': 'application/json' }) },
+    ...(options?.body !== undefined && { body: JSON.stringify(options.body) }),
   });
-  if (!res.ok) throw new Error(`API error: ${res.status} ${res.statusText}`);
-  return res.json();
+  const body = await res.json().catch(() => null);
+  if (!res.ok) throw new Error(body?.message ?? body?.error ?? `The app answered ${res.status}`);
+  return body as T;
 }
 
-/**
- * Safe request wrapper — returns null instead of throwing on failure.
- * This allows the UI to show empty states when Gateway is offline.
- */
-async function safeRequest<T>(path: string, options?: RequestInit): Promise<T | null> {
+const queryOf = (params: Record<string, string | number | undefined>) => {
+  const query = new URLSearchParams();
+  for (const [key, value] of Object.entries(params)) if (value !== undefined && value !== '') query.set(key, String(value));
+  return query.toString();
+};
+
+// ─── The connection ─────────────────────────────────────────
+
+export interface Connection {
+  status: 'connecting' | 'ready' | 'offline' | 'token' | 'old' | 'closed';
+  url?: string;
+  name?: string;
+  message?: string;
+}
+
+export interface About {
+  name: string;
+  version?: string;
+  kind: 'framework' | 'kernel';
+  environment: string;
+  packages: Record<string, string>;
+  providers: string[];
+  startedAt: string;
+  features: string[];
+}
+
+export async function fetchConnection(): Promise<Connection> {
+  if (!VIA_PROXY) {
+    try {
+      const about = await fetchAbout();
+      return { status: 'ready', url: API_URL, name: about.name };
+    } catch (err) {
+      return { status: 'offline', url: API_URL, message: (err as Error).message };
+    }
+  }
   try {
-    return await request<T>(path, options);
+    const res = await fetch('/__studio/status', { headers });
+    return await res.json() as Connection;
   } catch {
-    return null;
+    // `kernova studio` itself was stopped
+    return { status: 'closed' };
   }
 }
 
-// ─── Health & Status ─────────────────────────────────────────
+export const fetchAbout = () => request<About>('/v1/studio');
 
-export async function fetchHealth() {
-  const data = await safeRequest<{ status: string; running?: boolean; agents?: number; activeIntents?: number }>('/health');
-  return data || { status: 'offline', running: false, agents: 0, activeIntents: 0 };
-}
+// ─── Reads ──────────────────────────────────────────────────
 
-export async function isGatewayConnected(): Promise<boolean> {
-  const health = await fetchHealth();
-  return health.status === 'ok';
-}
+export const fetchAgents = () => request<{ agents: Agent[] }>('/v1/agents').then(r => r.agents);
+export const fetchMetrics = () => request<Metrics>('/v1/metrics');
+export const fetchFreeReport = () => request<FreeReport>('/v1/free-models');
+export const fetchWorkflows = () => request<{ workflows: Workflow[] }>('/v1/workflows').then(r => r.workflows);
+export const fetchPlugins = () => request<{ plugins: Plugin[] }>('/v1/plugins').then(r => r.plugins);
+export const fetchConversations = () => request<{ conversations: Conversation[] }>('/v1/conversations?limit=100').then(r => r.conversations);
+export const fetchMessages = (id: string) => request<{ messages: Message[] }>(`/v1/conversations/${encodeURIComponent(id)}`).then(r => r.messages);
+export const fetchEvents = (params: { category?: string; severity?: string; limit?: number }) =>
+  request<{ events: KernovaEvent[] }>(`/v1/events?${queryOf(params)}`).then(r => r.events);
+export const fetchLogs = (params: { level?: string; limit?: number }) =>
+  request<{ logs: LogEntry[] }>(`/v1/logs?${queryOf(params)}`).then(r => r.logs);
+/** Memories containing the text; the latest ones for an empty text */
+export const searchMemory = (query: string, layer?: string) =>
+  request<{ results: MemoryEntry[] }>('/v1/memory/search', { method: 'POST', body: { query, layer } }).then(r => r.results);
+export const fetchIdentities = () => request<{ identities: Identity[] }>('/v1/permissions/identities').then(r => r.identities);
+export const fetchApiKeys = () => request<{ keys: ApiKey[] }>('/v1/permissions/keys').then(r => r.keys);
 
-// ─── Agents ─────────────────────────────────────────────────
+// ─── Actions ────────────────────────────────────────────────
 
-export async function fetchAgents() {
-  const data = await safeRequest<{ agents: Agent[] }>('/v1/agents');
-  return data || { agents: [] };
-}
-
-export async function fetchAgent(id: string) {
-  return request<Agent>(`/v1/agents/${id}`);
-}
-
-export async function createAgent(data: Partial<Agent>) {
-  return request<Agent>('/v1/agents', { method: 'POST', body: JSON.stringify(data) });
-}
-
-// ─── Intents ────────────────────────────────────────────────
-
-export async function submitIntent(goal: string, agentId?: string) {
-  return request<{ id: string; status: string; result?: any }>('/v1/intents', {
-    method: 'POST',
-    body: JSON.stringify({ goal, agentId }),
+/** Asks an agent (by id; the best fit without one) and waits for its answer */
+export async function askAgent(goal: string, agent?: string): Promise<{ answer: string; ok: boolean }> {
+  const result = await request<{ status: string; result?: { content?: unknown; summary?: unknown } }>('/v1/intents', {
+    method: 'POST', body: { goal, ...(agent && { agent }) },
   });
+  const text = result.result?.content ?? result.result?.summary ?? '';
+  return { answer: typeof text === 'string' ? text : JSON.stringify(text, null, 2), ok: result.status !== 'failed' };
 }
 
-// ─── Events ─────────────────────────────────────────────────
+export const createIdentity = (data: { name: string; type: Identity['type']; roles?: string[] }) =>
+  request<Identity>('/v1/permissions/identities', { method: 'POST', body: data });
+export const createApiKey = (data: { name: string; ownerId: string }) =>
+  request<{ key: string }>('/v1/permissions/keys', { method: 'POST', body: data });
+export const revokeApiKey = (id: string) =>
+  request<{ ok: boolean }>(`/v1/permissions/keys/${encodeURIComponent(id)}`, { method: 'DELETE' });
 
-export async function fetchEvents(params?: { category?: string; severity?: string; limit?: number }) {
-  const query = new URLSearchParams();
-  if (params?.category) query.set('category', params.category);
-  if (params?.severity) query.set('severity', params.severity);
-  if (params?.limit) query.set('limit', String(params.limit));
-  const data = await safeRequest<{ events: KernovaEvent[] }>(`/v1/events?${query}`);
-  return data || { events: [] };
+// ─── Types ──────────────────────────────────────────────────
+
+export interface Agent {
+  id: string;
+  name: string;
+  description?: string;
+  capabilities: string[];
+  status: string;
+  model: string;
+  tools?: string[];
+  requests24h?: number;
+  failed24h?: number;
 }
 
-// ─── Memory ─────────────────────────────────────────────────
-
-export async function searchMemory(query: string, layer?: string) {
-  const data = await safeRequest<{ results: MemoryEntry[] }>('/v1/memory/search', {
-    method: 'POST',
-    body: JSON.stringify({ query, layer }),
-  });
-  return data || { results: [] };
+export interface Conversation {
+  id: string;
+  title: string;
+  agentName?: string;
+  messageCount: number;
+  ownerId?: string | null;
+  createdAt: string;
+  updatedAt: string;
 }
 
-// ─── Metrics ────────────────────────────────────────────────
-
-export async function fetchMetrics() {
-  const data = await safeRequest<Metrics>('/v1/metrics');
-  return data || { totalTokens: 0, totalRequests: 0, errorRate: 0, avgLatency: 0, activeAgents: 0, pendingTasks: 0, uptime: 0 };
+export interface Message {
+  id: string;
+  role: string;
+  content: string;
+  createdAt: string;
 }
 
-// ─── Free models ────────────────────────────────────────────
+export interface KernovaEvent {
+  id: string;
+  type: string;
+  category: string;
+  severity: string;
+  message: string;
+  data?: Record<string, unknown>;
+  timestamp: string;
+}
+
+export interface MemoryEntry {
+  id: string;
+  content: string;
+  layer: string;
+  tags: string[];
+  owner?: string;
+  relevance: number;
+  timestamp: string;
+}
+
+export interface Metrics {
+  activeAgents: number;
+  pendingTasks: number;
+  uptime: number;
+  errorRate: number;
+  last24h: {
+    requests: number;
+    failed: number;
+    promptTokens: number;
+    completionTokens: number;
+    tokens: number;
+    costUsd: number;
+    avgLatencyMs: number | null;
+    partial: boolean;
+    models: Array<{ provider: string; model: string; requests: number; failed: number; tokens: number; avgLatencyMs: number | null }>;
+  };
+}
 
 export interface FreeReport {
   month: string;
@@ -132,142 +207,20 @@ export interface FreeReport {
   }>;
 }
 
-/** What the free models served this month and what that saved (null: the app doesn't report it) */
-export async function fetchFreeReport(): Promise<FreeReport | null> {
-  return safeRequest<FreeReport>('/v1/free-models');
-}
-
-// ─── Workflows ──────────────────────────────────────────────
-
-export async function fetchWorkflows() {
-  const data = await safeRequest<{ workflows: Workflow[] }>('/v1/workflows');
-  return data || { workflows: [] };
-}
-
-export async function createWorkflow(data: { name: string; description?: string; steps?: { name: string; type?: string }[] }) {
-  return request<{ id: string; name: string; steps: number; status: string }>('/v1/workflows', { method: 'POST', body: JSON.stringify(data) });
-}
-
-// ─── Plugins ────────────────────────────────────────────────
-
-export async function fetchPlugins() {
-  const data = await safeRequest<{ plugins: Plugin[] }>('/v1/plugins');
-  return data || { plugins: [] };
-}
-
-export async function installPlugin(name: string) {
-  return request<Plugin>('/v1/plugins/install', { method: 'POST', body: JSON.stringify({ name }) });
-}
-
-// ─── Permissions ────────────────────────────────────────────
-
-export async function fetchIdentities() {
-  const data = await safeRequest<{ identities: Identity[] }>('/v1/permissions/identities');
-  return data || { identities: [] };
-}
-
-export async function createIdentity(data: { name: string; type: 'user' | 'agent' | 'service'; roles?: string[] }) {
-  return request<Identity>('/v1/permissions/identities', { method: 'POST', body: JSON.stringify(data) });
-}
-
-export async function fetchApiKeys() {
-  const data = await safeRequest<{ keys: ApiKey[] }>('/v1/permissions/keys');
-  return data || { keys: [] };
-}
-
-export async function createApiKey(data: { name: string; ownerId: string; permissions?: string[] }) {
-  return request<{ id: string; name: string; key: string; prefix: string; createdAt: string }>('/v1/permissions/keys', { method: 'POST', body: JSON.stringify(data) });
-}
-
-export async function revokeApiKey(keyId: string) {
-  return request<{ ok: boolean }>(`/v1/permissions/keys/${keyId}`, { method: 'DELETE' });
-}
-
-// ─── Logs ───────────────────────────────────────────────────
-
-export async function fetchLogs(params?: { level?: string; limit?: number }) {
-  const query = new URLSearchParams();
-  if (params?.level) query.set('level', params.level);
-  if (params?.limit) query.set('limit', String(params.limit));
-  const data = await safeRequest<{ logs: LogEntry[] }>(`/v1/logs?${query}`);
-  return data || { logs: [] };
-}
-
-// ─── Deployments ────────────────────────────────────────────
-
-export async function fetchDeployments() {
-  const data = await safeRequest<{ deployments: Deployment[] }>('/v1/deployments');
-  return data || { deployments: [] };
-}
-
-export async function restartDeployment(deploymentId: string) {
-  return request<{ ok: boolean; message: string }>(`/v1/deployments/${deploymentId}/restart`, { method: 'POST' });
-}
-
-// ─── Context ────────────────────────────────────────────────
-
-export async function fetchContext(intentId: string) {
-  const data = await safeRequest<ContextResult>(`/v1/context/${intentId}`);
-  return data || { intentId, layers: [], totalTokens: 0, computedAt: new Date().toISOString() };
-}
-
-// ─── Types ──────────────────────────────────────────────────
-
-export interface Agent {
-  id: string;
-  name: string;
-  capabilities: string[];
-  status: 'active' | 'idle' | 'error';
-  model: string;
-  intentsProcessed: number;
-  createdAt: string;
-}
-
-export interface KernovaEvent {
-  id: string;
-  type: string;
-  category: string;
-  severity: 'info' | 'warn' | 'error' | 'critical';
-  message: string;
-  data?: Record<string, unknown>;
-  timestamp: string;
-}
-
-export interface MemoryEntry {
-  id: string;
-  content: string;
-  layer: 'working' | 'session' | 'longterm' | 'organizational' | 'global';
-  tags: string[];
-  relevance: number;
-  timestamp: string;
-}
-
-export interface Metrics {
-  totalTokens: number;
-  totalRequests: number;
-  errorRate: number;
-  avgLatency: number;
-  activeAgents: number;
-  pendingTasks: number;
-  uptime: number;
-}
-
 export interface Workflow {
   id: string;
   name: string;
+  description: string;
   steps: number;
-  status: 'active' | 'draft' | 'paused';
-  lastRun: string;
-  createdAt: string;
+  status: 'active' | 'idle';
 }
 
 export interface Plugin {
   id: string;
   name: string;
   version: string;
-  status: 'installed' | 'available' | 'disabled';
-  description: string;
-  author: string;
+  type: string;
+  tools: Array<{ id: string; name: string; description: string }>;
 }
 
 export interface Identity {
@@ -275,37 +228,23 @@ export interface Identity {
   name: string;
   type: 'user' | 'agent' | 'service';
   roles: string[];
-  lastActive: string;
+  createdAt?: string;
 }
 
 export interface ApiKey {
   id: string;
   name: string;
   prefix: string;
-  lastUsed: string;
-  createdAt: string;
+  lastUsed?: string;
+  createdAt?: string;
+  revocable: boolean;
 }
 
 export interface LogEntry {
   id: string;
-  level: 'debug' | 'info' | 'warn' | 'error';
+  level: string;
   message: string;
   source: string;
   traceId?: string;
   timestamp: string;
-}
-
-export interface Deployment {
-  id: string;
-  environment: string;
-  status: 'running' | 'deploying' | 'failed' | 'stopped';
-  version: string;
-  timestamp: string;
-}
-
-export interface ContextResult {
-  intentId: string;
-  layers: { name: string; entries: number; tokens: number }[];
-  totalTokens: number;
-  computedAt: string;
 }

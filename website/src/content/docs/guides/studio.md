@@ -1,207 +1,136 @@
 ---
 title: Kernova Studio
-description: Visual developer dashboard for managing agents, inspecting events, searching memory, and monitoring the runtime.
+description: A dashboard for your running app. Ask its agents something, read its conversations and memories, and follow its events, errors and model use.
 ---
 
-Kernova Studio is a visual developer dashboard that connects to your running Kernova Gateway for real-time monitoring and management. Think of it as your control center — every agent, event, memory entry, and metric is visible and interactive.
+Studio is a dashboard for the app running on your computer. It shows what people asked and what your agents answered, what the agents remember, every event and error, and which models were used and what they cost. It comes with the CLI, so there is nothing to install.
 
-## Quick Start
+## Open it
 
-### Option 1: CLI (Recommended)
+Start your app, then open Studio in the same folder:
 
 ```bash
-# Terminal 1: run your agents with the Gateway on port 3000
+kernova dev        # terminal 1
+kernova studio     # terminal 2
+```
+
+```
+  ◆ K E R N O V A  ·  studio
+
+  ✓ studio   ready
+  ✓ app      connected to my-app
+
+  ╭──────────────────────────────────╮
+  │  Studio   http://localhost:4200  │
+  │  App      http://127.0.0.1:4555  │
+  ╰──────────────────────────────────╯
+```
+
+Or press `s` in `kernova dev`, which needs no second terminal.
+
+Studio finds the app by itself. You can also open it first: it connects as soon as the app runs, and again after a restart.
+
+:::note
+Your app needs `@kernova/core` and `@kernova/framework` 2.7 or later. For an older app, Studio says so and shows the command that updates it.
+:::
+
+## Try it
+
+1. Open **Agents**, choose an agent, and type a question. The answer appears below it.
+2. Open **Events**. The question is there with the model that answered, how long it took, and any tools it used. Click a line for its details.
+3. Chat with your app at `http://localhost:3000/chat`, then open **Conversations** to read what was said.
+
+## The pages
+
+| Page | What it shows |
+|---|---|
+| **Dashboard** | The last 24 hours at a glance, the latest events, installed versions, and a box to ask an agent something |
+| **Agents** | Each agent's model, tools, and how many requests it answered or failed in the last 24 hours |
+| **Conversations** | What people asked and what the agents answered, message by message |
+| **Memory** | What the agents remember, and whose memory it is. Search it, or see the latest first |
+| **Events** | Everything that happens, live: requests, model calls, tools, errors. Filter by kind and level |
+| **Logs** | The same activity as plain lines |
+| **Monitoring** | Calls, failures, tokens in and out, answer times and estimated cost over the last 24 hours, for each model |
+| **Free Models** | What the [free models](/concepts/free-models/) answered this month, what that saved, and how much of each limit is used |
+| **Tools** | The tools your agents can use, built in or your own, by the name you put in `tools` |
+| **Workflows** | The workflows defined in your code, when there are any |
+| **Permissions** | Identities and API keys, for apps that use the [kernel's identity](/guides/identity-security/) directly |
+
+The sidebar lists only the pages your app has something for.
+
+The 24-hour figures come from the app's stored events, so they include the time before a restart. Costs are rough estimates (free models count as $0); your provider's bill is the exact figure.
+
+## Apps elsewhere
+
+Give Studio the address and the app's `KERNOVA_API_KEY`:
+
+```bash
+kernova studio --gateway https://staging.example.com --token "$STAGING_API_KEY"
+```
+
+The address is the agent server's, or the gateway's for an app that uses the kernel directly:
+
+```bash
 export KERNOVA_API_KEY=pick-a-long-random-token
-kernova serve --config ./agents --port 3000
-
-# Terminal 2: launch Studio with the same token
-export KERNOVA_API_KEY=pick-a-long-random-token
-kernova studio
+kernova serve --config ./agents --port 3000                      # terminal 1
+kernova studio --gateway http://localhost:3000                   # terminal 2
 ```
 
-Studio opens at `http://localhost:4200`. Your browser talks only to Studio; Studio forwards its API calls to the Gateway and adds the token, so the token never reaches the page. Pass `--token` instead of setting `KERNOVA_API_KEY`, and `--gateway <url>` for a Gateway elsewhere.
+In your own code, `await kernel.gateway.start({ port: 3000, auth: { tokens: [token] } })` starts the same gateway.
 
-If your app starts the Gateway itself (`await kernel.gateway.start({ port: 3000, auth: { tokens: [token] } })`), run `kernova studio --token <token>`.
+## Options
 
-### Option 2: Development Mode
+| Option | Default | |
+|---|---|---|
+| `-p, --port <number>` | `4200`, or the next free port | Studio's port |
+| `-g, --gateway <url>` | found on this computer | The app's address |
+| `-t, --token <token>` | `KERNOVA_API_KEY`, also from `.env.local` | The app's key |
+| `--no-open` | | Don't open the browser |
 
-If you've cloned the Kernova monorepo and want to customize Studio:
+Studio looks for the app where `kernova dev` last ran it in this folder, then at `KERNOVA_PORT`, `4555` and `3000`.
+
+## When it doesn't connect
+
+| Studio says | What to do |
+|---|---|
+| **Start your app** | Run `kernova dev` in the app's folder. If it runs on another port or machine, use `--gateway` |
+| **Update** your app | Run the command shown, then start the app again |
+| Your app **needs its key** | Run Studio in the app's folder, so it reads the same `.env.local`, or pass `--token`. An app that uses [`auth`](/framework/authentication/) needs a `KERNOVA_API_KEY` in `.env.local` for Studio |
+| **Studio was stopped** | Run `kernova studio` again |
+| `Port 4200 is in use` | Only shown when you asked for that port: choose another with `--port` |
+
+## Who can see it
+
+Studio shows what your users wrote, so it's closed by default:
+
+- It listens on your computer only.
+- The app's key stays in Studio's own process and never reaches the browser.
+- Other websites you visit can't call Studio or read the app through it.
+- An app with no `KERNOVA_API_KEY` answers Studio only while developing, from the same computer. In production, or from elsewhere, the key is required.
+
+## Read the same data yourself
+
+An app answers these requests with its `KERNOVA_API_KEY` as a bearer token (while developing, without one from the same computer):
+
+| Request | Answer |
+|---|---|
+| `GET /v1/studio` | The app's name, versions, and the pages it can fill |
+| `GET /v1/agents` | The agents |
+| `GET /v1/conversations`, `/v1/conversations/:id` | Conversations, and one's messages (framework apps) |
+| `GET /v1/events?category=&severity=&limit=` | Events, latest first |
+| `GET /v1/logs?level=&limit=` | Events as log lines |
+| `POST /v1/memory/search` | Memories containing `query` (the latest ones when it's empty); `layer` and `owner` narrow it |
+| `GET /v1/metrics` | Model use over the last 24 hours |
+| `GET /v1/free-models` | The free models' use and savings |
+| `GET /v1/plugins`, `/v1/workflows` | Tools and workflows |
 
 ```bash
-cd packages/studio
-NEXT_PUBLIC_KERNOVA_URL=http://localhost:3000 npm run dev
+curl http://127.0.0.1:4555/v1/metrics
 ```
 
-### Option 3: Custom Gateway URL
+## Customizing Studio
 
-Point Studio at any Kernova Gateway — local, staging, or production:
-
-```bash
-kernova studio --gateway https://staging.myapp.com --token "$STAGING_GATEWAY_TOKEN"
-kernova studio --port 8080 --gateway http://192.168.1.50:3000 --token "$GATEWAY_TOKEN"
-```
-
-## When to Use Studio
-
-| Scenario | What Studio Shows You |
-|----------|----------------------|
-| Debugging agent behavior | Events page shows the full intent lifecycle in real-time |
-| Inspecting memory | Memory Explorer lets you semantically search all stored context |
-| Monitoring performance | Dashboard and Monitoring show token usage, latency, error rates |
-| Managing identities | Permissions page lists all registered users, agents, and services |
-| Viewing logs | Logs page streams runtime events formatted as structured log entries |
-| Understanding context | Context Debugger visualizes token allocation across memory layers |
-
-## Architecture
-
-```
-┌─────────────────┐          ┌──────────────────────┐
-│  Kernova Studio │  ──────► │  Kernova Gateway API │
-│  (Next.js App)  │  HTTP    │  (Port 3000)         │
-│  Port 4200      │          │                      │
-└─────────────────┘          │  /health             │
-                             │  /v1/agents          │
-                             │  /v1/events          │
-                             │  /v1/memory/search   │
-                             │  /v1/metrics         │
-                             │  /v1/logs            │
-                             │  /v1/plugins         │
-                             │  /v1/workflows       │
-                             │  /v1/permissions/*   │
-                             │  /v1/deployments     │
-                             │  /v1/context/:id     │
-                             │  /v1/intents (POST)  │
-                             └──────────────────────┘
-```
-
-Studio is a **local client** that polls the Gateway API for reads, and sends targeted commands for writes (creating workflows, managing identities, submitting intents). All data stays on your machine unless you point it at a remote Gateway.
-
-## Pages
-
-### Dashboard
-
-The landing page shows:
-- **Connection status** — green when Gateway is reachable
-- **Stat cards** — active agents, pending tasks, token usage, latency, uptime
-- **Intent submission** — send goals directly to the runtime from the UI and see results
-
-### Agents
-
-Lists all registered agents with their model, capabilities, and status. You can submit intents targeted at specific agents and see the result inline.
-
-### Events
-
-Real-time event stream that auto-refreshes every 2 seconds. Filter by category (intent, agent, tool, memory, workflow, system) and severity. Click any event to expand its full data payload.
-
-### Memory
-
-Semantic search across all memory layers: working, session, longterm, organizational, global. Results are ranked by relevance score with layer badges.
-
-### Monitoring
-
-Health banner, request metrics, token breakdown (input/output/context/tool), and latency stats. Auto-refreshes every 5 seconds.
-
-### Free Models
-
-What the free models answered for the app this month, and what that saved: a running "Saved in December" total, estimated at $3 per million tokens on a paid model. Each free model the app can use shows its requests and tokens today and this month, and how much of its tightest free limit it has used. It reads `GET /v1/free-models`, which a framework app also answers at `/free-models`.
-
-### Logs
-
-Terminal-style log viewer that formats events as structured log entries with level, source, message, and trace ID. Filter by level (debug, info, warn, error).
-
-### Plugins
-
-Shows installed plugins, their versions, and the tools they provide.
-
-### Workflows
-
-Lists registered workflow definitions. Click **"+ New Workflow"** to create a workflow with a name and description — it's registered in the kernel immediately.
-
-### Context
-
-Enter an intent ID to visualize how the context window is allocated across memory layers — shows token counts per layer with a visual bar chart.
-
-### Deploy
-
-Displays running Kernova instances with their environment, version, and status. **Restart** and **Retry** buttons send signals to the runtime.
-
-### Permissions
-
-Full identity and API key management:
-- **Add Identity** — create users, agents, or service accounts with roles
-- **Generate API Key** — create a key for any identity (the full key is shown once on creation)
-- **Revoke Key** — permanently disable an API key with confirmation
-
-## Configuration
-
-### Environment Variables
-
-| Variable | Default | Description |
-|----------|---------|-------------|
-| `KERNOVA_API_KEY` | — | Gateway token for `kernova studio` (same as `--token`) |
-| `NEXT_PUBLIC_KERNOVA_URL` | `http://localhost:3000` | Gateway URL for `npm run dev` in `packages/studio` |
-| `NEXT_PUBLIC_KERNOVA_TOKEN` | — | Gateway token for `npm run dev` (visible in the browser; local use only) |
-
-### CLI Options
-
-```bash
-kernova studio [options]
-
-Options:
-  -p, --port <number>     Studio UI port (default: 4200)
-  -g, --gateway <url>     Gateway API URL (default: http://localhost:3000)
-  -t, --token <token>     Gateway token (default: $KERNOVA_API_KEY)
-  -h, --help              Show help
-```
-
-## Gateway API Endpoints (used by Studio)
-
-Studio uses these Gateway API endpoints. They are automatically available when your Kernova kernel starts with `kernel.start()`:
-
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| GET | `/health` | Health check and connection status |
-| GET | `/v1/agents` | List registered agent definitions |
-| GET | `/v1/events?category=&severity=&limit=` | Recent events from EventBus |
-| POST | `/v1/memory/search` | Semantic memory search |
-| GET | `/v1/metrics` | Token usage, request count, uptime |
-| GET | `/v1/workflows` | Workflow definitions |
-| POST | `/v1/workflows` | Create a new workflow definition |
-| GET | `/v1/plugins` | Installed plugins and tools |
-| POST | `/v1/plugins/install` | Install a plugin |
-| GET | `/v1/permissions/identities` | Registered identities |
-| POST | `/v1/permissions/identities` | Create a new identity |
-| GET | `/v1/permissions/keys` | Configured API keys |
-| POST | `/v1/permissions/keys` | Generate a new API key |
-| DELETE | `/v1/permissions/keys/:id` | Revoke an API key |
-| GET | `/v1/logs?level=&limit=` | Events formatted as log entries |
-| GET | `/v1/deployments` | Running instances |
-| POST | `/v1/deployments/:id/restart` | Send restart signal |
-| GET | `/v1/context/:intentId` | Context layer stats |
-| POST | `/v1/intents` | Submit a new intent |
-| POST | `/v1/chat/completions` | OpenAI-compatible chat endpoint |
-
-## Offline Behavior
-
-When the Gateway is offline, Studio shows:
-- A warning banner on the Dashboard
-- Empty states on all pages with helpful messages
-- The connection indicator in the sidebar turns red
-
-Studio continues checking every 5 seconds. When the Gateway comes back, data loads automatically — no refresh needed.
-
-## Production Use
-
-How Studio stays safe:
-
-1. **Token stays on the server** — `kernova studio` keeps the Gateway token in its own process and adds it to the requests it forwards. The page never sees it
-2. **Local only** — Studio listens on `127.0.0.1`, so other machines can't reach it (or the Gateway through it)
-3. **No cross-site use** — Studio only forwards requests sent by its own page (a custom header other sites can't send) to `localhost` host names (no DNS rebinding)
-4. **Remote Gateways** — Point `--gateway` at a Gateway behind HTTPS and pass its token with `--token`
-
-### Running the Studio app in development mode
-
-`npm run dev` in `packages/studio` talks to the Gateway directly from the browser, so the Gateway must allow Studio's origin:
+Studio is a Next.js app in the [Kernova repository](https://github.com/GodwinAdu/kernova/tree/main/packages/studio). In development mode the browser calls a gateway directly, so the gateway must allow Studio's origin:
 
 ```typescript
 const kernel = new KernovaKernel({
@@ -212,21 +141,9 @@ await kernel.start();
 await kernel.gateway.start();
 ```
 
-Or keep the token and set `NEXT_PUBLIC_KERNOVA_TOKEN` (it's visible in the browser, so only for local development) together with `cors: ['http://localhost:4200']`.
-
-## Customizing Studio
-
-Studio is a standard Next.js 16 app built with Tailwind CSS v4. To customize:
-
 ```bash
 cd packages/studio
-npm install
-npm run dev
+NEXT_PUBLIC_KERNOVA_URL=http://localhost:3000 npm run dev
 ```
 
-- **Add pages** — Create new routes in `src/app/`
-- **Custom API endpoints** — Extend `src/lib/api.ts`
-- **Theming** — Edit `src/app/globals.css` (uses CSS custom properties)
-- **Components** — Reusable components in `src/components/`
-
-The Studio can be built as a static export (`next build && next export`) and served from any static hosting or bundled with your deployment.
+`allowAnonymous` is for your own computer only.

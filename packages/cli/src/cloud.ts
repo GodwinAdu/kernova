@@ -9,15 +9,14 @@ import { join } from 'node:path';
 
 export const DEFAULT_CLOUD_URL = 'https://www.kernovacloud.com';
 
-/** Kernova Cloud's address before 1.6.0: it still answers, but logins saved with it should move */
+/** Kernova Cloud's address before 1.6.0: it still answers, and logins saved with it are moved to the new one */
 export const LEGACY_CLOUD_URL = 'https://kernova-cloud.vercel.app';
+const isLegacy = (url: unknown) => typeof url === 'string' && url.replace(/\/+$/, '') === LEGACY_CLOUD_URL;
 
-/** A note when the saved login or $KERNOVA_CLOUD_URL still uses the old address, else null */
+/** A note when $KERNOVA_CLOUD_URL still has the old address, else null */
 export function legacyCloudUrlNote(env: NodeJS.ProcessEnv = process.env): string | null {
-  const where = env.KERNOVA_CLOUD_URL ? 'KERNOVA_CLOUD_URL' : getCredentials()?.cloudUrl ? 'your saved login' : null;
-  const url = (env.KERNOVA_CLOUD_URL || getCredentials()?.cloudUrl || '').replace(/\/+$/, '');
-  if (!where || url !== LEGACY_CLOUD_URL) return null;
-  return `${where} uses Kernova Cloud's old address (${LEGACY_CLOUD_URL}). It still works, but the address is now ${DEFAULT_CLOUD_URL}: run "kernova login" again${where === 'KERNOVA_CLOUD_URL' ? ' after changing KERNOVA_CLOUD_URL' : ''}.`;
+  if (!isLegacy(env.KERNOVA_CLOUD_URL)) return null;
+  return `KERNOVA_CLOUD_URL has Kernova Cloud's old address (${LEGACY_CLOUD_URL}). It still works, but the address is now ${DEFAULT_CLOUD_URL}: remove KERNOVA_CLOUD_URL, or change it.`;
 }
 
 export interface CloudSession {
@@ -37,11 +36,18 @@ export function credentialsFile(): string {
 export function getCredentials(): Credentials | null {
   const file = credentialsFile();
   if (!existsSync(file)) return null;
+  let credentials: Credentials;
   try {
-    return JSON.parse(readFileSync(file, 'utf-8')) as Credentials;
+    credentials = JSON.parse(readFileSync(file, 'utf-8')) as Credentials;
   } catch {
     return null;
   }
+  // The same Cloud, account and key at its new address: no new login needed
+  if (isLegacy(credentials?.cloudUrl)) {
+    credentials = { ...credentials, cloudUrl: DEFAULT_CLOUD_URL };
+    try { saveCredentials(credentials); } catch { /* read-only: moved again next time */ }
+  }
+  return credentials;
 }
 
 export function saveCredentials(credentials: Credentials): void {

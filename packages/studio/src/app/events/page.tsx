@@ -1,85 +1,42 @@
 'use client';
 
-import { useState, useEffect } from 'react';
-import { fetchEvents, type KernovaEvent } from '@/lib/api';
+import { useState } from 'react';
+import { fetchEvents } from '@/lib/api';
+import { clock } from '@/lib/format';
+import { usePoll } from '@/lib/use-poll';
+import { PageHeader, Problem, Select } from '@/components/page';
 
-const categories = ['all', 'intent', 'agent', 'tool', 'memory', 'workflow', 'system'];
-const severities = ['all', 'info', 'warn', 'error', 'critical'];
+const categories: Array<[string, string]> = [['', 'All kinds'], ['agent', 'Agents'], ['intent', 'Requests'], ['model', 'Models'], ['tool', 'Tools'], ['memory', 'Memory'], ['workflow', 'Workflows'], ['governance', 'Safety and policy'], ['identity', 'Identity'], ['system', 'System']];
+const severities: Array<[string, string]> = [['', 'All levels'], ['info', 'Info'], ['warn', 'Warnings'], ['error', 'Errors'], ['critical', 'Critical']];
+const badge: Record<string, string> = { error: 'bg-red-500/20 text-red-300', critical: 'bg-red-500/20 text-red-300', warn: 'bg-amber-500/20 text-amber-300' };
 
 export default function EventsPage() {
-  const [events, setEvents] = useState<KernovaEvent[]>([]);
-  const [category, setCategory] = useState('all');
-  const [severity, setSeverity] = useState('all');
+  const [category, setCategory] = useState('');
+  const [severity, setSeverity] = useState('');
   const [expanded, setExpanded] = useState<string | null>(null);
-
-  useEffect(() => {
-    const load = async () => {
-      const data = await fetchEvents({
-        category: category === 'all' ? undefined : category,
-        severity: severity === 'all' ? undefined : severity,
-        limit: 50,
-      });
-      setEvents(data.events);
-    };
-    load();
-    const interval = setInterval(load, 2000);
-    return () => clearInterval(interval);
-  }, [category, severity]);
+  const { data: events, error } = usePoll(() => fetchEvents({ category, severity, limit: 100 }), 2000, `${category}|${severity}`);
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-bold text-white">Event Inspector</h1>
-          <p className="text-sm text-zinc-500 mt-0.5">Real-time event stream • Auto-refreshing every 2s</p>
-        </div>
-        <span className="flex items-center gap-2 text-xs text-zinc-500">
-          <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-          Live
-        </span>
-      </div>
-
-      {/* Filters */}
-      <div className="flex gap-3">
-        <select value={category} onChange={(e) => setCategory(e.target.value)} className="bg-zinc-800 border border-zinc-700 rounded-md px-3 py-2 text-sm text-white focus:outline-none focus:border-kernova-500">
-          {categories.map((c) => <option key={c} value={c}>{c}</option>)}
-        </select>
-        <select value={severity} onChange={(e) => setSeverity(e.target.value)} className="bg-zinc-800 border border-zinc-700 rounded-md px-3 py-2 text-sm text-white focus:outline-none focus:border-kernova-500">
-          {severities.map((s) => <option key={s} value={s}>{s}</option>)}
-        </select>
-      </div>
-
-      {/* Event Stream */}
-      <div className="border border-zinc-800 rounded-lg overflow-hidden divide-y divide-zinc-800/50">
-        {events.length === 0 ? (
-          <div className="px-4 py-8 text-center text-zinc-600">
-            No events yet. Submit an intent or interact with the runtime to generate events.
+      <PageHeader title="Events" aside={<div className="flex gap-3"><Select label="Kind" value={category} onChange={setCategory} options={categories} /><Select label="Level" value={severity} onChange={setSeverity} options={severities} /></div>}>
+        Everything that happens in your app, live. Click one for its details.
+      </PageHeader>
+      {error && <Problem>{error}</Problem>}
+      <div className="glass-card divide-y divide-zinc-800/50 overflow-hidden rounded-xl">
+        {!events?.length && <p className="px-4 py-12 text-center text-sm text-zinc-500">{events ? 'No events match.' : 'Loading…'}</p>}
+        {events?.map(event => (
+          <div key={event.id}>
+            <button onClick={() => setExpanded(expanded === event.id ? null : event.id)} aria-expanded={expanded === event.id} className="flex w-full items-center gap-3 px-4 py-2.5 text-left hover:bg-zinc-800/30">
+              <span className="w-20 shrink-0 text-xs tabular-nums text-zinc-500">{clock(event.timestamp)}</span>
+              <span className={`w-14 shrink-0 rounded px-2 py-0.5 text-center text-xs ${badge[event.severity] ?? 'bg-zinc-700/40 text-zinc-400'}`}>{event.severity}</span>
+              <span className="flex-1 truncate text-sm text-zinc-200">{event.message}</span>
+              <span className="hidden font-mono text-xs text-zinc-500 md:block">{event.type}</span>
+            </button>
+            {expanded === event.id && (
+              <pre className="mx-4 mb-3 overflow-auto rounded-lg border border-zinc-800 bg-zinc-950 p-3 text-xs text-zinc-400">{JSON.stringify(event.data ?? {}, null, 2)}</pre>
+            )}
           </div>
-        ) : (
-          events.map((event) => (
-            <div key={event.id} className="hover:bg-zinc-800/30 transition-colors">
-              <button onClick={() => setExpanded(expanded === event.id ? null : event.id)} className="w-full text-left px-4 py-3 flex items-center gap-3">
-                <span className={`text-xs px-2 py-0.5 rounded ${
-                  event.severity === 'error' ? 'bg-red-500/20 text-red-400' :
-                  event.severity === 'warn' ? 'bg-amber-500/20 text-amber-400' :
-                  'bg-blue-500/20 text-blue-400'
-                }`}>
-                  {event.severity}
-                </span>
-                <span className="text-xs text-zinc-600 font-mono">{event.type}</span>
-                <span className="text-sm text-zinc-300 flex-1 truncate">{event.message}</span>
-                <span className="text-xs text-zinc-600">{new Date(event.timestamp).toLocaleTimeString()}</span>
-              </button>
-              {expanded === event.id && event.data && (
-                <div className="px-4 pb-3">
-                  <pre className="bg-zinc-900 border border-zinc-800 rounded p-3 text-xs text-zinc-400 overflow-auto">
-                    {JSON.stringify(event.data, null, 2)}
-                  </pre>
-                </div>
-              )}
-            </div>
-          ))
-        )}
+        ))}
       </div>
     </div>
   );

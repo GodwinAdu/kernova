@@ -168,6 +168,6 @@ export function logLine(name: 'agents' | 'app', text: string, at = new Date()): 
 
 /** The keys `kernova dev` answers to in a terminal */
 export function shortcuts(withAgents: boolean): string {
-  const keys: Array<[string, string]> = [['o', 'open in browser'], ...(withAgents ? [['r', 'restart agents'] as [string, string], ['f', 'free models'] as [string, string]] : []), ['c', 'clear'], ['q', 'quit']];
+  const keys: Array<[string, string]> = [['o', 'open in browser'], ...(withAgents ? [['s', 'studio'] as [string, string], ['r', 'restart agents'] as [string, string], ['f', 'free models'] as [string, string]] : []), ['c', 'clear'], ['q', 'quit']];
   return `  ${paint.dim('press')} ${keys.map(([key, what]) => `${paint.bold(key)} ${paint.dim(what)}`).join(paint.dim('  ·  '))}`;
 }

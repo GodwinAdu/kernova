@@ -14,6 +14,7 @@
 import type {
   CompletionRequest,
   CompletionResponse,
+  KernovaEvent,
   ModelInfo,
   ModelProviderId,
   ModelRoutingConfig,
@@ -427,7 +428,7 @@ export class ModelRouter {
         this.trackUsage(response, purpose);
         return response;
       } catch (error) {
-        this.cooldowns.record(only, classifyModelError(error));
+        this.recordFailure(only, error);
         throw error;
       }
     }
@@ -507,7 +508,7 @@ export class ModelRouter {
         yield* this.rescuedStream(request, this.streamFrom(provider, this.requestFor(request, only), purpose), false);
         this.cooldowns.succeeded(only);
       } catch (error) {
-        this.cooldowns.record(only, classifyModelError(error));
+        this.recordFailure(only, error);
         throw error;
       }
       return;
@@ -646,6 +647,7 @@ export class ModelRouter {
     free = false,
   ): AsyncGenerator<StreamChunk> {
     if (provider.stream) {
+      const started = Date.now();
       for await (const chunk of provider.stream(fullRequest)) {
         // Track usage from the final chunk before handing it on
         if (chunk.done) {
@@ -655,6 +657,7 @@ export class ModelRouter {
             chunk.provider ?? provider.id,
             chunk.model ?? fullRequest.model,
             purpose,
+            Date.now() - started,
           );
         }
         yield chunk;
@@ -961,7 +964,7 @@ export class ModelRouter {
       status: failure.status,
       reason: failure.message,
       pausedForMs,
-    });
+    }, 'warn');
     return {
       provider: target.provider,
       model: target.model,
@@ -1277,6 +1280,8 @@ export class ModelRouter {
     latencyMs?: number,
   ): void {
     this.requestCount++;
+    // The provider's figure, $0 for a free tier, or an estimate from its tokens
+    const costUsd = usage.estimatedCostUsd ?? estimateCostUsd(usage.totalTokens);
     for (const totals of [this.totalUsage, ...(usageScope.getStore() ?? []).map(scope => scope.usage)]) {
       totals.promptTokens += usage.promptTokens;
       totals.completionTokens += usage.completionTokens;
@@ -1284,9 +1289,8 @@ export class ModelRouter {
       for (const key of ['cachedTokens', 'cacheWriteTokens', 'reasoningTokens'] as const) {
         if (usage[key]) totals[key] = (totals[key] ?? 0) + usage[key]!;
       }
-      // Each call's cost: the provider's figure, $0 for a free tier, or an estimate from its
-      // tokens, so a budget over calls of both kinds counts each one right
-      totals.estimatedCostUsd = (totals.estimatedCostUsd ?? 0) + (usage.estimatedCostUsd ?? estimateCostUsd(usage.totalTokens));
+      // Each call's own cost, so a budget over free and paid calls counts each one right
+      totals.estimatedCostUsd = (totals.estimatedCostUsd ?? 0) + costUsd;
     }
 
     this.emitEvent('model.completed', {
@@ -1294,19 +1298,22 @@ export class ModelRouter {
       model,
       purpose,
       tokens: usage.totalTokens,
+      promptTokens: usage.promptTokens,
+      completionTokens: usage.completionTokens,
+      costUsd,
       latencyMs,
     });
   }
 
   /** Emit event through event bus */
-  private emitEvent(eventType: string, data: Record<string, unknown>): void {
+  private emitEvent(eventType: string, data: Record<string, unknown>, severity: KernovaEvent['severity'] = 'info'): void {
     if (!this.eventBus) return;
 
     this.eventBus.publish({
       id: generateId('evt'),
       eventType,
       category: 'model',
-      severity: 'info',
+      severity,
       timestamp: now(),
       subjectId: 'model-router',
       subjectType: 'model',

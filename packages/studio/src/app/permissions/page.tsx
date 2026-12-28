@@ -1,7 +1,8 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { DataTable } from '@/components/data-table';
+import { DataTable, type Column } from '@/components/data-table';
+import { dateTime } from '@/lib/format';
 import { fetchIdentities, fetchApiKeys, createIdentity, createApiKey, revokeApiKey, type Identity, type ApiKey } from '@/lib/api';
 
 export default function PermissionsPage() {
@@ -23,13 +24,16 @@ export default function PermissionsPage() {
   const [error, setError] = useState<string | null>(null);
 
   const load = async () => {
-    const ids = await fetchIdentities();
-    setIdentities(ids.identities);
-    const keys = await fetchApiKeys();
-    setApiKeys(keys.keys);
+    try {
+      const [ids, keys] = await Promise.all([fetchIdentities(), fetchApiKeys()]);
+      setIdentities(ids);
+      setApiKeys(keys);
+    } catch (err: any) {
+      setError(err.message);
+    }
   };
 
-  useEffect(() => { load(); }, []);
+  useEffect(() => { void load(); }, []);
 
   const handleCreateIdentity = async () => {
     if (!idName.trim()) return;
@@ -74,34 +78,28 @@ export default function PermissionsPage() {
     }
   };
 
-  const identityColumns = [
-    { key: 'name', header: 'Identity', render: (i: Identity) => <span className="font-medium text-white">{i.name}</span> },
-    { key: 'type', header: 'Type', render: (i: Identity) => (
-      <span className={`text-xs px-2 py-0.5 rounded ${
-        i.type === 'user' ? 'bg-blue-500/20 text-blue-400' :
-        i.type === 'agent' ? 'bg-emerald-500/20 text-emerald-400' :
-        'bg-zinc-500/20 text-zinc-400'
-      }`}>{i.type}</span>
-    )},
-    { key: 'roles', header: 'Roles', render: (i: Identity) => <span className="text-xs text-zinc-500">{(i.roles || []).join(', ') || '—'}</span> },
-    { key: 'lastActive', header: 'Last Active', render: (i: Identity) => <span className="text-xs text-zinc-500">{new Date(i.lastActive).toLocaleString()}</span> },
+  const identityColumns: Column<Identity>[] = [
+    { header: 'Identity', render: i => <span className="font-medium text-white">{i.name}</span> },
+    { header: 'Type', render: i => <span className="text-xs text-zinc-400">{i.type}</span> },
+    { header: 'Roles', render: i => <span className="text-xs text-zinc-500">{i.roles.join(', ') || '–'}</span> },
+    { header: 'Added', render: i => <span className="text-xs text-zinc-500">{dateTime(i.createdAt)}</span> },
   ];
 
-  const keyColumns = [
-    { key: 'name', header: 'Key Name', render: (k: ApiKey) => <span className="font-medium text-white">{k.name}</span> },
-    { key: 'prefix', header: 'Key', render: (k: ApiKey) => <span className="font-mono text-xs text-zinc-500">{k.prefix}</span> },
-    { key: 'lastUsed', header: 'Last Used', render: (k: ApiKey) => <span className="text-xs text-zinc-500">{new Date(k.lastUsed).toLocaleString()}</span> },
-    { key: 'createdAt', header: 'Created', render: (k: ApiKey) => <span className="text-xs text-zinc-500">{new Date(k.createdAt).toLocaleDateString()}</span> },
-    { key: 'actions', header: '', render: (k: ApiKey) => (
-      <button onClick={() => handleRevoke(k.id)} className="text-xs text-red-400 hover:text-red-300 font-medium">Revoke</button>
-    )},
+  const keyColumns: Column<ApiKey>[] = [
+    { header: 'Key', render: k => <span className="font-medium text-white">{k.name}</span> },
+    { header: 'Starts or ends with', render: k => <span className="font-mono text-xs text-zinc-500">{k.prefix}</span> },
+    { header: 'Last used', render: k => <span className="text-xs text-zinc-500">{k.revocable ? k.lastUsed ? dateTime(k.lastUsed) : 'never' : '–'}</span> },
+    { header: 'Created', render: k => <span className="text-xs text-zinc-500">{dateTime(k.createdAt)}</span> },
+    { header: '', render: k => k.revocable
+      ? <button onClick={() => handleRevoke(k.id)} className="text-xs font-medium text-red-400 hover:text-red-300">Revoke</button>
+      : <span className="text-xs text-zinc-500">set in your code or environment</span> },
   ];
 
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold text-white">Permissions Management</h1>
-        <p className="text-sm text-zinc-500 mt-0.5">Identities, roles, and API keys</p>
+        <h1 className="text-2xl font-bold text-white">Permissions</h1>
+        <p className="text-sm text-zinc-500 mt-0.5">Identities and API keys your code checks with kernel.identity</p>
       </div>
 
       {error && (
@@ -111,7 +109,7 @@ export default function PermissionsPage() {
       {/* New Key Revealed */}
       {newKeyRevealed && (
         <div className="bg-emerald-500/10 border border-emerald-500/20 rounded-lg p-4">
-          <p className="text-sm text-emerald-400 font-medium mb-2">API Key Generated — copy it now, it won't be shown again!</p>
+          <p className="text-sm text-emerald-400 font-medium mb-2">API Key Generated — copy it now, it won&apos;t be shown again!</p>
           <code className="block bg-zinc-900 rounded px-3 py-2 font-mono text-sm text-white break-all">{newKeyRevealed}</code>
           <button onClick={() => { navigator.clipboard.writeText(newKeyRevealed); setNewKeyRevealed(null); }} className="mt-2 text-xs text-kernova-400 hover:text-kernova-300 font-medium">Copy & Dismiss</button>
         </div>
@@ -142,7 +140,7 @@ export default function PermissionsPage() {
           </div>
         )}
 
-        <DataTable columns={identityColumns} data={identities} emptyMessage="No identities registered." />
+        <DataTable columns={identityColumns} data={identities} empty="No identities registered." />
       </div>
 
       {/* API Keys */}
@@ -166,7 +164,7 @@ export default function PermissionsPage() {
           </div>
         )}
 
-        <DataTable columns={keyColumns} data={apiKeys} emptyMessage="No API keys configured." />
+        <DataTable columns={keyColumns} data={apiKeys} empty="No API keys configured." />
       </div>
     </div>
   );

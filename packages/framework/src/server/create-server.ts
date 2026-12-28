@@ -12,7 +12,7 @@ import { createServer as createHttpServer } from 'node:http';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import {
   ApprovalManager, createFreeModeration, generateId, KernovaKernel, now, RateLimiter, setLongInterval, SkillLibrary, skillsPlugin,
-  SKILL_TOOL_NAMES, type LongTimer,
+  SKILL_TOOL_NAMES, studioEvent, type LongTimer,
 } from '@kernova/core';
 import { loadConfig } from './load-config.js';
 import { discoverAgents } from './discover-agents.js';
@@ -33,6 +33,7 @@ import { createToolStore } from './tool-store.js';
 import type { ToolContext } from '../types/tool.js';
 import { submitInContext, toolRequestFields } from './request-context.js';
 import { MCPManager } from '../mcp/mcp-manager.js';
+import { createStudio, openStudioRequest, STUDIO_ROUTES } from './studio.js';
 import {
   AgentBudgets,
   AgentRunError,
@@ -828,6 +829,7 @@ function buildRoutes(
    * Run an agent request: rate limit per caller, then the agent's middleware, then (once
    * before-middleware has let it through) the agent's budget and the agent itself.
    * Answers rejections itself and returns null; otherwise the tokens the request used. Agent errors are rethrown.
+   * `outcome.error` is set by handlers that report an agent error to the client themselves.
    */
   async function handleAgentRequest(
     req: IncomingMessage,
@@ -835,11 +837,21 @@ function buildRoutes(
     route: string,
     ctx: MiddlewareContext,
     run: (input: string) => Promise<string>,
+    outcome: { error?: string } = {},
   ): Promise<TokenUsage | null> {
     if (rateLimiter && !rateLimiter.consume('identity', ctx.user?.id || req.socket.remoteAddress || 'anonymous')) {
       reject(res, 429, 'Rate limit exceeded. Try again shortly.');
       return null;
     }
+    const started = Date.now();
+    const report = (error?: string, tokens?: number) => kernel.events.publish(studioEvent({
+      eventType: error === undefined ? 'agent.request.completed' : 'agent.request.failed',
+      category: 'agent',
+      severity: error === undefined ? 'info' : 'error',
+      subjectId: route,
+      source: 'framework',
+      data: { agent: route, threadId: ctx.threadId, durationMs: Date.now() - started, ...(tokens !== undefined && { tokens }), ...(error !== undefined && { error }) },
+    }));
     try {
       const { usage } = await kernel.models.measureUsage(() =>
         runWithMiddleware(agentMiddleware.get(route) ?? [], ctx, (input) => {
@@ -848,9 +860,11 @@ function buildRoutes(
         }),
       );
       agentBudgets.record(route, usage);
+      report(outcome.error, usage.totalTokens);
       return usage;
     } catch (err) {
       const cause = err instanceof AgentRunError ? err.cause : err;
+      report(cause instanceof Error ? cause.message : String(cause));
       if (cause instanceof BudgetExceededError) {
         if (cause.retryAfterMs !== undefined && !res.headersSent) {
           res.setHeader('Retry-After', String(Math.ceil(cause.retryAfterMs / 1000)));
@@ -1084,6 +1098,7 @@ function buildRoutes(
         };
 
         // Tokens are already sent when after-middleware runs, so ctx.response is read-only here
+        const outcome: { error?: string } = {};
         await handleAgentRequest(req, res, agent.route, mwCtx, async (input) => {
 
         // ─── MEMORY RECALL (same as sync endpoint) ───
@@ -1253,12 +1268,13 @@ function buildRoutes(
         } catch (err) {
           // Logged here too: the chat shows it only if the page reads the hook's `error`
           console.error(`  [agent:${agent.definition.name}] Streaming failed: ${(err as Error).message}`);
+          outcome.error = (err as Error).message;
           stream.write(JSON.stringify({ error: (err as Error).message }));
         } finally {
           stream.end();
         }
         return fullContent;
-        });
+        }, outcome);
       },
     });
   }
@@ -1762,22 +1778,25 @@ function buildRoutes(
     },
   });
 
-  // ─── Logs (Runtime) ──────────────────────────────────────────────
+  // ─── Studio: agents, conversations, events, logs, memory, model use ──────────
 
+  const studio = createStudio({ kernel, agents, config, conversationStore, memoryProvider, memoryEngine });
+  const answerStudio = async (req: IncomingMessage, res: ServerResponse, path: string, body?: Record<string, unknown>) => {
+    // With a key or `auth`, the server has already checked who is asking
+    if (!apiKey && !config.auth && !openStudioRequest(req)) {
+      sendJson(res, 403, { error: 'Set KERNOVA_API_KEY to read this app from elsewhere, or in production.' });
+      return;
+    }
+    const answer = await studio.handle({ method: req.method ?? 'GET', path, query: new URLSearchParams((req.url ?? '').split('?')[1] ?? ''), body });
+    sendJson(res, answer?.status ?? 404, answer?.body ?? { error: 'Not found', path });
+  };
+
+  routes.push({ method: 'GET', pattern: STUDIO_ROUTES, handler: (req, res, match) => answerStudio(req, res, match[0]) });
+  routes.push({ method: 'GET', pattern: /^\/logs$/, handler: (req, res) => answerStudio(req, res, '/v1/logs') });
   routes.push({
-    method: 'GET',
-    pattern: /^\/logs$/,
-    handler: async (req, res) => {
-      const url = new URL(req.url || '/', `http://${req.headers.host}`);
-      const limit = parseInt(url.searchParams.get('limit') || '50');
-
-      // Return recent events from the kernel's event bus
-      try {
-        sendJson(res, 200, { logs: [], count: 0 });
-      } catch {
-        sendJson(res, 200, { logs: [], count: 0 });
-      }
-    },
+    method: 'POST',
+    pattern: /^\/v1\/memory\/search$/,
+    handler: async (req, res, match) => answerStudio(req, res, match[0], await parseBody(req)),
   });
 
   // ─── Metrics ─────────────────────────────────────────────────────

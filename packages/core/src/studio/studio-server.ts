@@ -1,12 +1,14 @@
 /**
  * Kernova Studio Server
- * 
+ *
+ * @deprecated `kernova studio` and `kernova dev` open the full Studio, which reads the app through
+ * StudioApi (gateway/studio-api.ts). This one stays for apps that start it themselves.
+ *
  * Embedded HTTP server that provides:
  * - REST API for querying kernel state
  * - Server-Sent Events for real-time event streaming
  * - Static HTML dashboard (self-contained, no build step)
  * 
- * Starts automatically with `kernova dev` on port 4200.
  */
 
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
@@ -27,6 +29,7 @@ export interface StudioServerConfig {
   tlsKey?: string;
 }
 
+/** @deprecated Run `kernova studio` instead: it shows more, and works with every Kernova app */
 export class StudioServer {
   private server: ReturnType<typeof createServer> | null = null;
   private kernel: KernovaKernel;

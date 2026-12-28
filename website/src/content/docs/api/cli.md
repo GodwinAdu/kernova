@@ -20,8 +20,8 @@ kernova --version
 Or use `npx` without installing globally:
 
 ```bash
-npx @kernova/cli init my-app
-npx @kernova/cli dev
+npx @kernova/cli@latest create my-app
+npx @kernova/cli@latest dev
 ```
 
 After installation, the `kernova` command is available globally.
@@ -35,7 +35,7 @@ After installation, the `kernova` command is available globally.
 | `kernova init [name]` | Scaffold a new project |
 | `kernova dev` | Start development runtime with hot-reload + development dashboard |
 | `kernova serve` | Start production daemon (persistent mode), optionally with the HTTP gateway |
-| `kernova studio` | Open the Studio dashboard for a running gateway |
+| `kernova studio` | Open Studio, the dashboard for your running app |
 | `kernova agent <action>` | Create, list, or inspect agents |
 | `kernova schedule <action>` | Manage scheduled jobs (list, enable, disable) |
 | `kernova queue <action>` | Manage the task queue (status, replay) |
@@ -116,40 +116,18 @@ kernova dev
 
 ### What it does
 
-1. Reads `kernova.config.json` from the current directory
-2. Starts the KernovaKernel in development mode
-3. Loads all agents from `src/agents/`
-4. Watches files for changes — agents are hot-reloaded without restart
-5. Starts the Studio web UI at `http://localhost:4200`
-6. Persists events and memory to SQLite (survives restarts)
+1. Starts the agent server for `agents/*.agent.ts`, and Next.js when the project has an `app/` folder
+2. Restarts the agents when you save a file
+3. Keeps events, conversations and memories in `kernova-data/`, so they survive restarts
+4. Opens [Studio](/guides/studio) when you press `s`
 
-### Output
+The [framework's CLI reference](/framework/cli-reference/#kernova-dev) has every option, the output and the keys.
 
-```
-  ◆ K E R N O V A  v1.9.0  ·  dev
-
-  → Starting kernova runtime for "my-app"...
-
-  ✓ kernova runtime is running
-
-    Instance:   kern_abc123
-    Env:        development
-    Agents:     2
-    Providers:  openai, anthropic
-    Events:     persistent (SQLite)
-    Memory:     persistent (SQLite + FTS5)
-
-  → Press Ctrl+C to stop.
-```
-
-### Requirements
-
-- A `kernova.config.json` file in the current directory (run `kernova init` if you don't have one)
-- At least one AI provider API key set as environment variable (e.g., `OPENAI_API_KEY`)
+An agents-only project made with `kernova init` (a `kernova.config.json` and `src/agents/`) runs on the kernel alone, reloads its agents when files change, and starts Studio at `http://localhost:4200`.
 
 ### When to use
 
-Use `kernova dev` during active development. It provides hot-reload for agents, a visual Studio UI for inspection, and persistent local storage. For production, use `kernova serve` instead.
+Use `kernova dev` during active development. It reloads agents as you edit them, shows them in Studio, and keeps data between restarts. For production, use `kernova serve` instead.
 
 ---
 
@@ -258,7 +236,7 @@ Use `kernova serve` for:
 
 ## `kernova studio`
 
-Opens the Studio dashboard for a running [gateway](/guides/gateway-api). Studio listens on `localhost` and forwards its API calls to the gateway with the token, so the token never reaches the browser.
+Opens Studio, a dashboard for your running app: its agents, conversations, memories, events and model use.
 
 ### Usage
 
@@ -266,20 +244,24 @@ Opens the Studio dashboard for a running [gateway](/guides/gateway-api). Studio 
 kernova studio [options]
 ```
 
+Run it in the app's folder while `kernova dev` runs (or press `s` in `kernova dev`). It finds the app by itself, and connects when the app starts later.
+
 ### Options
 
 | Flag | Short | Description | Default |
 |------|-------|-------------|---------|
-| `--port <number>` | `-p` | Studio port | `4200` |
-| `--gateway <url>` | `-g` | Gateway URL | `http://localhost:3000` |
-| `--token <token>` | `-t` | Gateway token | `$KERNOVA_API_KEY` |
+| `--port <number>` | `-p` | Studio's port | `4200`, or the next free one |
+| `--gateway <url>` | `-g` | The app's address | found on this computer |
+| `--token <token>` | `-t` | The app's key | `KERNOVA_API_KEY`, also from `.env.local` |
+| `--no-open` | | Don't open the browser | |
 
 ### Example
 
 ```bash
-export KERNOVA_API_KEY=pick-a-long-random-token
-kernova serve --config ./agents --port 3000   # terminal 1
-kernova studio                                # terminal 2 → http://localhost:4200
+kernova dev                                         # terminal 1
+kernova studio                                      # terminal 2 → http://localhost:4200
+
+kernova studio --gateway https://staging.example.com --token $STAGING_TOKEN
 ```
 
 See the [Studio guide](/guides/studio).
@@ -811,7 +793,7 @@ The CLI respects these environment variables:
 | `DEEPSEEK_API_KEY` | DeepSeek provider authentication |
 | `GROQ_API_KEY` | Groq provider authentication |
 | `KERNOVA_DATA_DIR` | Default data directory for `serve`, `status`, `schedule`, `queue`, and `triggers` (instead of `./kernova-data`) |
-| `KERNOVA_API_KEY` | Gateway token: required by `serve --port`, and sent by `studio` |
+| `KERNOVA_API_KEY` | Gateway token: required by `serve --port`, and used by `studio` |
 | `KERNOVA_CLOUD_TOKEN` | A Kernova Cloud API key for `deploy` and the Kernova Cloud commands, instead of `kernova login` (for CI) |
 | `KERNOVA_CLOUD_URL` | Another Kernova Cloud than the default |
 

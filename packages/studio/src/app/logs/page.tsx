@@ -1,65 +1,33 @@
 'use client';
 
-import { useState, useEffect } from 'react';
-import { fetchLogs, type LogEntry } from '@/lib/api';
+import { useState } from 'react';
+import { fetchLogs } from '@/lib/api';
+import { clock } from '@/lib/format';
+import { usePoll } from '@/lib/use-poll';
+import { PageHeader, Problem, Select } from '@/components/page';
 
-const levels = ['all', 'debug', 'info', 'warn', 'error'] as const;
+const levelColour: Record<string, string> = { debug: 'text-zinc-500', info: 'text-blue-300', warn: 'text-amber-300', error: 'text-red-300' };
 
 export default function LogsPage() {
-  const [logs, setLogs] = useState<LogEntry[]>([]);
-  const [level, setLevel] = useState<string>('all');
-
-  useEffect(() => {
-    const load = async () => {
-      const data = await fetchLogs({ level: level === 'all' ? undefined : level, limit: 100 });
-      setLogs(data.logs);
-    };
-    load();
-    const interval = setInterval(load, 3000);
-    return () => clearInterval(interval);
-  }, [level]);
-
-  const levelColors: Record<string, string> = {
-    debug: 'text-zinc-500',
-    info: 'text-blue-400',
-    warn: 'text-amber-400',
-    error: 'text-red-400',
-  };
+  const [level, setLevel] = useState('');
+  const { data: logs, error } = usePoll(() => fetchLogs({ level, limit: 200 }), 3000, level);
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-bold text-white">Logs & Traces</h1>
-          <p className="text-sm text-zinc-500 mt-0.5">Runtime log stream • Auto-refreshing every 3s</p>
-        </div>
-        <select value={level} onChange={(e) => setLevel(e.target.value)} className="bg-zinc-800 border border-zinc-700 rounded-md px-3 py-2 text-sm text-white focus:outline-none focus:border-kernova-500">
-          {levels.map((l) => <option key={l} value={l}>{l}</option>)}
-        </select>
-      </div>
-
-      {/* Log Stream */}
-      <div className="bg-zinc-950 border border-zinc-800 rounded-lg overflow-hidden font-mono text-xs">
-        <div className="p-3 border-b border-zinc-800 flex items-center gap-2">
-          <span className="text-zinc-500">$ kernova logs --follow</span>
-        </div>
-        <div className="p-3 space-y-1 max-h-[600px] overflow-y-auto">
-          {logs.length === 0 ? (
-            <div className="text-center py-8 text-zinc-600">
-              No logs yet. Events will appear here as the runtime processes intents.
-            </div>
-          ) : (
-            logs.map((log) => (
-              <div key={log.id} className="flex gap-3 py-1 hover:bg-zinc-900/50 px-2 rounded">
-                <span className="text-zinc-600 w-20 flex-shrink-0">{new Date(log.timestamp).toLocaleTimeString()}</span>
-                <span className={`w-12 flex-shrink-0 ${levelColors[log.level] || 'text-zinc-500'}`}>{log.level.toUpperCase()}</span>
-                <span className="text-zinc-600 w-28 flex-shrink-0 truncate">[{log.source}]</span>
-                <span className="text-zinc-300 flex-1">{log.message}</span>
-                {log.traceId && <span className="text-zinc-700 flex-shrink-0">{log.traceId}</span>}
-              </div>
-            ))
-          )}
-        </div>
+      <PageHeader title="Logs" aside={<Select label="Level" value={level} onChange={setLevel} options={[['', 'All levels'], ['debug', 'Debug'], ['info', 'Info'], ['warn', 'Warnings'], ['error', 'Errors']]} />}>
+        The same activity as plain lines, the latest first.
+      </PageHeader>
+      {error && <Problem>{error}</Problem>}
+      <div className="max-h-[75vh] overflow-auto rounded-xl border border-zinc-800 bg-zinc-950 p-3 font-mono text-xs">
+        {!logs?.length && <p className="py-8 text-center text-zinc-500">{logs ? 'No lines at this level.' : 'Loading…'}</p>}
+        {logs?.map(log => (
+          <div key={log.id} className="flex gap-3 rounded px-2 py-1 hover:bg-zinc-900">
+            <span className="w-20 shrink-0 text-zinc-500">{clock(log.timestamp)}</span>
+            <span className={`w-12 shrink-0 ${levelColour[log.level] ?? 'text-zinc-400'}`}>{log.level.toUpperCase()}</span>
+            <span className="w-28 shrink-0 truncate text-zinc-500">{log.source}</span>
+            <span className="min-w-0 flex-1 break-words text-zinc-300">{log.message}</span>
+          </div>
+        ))}
       </div>
     </div>
   );

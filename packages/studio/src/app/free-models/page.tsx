@@ -1,22 +1,13 @@
 'use client';
 
-import { useEffect, useState } from 'react';
 import { StatCard } from '@/components/stat-card';
-import { fetchFreeReport, type FreeReport } from '@/lib/api';
-
-const compact = (n: number) =>
-  n < 1000 ? String(n) : n < 1_000_000 ? `${(n / 1000).toFixed(n < 10_000 ? 1 : 0)}K` : `${(n / 1_000_000).toFixed(1)}M`;
-const money = (usd: number) => (usd > 0 && usd < 0.01 ? '< $0.01' : `$${usd.toFixed(2)}`);
+import { fetchFreeReport } from '@/lib/api';
+import { compact, money } from '@/lib/format';
+import { usePoll } from '@/lib/use-poll';
+import { Problem } from '@/components/page';
 
 export default function FreeModelsPage() {
-  const [report, setReport] = useState<FreeReport | null | undefined>(undefined);
-
-  useEffect(() => {
-    const load = async () => setReport(await fetchFreeReport());
-    load();
-    const interval = setInterval(load, 10_000);
-    return () => clearInterval(interval);
-  }, []);
+  const { data: report, error } = usePoll(fetchFreeReport, 10_000);
 
   const models = [...(report?.models ?? [])].sort((a, b) => b.month.requests - a.month.requests);
   const monthName = report ? new Date(`${report.month}-01T00:00:00Z`).toLocaleString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' }) : '';
@@ -25,14 +16,10 @@ export default function FreeModelsPage() {
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-bold text-white">Free Models</h1>
-        <p className="text-sm text-zinc-500 mt-0.5">What the free models answered for this app, and what that saved • Auto-refreshing</p>
+        <p className="text-sm text-zinc-500 mt-0.5">What the free models answered for this app, and what that saved</p>
       </div>
 
-      {report === null && (
-        <div className="glass-card rounded-xl p-4 text-sm text-zinc-400">
-          The app didn&apos;t answer <code className="text-zinc-300">/v1/free-models</code>. Start it, or update <code className="text-zinc-300">@kernova/core</code> to 2.6 or later.
-        </div>
-      )}
+      {error && <Problem>{error}</Problem>}
 
       {report && (
         <>
