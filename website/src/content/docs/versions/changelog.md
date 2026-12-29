@@ -14,21 +14,25 @@ This page is built from [`CHANGELOG.md`](https://github.com/GodwinAdu/kernova/bl
 
 | Package | Version | What it is |
 |---|---|---|
-| [`@kernova/cli`](https://www.npmjs.com/package/@kernova/cli) | 1.11.0 | Kernova CLI - Developer tools for the Intelligent Systems Runtime |
+| [`@kernova/cli`](https://www.npmjs.com/package/@kernova/cli) | 1.11.1 | Kernova CLI - Developer tools for the Intelligent Systems Runtime |
 | [`@kernova/client`](https://www.npmjs.com/package/@kernova/client) | 0.1.1 | Kernova client: talk to Kernova agents from any JavaScript app (web, React Native, Expo, Node), with streaming and React hooks |
-| [`@kernova/core`](https://www.npmjs.com/package/@kernova/core) | 2.8.0 | Kernova Core - The AI Agent Runtime Engine |
+| [`@kernova/core`](https://www.npmjs.com/package/@kernova/core) | 2.8.1 | Kernova Core - The AI Agent Runtime Engine |
 | [`@kernova/expo`](https://www.npmjs.com/package/@kernova/expo) | 0.1.1 | Kernova for Expo and React Native: chat with your Kernova agents from a mobile app, with streaming replies, auto-detected dev server, and secure token storage |
-| [`@kernova/framework`](https://www.npmjs.com/package/@kernova/framework) | 2.8.0 | Full-stack AI agent framework — frontend + agents in one project |
+| [`@kernova/framework`](https://www.npmjs.com/package/@kernova/framework) | 2.8.1 | Full-stack AI agent framework — frontend + agents in one project |
 | [`@kernova/sdk`](https://www.npmjs.com/package/@kernova/sdk) | 2.3.0 | Kernova SDK - High-level API for building intelligent applications |
 | [`@kernova/types`](https://www.npmjs.com/package/@kernova/types) | 1.4.0 | Kernova Type Definitions - The Universal Object Model |
-| [`create-kernova-app`](https://www.npmjs.com/package/create-kernova-app) | 1.9.0 | Create a full-stack Kernova AI agent app |
+| [`create-kernova-app`](https://www.npmjs.com/package/create-kernova-app) | 1.9.1 | Create a full-stack Kernova AI agent app |
 | [`kernova`](https://www.npmjs.com/package/kernova) | 1.0.1 | The Kernova CLI: run `npx kernova` to create, develop, and deploy AI agent apps |
 
-## [Unreleased]
+## [2.8.1] — 2026-12-29
+
+Releases: `@kernova/core` 2.8.1, `@kernova/framework` 2.8.1, `@kernova/cli` 1.11.1, `create-kernova-app` 1.9.1.
+
+Memory is searched and deleted where it's saved, and a privacy bug on PostgreSQL is fixed. [Upgrading](https://docs-app.kernova.site/versions/upgrading/#from-280-to-281) lists what to check.
 
 ### Security
 
-- **A user's memories stay theirs on PostgreSQL** (`@kernova/core`). With memory v2 (`version: 2`) on PostgreSQL, a recall that found nothing by meaning or full-text search could return another user's memories. If your app has sign-in and uses memory v2 with PostgreSQL, update.
+- **A user's memories stay theirs on PostgreSQL** (`@kernova/core`). With memory v2 (`version: 2`) on PostgreSQL, a recall that found nothing by meaning or full-text search could return another user's memories. If your app has sign-in and uses memory v2 with PostgreSQL, update. Versions 2.5.0 to 2.8.0 are affected.
 
 ### Added
 
