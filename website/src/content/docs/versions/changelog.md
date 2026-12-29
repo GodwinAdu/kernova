@@ -14,17 +14,21 @@ This page is built from [`CHANGELOG.md`](https://github.com/GodwinAdu/kernova/bl
 
 | Package | Version | What it is |
 |---|---|---|
-| [`@kernova/cli`](https://www.npmjs.com/package/@kernova/cli) | 1.11.1 | Kernova CLI - Developer tools for the Intelligent Systems Runtime |
+| [`@kernova/cli`](https://www.npmjs.com/package/@kernova/cli) | 1.11.2 | Kernova CLI - Developer tools for the Intelligent Systems Runtime |
 | [`@kernova/client`](https://www.npmjs.com/package/@kernova/client) | 0.1.1 | Kernova client: talk to Kernova agents from any JavaScript app (web, React Native, Expo, Node), with streaming and React hooks |
-| [`@kernova/core`](https://www.npmjs.com/package/@kernova/core) | 2.8.1 | Kernova Core - The AI Agent Runtime Engine |
+| [`@kernova/core`](https://www.npmjs.com/package/@kernova/core) | 2.8.2 | Kernova Core - The AI Agent Runtime Engine |
 | [`@kernova/expo`](https://www.npmjs.com/package/@kernova/expo) | 0.1.1 | Kernova for Expo and React Native: chat with your Kernova agents from a mobile app, with streaming replies, auto-detected dev server, and secure token storage |
-| [`@kernova/framework`](https://www.npmjs.com/package/@kernova/framework) | 2.8.1 | Full-stack AI agent framework — frontend + agents in one project |
+| [`@kernova/framework`](https://www.npmjs.com/package/@kernova/framework) | 2.8.2 | Full-stack AI agent framework — frontend + agents in one project |
 | [`@kernova/sdk`](https://www.npmjs.com/package/@kernova/sdk) | 2.3.0 | Kernova SDK - High-level API for building intelligent applications |
 | [`@kernova/types`](https://www.npmjs.com/package/@kernova/types) | 1.4.0 | Kernova Type Definitions - The Universal Object Model |
-| [`create-kernova-app`](https://www.npmjs.com/package/create-kernova-app) | 1.9.1 | Create a full-stack Kernova AI agent app |
+| [`create-kernova-app`](https://www.npmjs.com/package/create-kernova-app) | 1.9.2 | Create a full-stack Kernova AI agent app |
 | [`kernova`](https://www.npmjs.com/package/kernova) | 1.0.1 | The Kernova CLI: run `npx kernova` to create, develop, and deploy AI agent apps |
 
-## [Unreleased]
+## [2.8.2] — 2026-12-29
+
+Releases: `@kernova/core` 2.8.2, `@kernova/framework` 2.8.2, `@kernova/cli` 1.11.2, `create-kernova-app` 1.9.2.
+
+Private requests leave nothing people wrote in the event history, and new npm projects install without a C++ compiler. [Upgrading](https://docs-app.kernova.site/versions/upgrading/#from-281-to-282) lists what to check.
 
 ### Security
 
@@ -40,7 +44,7 @@ This page is built from [`CHANGELOG.md`](https://github.com/GodwinAdu/kernova/bl
 
 ### Fixed
 
-- **New npm projects install from their lockfile without a C++ compiler** (`create-kernova-app`), with npm 11.16 or later. A teammate's copy or `npm ci` compiled better-sqlite3, though it comes ready-made. For an existing project or an earlier npm, see [Troubleshooting](https://docs-app.kernova.site/framework/troubleshooting/#npm-ci-fails-with-gyp-err).
+- **New npm projects install from their lockfile without a C++ compiler** (`create-kernova-app`, `@kernova/cli`), with npm 11.16 or later. A teammate's copy or `npm ci` compiled better-sqlite3, though it comes ready-made. For an existing project or an earlier npm, see [Troubleshooting](https://docs-app.kernova.site/framework/troubleshooting/#npm-ci-fails-with-gyp-err).
 
 ## [2.8.1] — 2026-12-29
 

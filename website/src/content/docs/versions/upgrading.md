@@ -35,8 +35,8 @@ pnpm 11 and later don't install a version until it has been on npm for 24 hours 
 To get a release on its first day, name the versions (the [Changelog](/versions/changelog/) lists them under *Current versions*):
 
 ```bash
-pnpm add @kernova/framework@2.8.1 @kernova/core@2.8.1 @kernova/cli@1.11.1
-pnpm create kernova-app@1.9.1 my-app
+pnpm add @kernova/framework@2.8.2 @kernova/core@2.8.2 @kernova/cli@1.11.2
+pnpm create kernova-app@1.9.2 my-app
 ```
 
 pnpm installs a version you name and notes it under `minimumReleaseAgeExclude` in `pnpm-workspace.yaml`. Otherwise, wait a day and use the commands above. To take Kernova's releases on day one every time, add them to that list yourself:
@@ -55,6 +55,14 @@ pnpm install
 ```
 
 Check what you got with `pnpm list @kernova/core @kernova/cli`.
+
+## From 2.8.1 to 2.8.2
+
+No code needs to change. Check these:
+
+- **If you send `"store": false`** for privacy, upgrade. Earlier versions still kept the request's text and its tools' arguments in `kernova-data/kernova.db`. What they saved stays there until you delete it, for example with a [retention policy](/guides/events/#retention-policies).
+- **`autoSave` skips messages sent with `"store": false`.** If you relied on it, save what matters with `ctx.remember()`.
+- **If a copy of your npm project doesn't install** without a C++ compiler, add `allowScripts` to its `package.json`: see [Troubleshooting](/framework/troubleshooting/#npm-ci-fails-with-gyp-err).
 
 ## From 2.8.0 to 2.8.1
 
