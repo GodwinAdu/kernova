@@ -17,7 +17,7 @@ Every package follows [Semantic Versioning](https://semver.org/): `MAJOR.MINOR.P
 
 The packages are versioned separately, because not all of them change in every release. A Kernova release is named after `@kernova/core`'s version, and its notes list every package it publishes. The current versions are at the top of the [Changelog](/versions/changelog/).
 
-Use a caret range (`^2.8.0`) so you get fixes and features without breaking changes, and upgrade the `@kernova` packages together, so each has the versions of the others it was released with.
+Use a caret range (`^2.8.1`) so you get fixes and features without breaking changes, and upgrade the `@kernova` packages together, so each has the versions of the others it was released with.
 
 ## Supported versions
 

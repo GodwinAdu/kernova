@@ -7,9 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.8.1] — 2026-12-29
+
+Releases: `@kernova/core` 2.8.1, `@kernova/framework` 2.8.1, `@kernova/cli` 1.11.1, `create-kernova-app` 1.9.1.
+
+Memory is searched and deleted where it's saved, and a privacy bug on PostgreSQL is fixed. [Upgrading](https://docs-app.kernova.site/versions/upgrading/#from-280-to-281) lists what to check.
+
 ### Security
 
-- **A user's memories stay theirs on PostgreSQL** (`@kernova/core`). With memory v2 (`version: 2`) on PostgreSQL, a recall that found nothing by meaning or full-text search could return another user's memories. If your app has sign-in and uses memory v2 with PostgreSQL, update.
+- **A user's memories stay theirs on PostgreSQL** (`@kernova/core`). With memory v2 (`version: 2`) on PostgreSQL, a recall that found nothing by meaning or full-text search could return another user's memories. If your app has sign-in and uses memory v2 with PostgreSQL, update. Versions 2.5.0 to 2.8.0 are affected.
 
 ### Added
 
@@ -26,7 +32,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Memory answers questions without an embedding model** (`@kernova/core`, `@kernova/framework`). "What's my cat's name?" found nothing unless a memory had all those words.
 - **An agent's own `ctx.remember()` and `ctx.recall()` use the app's memory** (`@kernova/framework`), with their tags. They always used the local SQLite file.
 - **Memories are saved when the embedding model's size doesn't fit the PostgreSQL table** (`@kernova/core`). Saving failed; now they're found by their words, and the server says how to get search by meaning.
-- **Memory v2 saves with a `provider` and a `table` name of your own** (`@kernova/framework`). It shared the table of the older memory and every save failed; it now uses `<table>_v2`.
+- **Memory v2 saves with `provider: 'postgres'` and a `table` name of your own** (`@kernova/framework`). It shared the table of the older memory and every save failed; it now uses `<table>_v2`.
 - **Tools that call their own server reach the right one** (`@kernova/cli`). `kernova dev` and `kernova start` give the agents `KERNOVA_URL`, so a second app's tools no longer call the first app.
 
 ## [2.8.0] — 2026-12-28

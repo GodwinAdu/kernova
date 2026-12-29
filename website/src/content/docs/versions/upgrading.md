@@ -35,8 +35,8 @@ pnpm 11 and later don't install a version until it has been on npm for 24 hours 
 To get a release on its first day, name the versions (the [Changelog](/versions/changelog/) lists them under *Current versions*):
 
 ```bash
-pnpm add @kernova/framework@2.8.0 @kernova/core@2.8.0 @kernova/cli@1.11.0
-pnpm create kernova-app@1.9.0 my-app
+pnpm add @kernova/framework@2.8.1 @kernova/core@2.8.1 @kernova/cli@1.11.1
+pnpm create kernova-app@1.9.1 my-app
 ```
 
 pnpm installs a version you name and notes it under `minimumReleaseAgeExclude` in `pnpm-workspace.yaml`. Otherwise, wait a day and use the commands above. To take Kernova's releases on day one every time, add them to that list yourself:
@@ -55,6 +55,16 @@ pnpm install
 ```
 
 Check what you got with `pnpm list @kernova/core @kernova/cli`.
+
+## From 2.8.0 to 2.8.1
+
+**If your app has sign-in and uses memory v2 on PostgreSQL, upgrade now.** A recall could return another user's memories. Versions 2.5.0 to 2.8.0 are affected.
+
+No code needs to change. Check these if you use memory:
+
+- **`DELETE /memory/:id` really deletes**, and answers 404 when there's no such memory. Memories you deleted earlier with memory v2 or a `provider` on are still there: search for them and delete them again.
+- **Memories saved before you turned on memory v2 or a provider** are recalled along with the new ones.
+- **Memory v2 with `provider: 'postgres'` and a `table` of your own** now saves in `<table>_v2`. SQLite keeps the name you set.
 
 ## From 2.7 to 2.8
 
