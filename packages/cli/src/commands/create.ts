@@ -120,9 +120,9 @@ export default defineConfig({
 
   // Write package.json
   const deps: Record<string, string> = {
-    '@kernova/framework': '^2.8.1',
-    '@kernova/core': '^2.8.1',
-    '@kernova/cli': '^1.11.1',
+    '@kernova/framework': '^2.8.2',
+    '@kernova/core': '^2.8.2',
+    '@kernova/cli': '^1.11.2',
   };
 
   if (options.framework === 'next') {
@@ -148,6 +148,8 @@ export default defineConfig({
       '@types/node': '^22.0.0',
       '@types/react': '^19.0.0',
     },
+    // npm compiles better-sqlite3 from a lockfile, though it comes ready-made (npm 11.16 and later read this)
+    allowScripts: { 'better-sqlite3': false, esbuild: true, sharp: true, 'unrs-resolver': true },
   }, null, 2) + '\n');
 
   // Write tsconfig
