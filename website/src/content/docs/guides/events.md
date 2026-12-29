@@ -175,7 +175,9 @@ Over HTTP, send `"store": false` to `/agents/:name` or `/agents/:name/stream`. T
 
 - The events are still saved, without `goal`, `arguments`, `message` and `token`, and with `textNotKept: true`.
 - Live subscribers and triggers get the whole event.
+- It covers everything the request starts, such as other agents it asks.
 - Error messages are kept. So is anything else in events you publish yourself.
+- A [workflow](/concepts/workflows/) that a tool starts still saves its own input and results, to carry on after a restart. So does anything your tools save.
 
 To delete events saved earlier, use a [retention policy](#retention-policies).
 

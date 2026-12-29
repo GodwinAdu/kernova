@@ -104,7 +104,8 @@ export interface SubmitOptions {
   conversation?: Array<{ role: "user" | "assistant" | "system"; content: string }>;
   /**
    * false: the saved event history doesn't keep what was written (the request, tool arguments, log
-   * lines). Events still arrive in full at live subscribers. Error messages are kept
+   * lines), also for what the request starts. Events still arrive in full at live subscribers.
+   * Error messages are kept, and a workflow a tool starts saves its own input to be able to resume
    */
   store?: boolean;
 }
