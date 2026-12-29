@@ -913,7 +913,7 @@ function buildRoutes(
     owner: string | null | undefined;
     userId?: string;
     context?: Record<string, unknown>;
-    /** false: neither message is saved */
+    /** false: neither message is saved, here, in the event history or as a memory */
     store: boolean;
     signal: AbortSignal;
     options?: SubmitOptions;
@@ -938,7 +938,7 @@ function buildRoutes(
       priority: 'medium',
       owner: turn.userId || 'system',
       metadata: { threadId: turn.threadId, agentRoute: turn.agent.route, targetAgent: turn.definitionId, ...turn.context },
-    }, { ...turn.options, conversation: toTurns(earlier) }, {
+    }, { ...turn.options, conversation: toTurns(earlier), store: turn.store }, {
       memories: memoryNote(memories), data: turn.context, signal: turn.signal, onStatus: turn.onStatus,
     });
 
@@ -946,7 +946,7 @@ function buildRoutes(
     const content = String(intent.result?.summary || intent.result?.data || '').replace(/^\s+/, '');
     const failed = intent.intentStatus === 'failed';
 
-    if (memory?.autoSave === true && isPersonalInfo(turn.input)) {
+    if (turn.store && memory?.autoSave === true && isPersonalInfo(turn.input)) {
       try {
         await userMemory.save(turn.input, turn.userId, {
           tags: ['user-fact', 'auto-saved'],

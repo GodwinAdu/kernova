@@ -126,6 +126,7 @@ if (result.result?.success) {
 - **`metadata.threadId`** groups intents into a conversation: the agent sees earlier successful turns of the same thread (older turns are summarized). Without it, each intent is independent.
 - Retrieved documents from `kernel.rag` are added to the agent's context automatically.
 - **`options.onToken`** (`SubmitOptions`) receives the answer's tokens as the model streams them. Each model turn streams, tool-calling turns included. Self-reflection is skipped for a streamed answer, since it has already been sent. `app.stream()` in the SDK is built on this.
+- **`options.store: false`** leaves what was written (the request, tool arguments) out of the [saved event history](/guides/events/#leaving-out-what-people-write).
 - Each agent has a time limit (`timeoutMs`, default 120 s) and retries a model call once after a 429, 5xx, timeout or network error (`retries`, default 1). A timed-out intent fails with "Agent ... timed out after N ms". Each retry publishes an `agent.model_retry` event.
 
 ### Accessor Properties

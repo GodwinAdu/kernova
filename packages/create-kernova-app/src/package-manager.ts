@@ -59,6 +59,16 @@ export function pnpmWorkspaceYaml(): string {
 }
 
 /**
+ * `allowScripts` in package.json for npm. better-sqlite3 ships ready-made binaries and says
+ * `"gypfile": false`, but npm doesn't write that in the lockfile: installing from it (a teammate's
+ * copy, CI, `npm ci`) compiled the package, which fails without a C++ compiler. npm 11.16 and later
+ * read this; npm 12 runs only the scripts approved here. Earlier ones need `--ignore-scripts`.
+ */
+export function npmAllowScripts(): Record<string, boolean> {
+  return Object.fromEntries(BUILT_DEPENDENCIES.map(name => [name, name !== 'better-sqlite3']));
+}
+
+/**
  * .yarnrc for Yarn 1: no install scripts. Yarn 1 ignores `"gypfile": false` and compiles
  * better-sqlite3 from source (node-gyp, which needs Visual Studio on Windows and a compiler
  * elsewhere), although it ships ready-made binaries for every platform; npm, pnpm, Bun and Yarn 2+

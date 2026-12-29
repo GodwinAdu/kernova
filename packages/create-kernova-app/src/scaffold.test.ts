@@ -56,6 +56,12 @@ describe('the package manager the project is made with', () => {
     expect(readdirSync(directory)).toContain('pnpm-workspace.yaml');
   });
 
+  it('npm: installs from the lockfile without compiling better-sqlite3, which comes ready-made', () => {
+    const allowScripts = (pm: 'npm' | 'pnpm') => JSON.parse(scaffold('default', 'next', pm).read('package.json')).allowScripts;
+    expect(allowScripts('npm')).toEqual({ 'better-sqlite3': false, esbuild: true, sharp: true, 'unrs-resolver': true });
+    expect(allowScripts('pnpm')).toBeUndefined();
+  });
+
   it('npm: no pnpm settings; Expo: the mobile script and the app say the right commands', () => {
     expect(readdirSync(scaffold('default').directory)).not.toContain('pnpm-workspace.yaml');
     const { read } = scaffold('default', 'expo', 'pnpm');

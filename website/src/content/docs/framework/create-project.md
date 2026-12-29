@@ -49,7 +49,7 @@ Pick your package manager with the menu above a command block: the project is ma
 
 | Package manager | Added to the project | Why |
 |---|---|---|
-| npm | nothing | |
+| npm | `allowScripts` in package.json | From a lockfile, npm compiles better-sqlite3, which needs a C++ compiler, instead of using its ready-made binaries. npm 11.16 and later read this setting |
 | pnpm | `pnpm-workspace.yaml` approving esbuild, better-sqlite3, sharp and unrs-resolver | pnpm 10 and later run no install script they weren't told about, and pnpm 11 and later stop the install |
 | Yarn | `.yarnrc`, `.yarnrc.yml` (`nodeLinker: node-modules`), `dependenciesMeta` in package.json, an empty `yarn.lock` | Yarn compiles better-sqlite3 from source, which needs a C++ compiler, instead of using its ready-made binaries; Plug'n'Play doesn't work with Next.js |
 | Bun | nothing | |

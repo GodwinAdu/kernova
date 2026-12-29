@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import { globalsCss } from './templates/globals-css.js';
 import { landingPage } from './templates/landing-page.js';
 import { chatPage } from './templates/chat-page.js';
-import { pnpmWorkspaceYaml, runScript, runScriptIn, yarnrc, yarnrcYml, type PackageManager } from './package-manager.js';
+import { npmAllowScripts, pnpmWorkspaceYaml, runScript, runScriptIn, yarnrc, yarnrcYml, type PackageManager } from './package-manager.js';
 
 export interface ScaffoldOptions {
   name: string;
@@ -220,6 +220,7 @@ function packageJsonTemplate(name: string, framework: string, pm: PackageManager
     scripts,
     dependencies: deps,
     devDependencies: Object.keys(devDeps).length > 0 ? devDeps : undefined,
+    allowScripts: pm === 'npm' ? npmAllowScripts() : undefined,
     // Yarn 2+ would compile better-sqlite3 from source (it ignores "gypfile": false): its ready-made binaries are used instead
     dependenciesMeta: pm === 'yarn' ? { 'better-sqlite3': { built: false } } : undefined,
   }, null, 2) + '\n';

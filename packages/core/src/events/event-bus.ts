@@ -13,9 +13,30 @@
  * hot cache for recent events.
  */
 
+import { AsyncLocalStorage } from 'node:async_hooks';
 import type { KernovaEvent, KernovaId } from '@kernova/types';
 import { EventStore, type EventStoreConfig, type EventQuery, type EventStoreStats } from './event-store.js';
 import { generateId } from '../utils.js';
+
+/**
+ * The fields of Kernova's own events that carry what people and agents write: a request (goal), a
+ * tool's arguments, an agent's log line (message) and pieces of an answer (token)
+ */
+const WRITTEN = ['goal', 'arguments', 'message', 'token'];
+
+/** True while a request runs whose text isn't kept */
+const textNotKept = new AsyncLocalStorage<boolean>();
+
+/** Events published while `fn` runs are saved without what people and agents wrote. Subscribers still get all of it */
+export function withoutKeepingText<T>(fn: () => T): T {
+  return textNotKept.run(true, fn);
+}
+
+function withoutText(event: KernovaEvent): KernovaEvent {
+  if (!event.data || !WRITTEN.some(field => field in event.data)) return event;
+  const data = Object.fromEntries(Object.entries(event.data).filter(([field]) => !WRITTEN.includes(field)));
+  return { ...event, data: { ...data, textNotKept: true } };
+}
 
 type EventHandler = (event: KernovaEvent) => void | Promise<void>;
 
@@ -78,7 +99,7 @@ export class EventBus {
 
     // Persist to SQLite (async batched)
     if (this.store) {
-      this.store.append(event);
+      this.store.append(textNotKept.getStore() ? withoutText(event) : event);
     }
 
     // Dispatch to matching subscribers
