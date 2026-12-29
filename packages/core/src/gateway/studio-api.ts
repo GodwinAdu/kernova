@@ -453,7 +453,7 @@ export function describeEvent(event: Pick<KernovaEvent, 'eventType' | 'data'>): 
     return text.length > 160 ? `${text.slice(0, 159)}…` : text;
   };
   switch (event.eventType) {
-    case 'intent.created': return `New request: ${short(data.goal)}`;
+    case 'intent.created': return data.textNotKept ? 'New request (its text isn\'t kept)' : `New request: ${short(data.goal)}`;
     case 'intent.planning': return 'Choosing an agent for the request';
     // Sent twice: when the status changes, and with the agent once it starts
     case 'intent.executing': return data.agentId ? 'The agent started on the request' : 'Request handed to an agent';

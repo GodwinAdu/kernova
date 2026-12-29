@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+
+- **`"store": false` keeps what people write out of the event history too** (`@kernova/core`, `@kernova/framework`). The messages weren't saved in the thread, but `kernova-data/kernova.db` still kept the request and the arguments of its tools. Events saved before this update keep their text: delete the old ones if that matters to you ([how](https://docs-app.kernova.site/guides/events/#leaving-out-what-people-write)).
+
+### Added
+
+- **`kernel.submit(intent, { store: false })`** (`@kernova/core`): the same for your own code.
+
+### Changed
+
+- **A message sent with `"store": false` isn't saved as a memory by `autoSave`** (`@kernova/framework`). An agent can still remember something with a tool or `ctx.remember()`.
+
+### Fixed
+
+- **New npm projects install from their lockfile without a C++ compiler** (`create-kernova-app`), with npm 11.16 or later. A teammate's copy or `npm ci` compiled better-sqlite3, though it comes ready-made. For an existing project or an earlier npm, see [Troubleshooting](https://docs-app.kernova.site/framework/troubleshooting/#npm-ci-fails-with-gyp-err).
+
 ## [2.8.1] — 2026-12-29
 
 Releases: `@kernova/core` 2.8.1, `@kernova/framework` 2.8.1, `@kernova/cli` 1.11.1, `create-kernova-app` 1.9.1.

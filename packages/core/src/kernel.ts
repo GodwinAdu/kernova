@@ -24,7 +24,7 @@ import type {
   ToolPolicy,
   ToolPolicyLayer,
 } from "@kernova/types";
-import { EventBus } from "./events/event-bus.js";
+import { EventBus, withoutKeepingText } from "./events/event-bus.js";
 import { MemoryEngine } from "./memory/memory-engine.js";
 import { AgentRegistry, type ToolStep } from "./agents/agent-registry.js";
 import { ContextEngine } from "./context/context-engine.js";
@@ -102,6 +102,12 @@ export interface SubmitOptions {
    * instead of the kernel's thread history
    */
   conversation?: Array<{ role: "user" | "assistant" | "system"; content: string }>;
+  /**
+   * false: the saved event history doesn't keep what was written (the request, tool arguments, log
+   * lines), also for what the request starts. Events still arrive in full at live subscribers.
+   * Error messages are kept, and a workflow a tool starts saves its own input to be able to resume
+   */
+  store?: boolean;
 }
 
 /** KERNOVA_MODEL as routing: "free", "free:fast", or "provider:model" ("provider" alone: its default) */
@@ -692,6 +698,12 @@ export class KernovaKernel {
     intent: Partial<Intent> & { goal: string },
     options: SubmitOptions = {},
   ): Promise<Intent> {
+    return options.store === false
+      ? withoutKeepingText(() => this.run(intent, options))
+      : this.run(intent, options);
+  }
+
+  private async run(intent: Partial<Intent> & { goal: string }, options: SubmitOptions): Promise<Intent> {
     if (!this.running) {
       throw new Error("Kernel is not running. Call start() first.");
     }

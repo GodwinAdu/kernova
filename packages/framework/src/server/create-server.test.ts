@@ -9,6 +9,7 @@ import { createServer as createHttpServer, type Server } from 'node:http';
 import { once } from 'node:events';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import Database from 'better-sqlite3';
 import type { AddressInfo } from 'node:net';
 import { createServer } from './create-server.js';
 import { KernovaClient } from '../../../client/src/index.js';
@@ -438,6 +439,14 @@ describe('framework server', () => {
     }
     // store: false left both of those messages out of the conversation
     expect((await get('/threads/turns1/messages')).messages).toHaveLength(2);
+    // ...and out of the event history
+    const db = new Database(join(root, 'kernova-data', 'kernova.db'), { readonly: true });
+    const saved = () => (db.prepare("SELECT data FROM events WHERE event_type = 'intent.created'").all() as Array<{ data: string }>).map(e => e.data);
+    // They're written about once a second
+    await vi.waitFor(() => expect(saved().filter(d => d.includes('textNotKept'))).toHaveLength(2), 5000);
+    expect(saved().join()).toContain('my first message');
+    expect(saved().join()).not.toContain('and now this');
+    db.close();
   });
 
   it('runs an agent with its own loop: history, model, live text and status', async () => {

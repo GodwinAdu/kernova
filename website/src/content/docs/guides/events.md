@@ -163,6 +163,24 @@ const testKernel = new KernovaKernel({
 });
 ```
 
+### Leaving out what people write
+
+Saved events keep the request's text (`goal`) and the arguments agents give their tools. For a private conversation, or when a person can ask you to delete their data, leave them out:
+
+```typescript
+await kernel.submit({ goal: message }, { store: false });
+```
+
+Over HTTP, send `"store": false` to `/agents/:name` or `/agents/:name/stream`. The messages then aren't saved in the thread, in the event history or by `autoSave`.
+
+- The events are still saved, without `goal`, `arguments`, `message` and `token`, and with `textNotKept: true`.
+- Live subscribers and triggers get the whole event.
+- It covers everything the request starts, such as other agents it asks.
+- Error messages are kept. So is anything else in events you publish yourself.
+- A [workflow](/concepts/workflows/) that a tool starts still saves its own input and results, to carry on after a restart. So does anything your tools save.
+
+To delete events saved earlier, use a [retention policy](#retention-policies).
+
 ---
 
 ## Querying Events

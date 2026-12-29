@@ -24,6 +24,25 @@ On Windows, run your terminal as Administrator.
 
 ---
 
+### `npm ci` fails with "gyp ERR!"
+
+A copy of a project (a teammate's computer, CI) stops while installing `better-sqlite3`, with "Could not find any Visual Studio installation to use" or a missing Python or compiler. The package comes ready-made, but npm compiles it when it installs from a lockfile.
+
+With npm 11.16 or later (`npm -v`), add this to the project's `package.json`. New projects have it:
+
+```json
+{
+  "allowScripts": { "better-sqlite3": false, "esbuild": true, "sharp": true, "unrs-resolver": true }
+}
+```
+
+With an earlier npm, update it (`npm install -g npm@11`), or install without running the packages' own scripts. If one of your packages needs its script, run it after:
+
+```bash
+npm ci --ignore-scripts
+npm rebuild some-package
+```
+
 ### pnpm installs an older version than the one released
 
 **Cause:** pnpm 11 and later wait 24 hours before installing a newly published version (`minimumReleaseAge`). In that day, `@latest`, `pnpm update` and `pnpm create kernova-app` give the version before it.
