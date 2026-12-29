@@ -64,7 +64,7 @@ No code needs to change. Check these if you use memory:
 
 - **`DELETE /memory/:id` really deletes**, and answers 404 when there's no such memory. Memories you deleted earlier with memory v2 or a `provider` on are still there: search for them and delete them again.
 - **Memories saved before you turned on memory v2 or a provider** are recalled along with the new ones.
-- **Memory v2 with both a `provider` and a `table`** now saves in `<table>_v2`.
+- **Memory v2 with `provider: 'postgres'` and a `table` of your own** now saves in `<table>_v2`. SQLite keeps the name you set.
 
 ## From 2.7 to 2.8
 

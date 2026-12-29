@@ -32,7 +32,7 @@ Memory is searched and deleted where it's saved, and a privacy bug on PostgreSQL
 - **Memory answers questions without an embedding model** (`@kernova/core`, `@kernova/framework`). "What's my cat's name?" found nothing unless a memory had all those words.
 - **An agent's own `ctx.remember()` and `ctx.recall()` use the app's memory** (`@kernova/framework`), with their tags. They always used the local SQLite file.
 - **Memories are saved when the embedding model's size doesn't fit the PostgreSQL table** (`@kernova/core`). Saving failed; now they're found by their words, and the server says how to get search by meaning.
-- **Memory v2 saves with a `provider` and a `table` name of your own** (`@kernova/framework`). It shared the table of the older memory and every save failed; it now uses `<table>_v2`.
+- **Memory v2 saves with `provider: 'postgres'` and a `table` name of your own** (`@kernova/framework`). It shared the table of the older memory and every save failed; it now uses `<table>_v2`.
 - **Tools that call their own server reach the right one** (`@kernova/cli`). `kernova dev` and `kernova start` give the agents `KERNOVA_URL`, so a second app's tools no longer call the first app.
 
 ## [2.8.0] — 2026-12-28
