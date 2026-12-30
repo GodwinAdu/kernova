@@ -185,6 +185,7 @@ gateway: {
     requests: 100,
     window: '1m',        // '30s', '1m', '5m', '1h'
   },
+  models: true,          // Serve the model API under /models (off by default)
 }
 ```
 
@@ -275,6 +276,7 @@ Settings for [Agent Skills](/framework/skills) (`SKILL.md` folders). Scripts in 
 
 - `gateway.rateLimit` limits requests per caller: the request body's `user.id`, or the client IP when there's none
 - `gateway.openaiCompat` serves `POST /v1/chat/completions`. The request's `model` picks the agent by route (default: the first agent). The reply comes back in one piece, also when `stream: true`
+- `gateway.models` serves the [model API](/guides/gateway/#model-api-the-apps-models-for-other-tools) on the agent server: the app's models in the OpenAI, Anthropic, Gemini and Ollama formats, plus speech, transcription and images. It's for the app's own servers, so it needs `KERNOVA_API_KEY` when one is set (and an admin under sign-in). `true`, or `{ formats, maxBodyBytes }`
 
 ---
 

@@ -287,20 +287,22 @@ export class AgentGateway {
 
   private async handleModelApi(api: ModelApi, req: IncomingMessage, res: ServerResponse, method: string, pathname: string, query: URLSearchParams): Promise<void> {
     let body: Record<string, unknown> | null = null;
+    let bytes: Buffer | undefined;
     if (method === 'POST') {
-      const raw = await this.readRawBody(req, api.maxBodyBytes);
-      if (raw === null) {
+      const read = await this.readRawBytes(req, api.maxBodyBytes);
+      if (read === null) {
         this.sendJson(res, 413, { error: 'Request body too large' });
         return;
       }
+      bytes = read;
       try {
-        const parsed = JSON.parse(raw);
+        const parsed = JSON.parse(read.toString('utf-8'));
         body = parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : null;
       } catch {
         body = null;
       }
     }
-    const handled = await api.handle({ method, path: pathname.slice(MODEL_API_PREFIX.length), query, body, headers: req.headers }, res);
+    const handled = await api.handle({ method, path: pathname.slice(MODEL_API_PREFIX.length), query, body, raw: bytes, headers: req.headers }, res);
     if (!handled) this.sendJson(res, 404, { error: 'Not found' });
   }
 
@@ -380,6 +382,12 @@ export class AgentGateway {
   }
 
   private async readRawBody(req: IncomingMessage, limit = this.config.maxBodyBytes): Promise<string | null> {
+    const bytes = await this.readRawBytes(req, limit);
+    return bytes === null ? null : bytes.toString('utf-8');
+  }
+
+  /** The body's bytes, or null when it's over `limit` or the request failed */
+  private async readRawBytes(req: IncomingMessage, limit = this.config.maxBodyBytes): Promise<Buffer | null> {
     return new Promise((resolve) => {
       const chunks: Buffer[] = [];
       let size = 0;
@@ -393,8 +401,9 @@ export class AgentGateway {
         chunks.push(chunk);
       });
 
+      // `limit`, not the gateway's own: the model API takes bodies over the 1 MB other routes take
       req.on('end', () => {
-        resolve(size > this.config.maxBodyBytes ? null : Buffer.concat(chunks).toString('utf-8'));
+        resolve(size > limit ? null : Buffer.concat(chunks));
       });
 
       req.on('error', () => resolve(null));

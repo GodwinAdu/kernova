@@ -200,6 +200,8 @@ async function runDev(projectRoot: string, options: DevOptions, freeModels: Free
   let agentProcess: ChildProcess | null = null;
   let appProcess: ChildProcess | null = null;
   let stopping = false;
+  // Up here, with the rest: shutdown() reads it, and Next.js can stop before Studio starts
+  let studio: Promise<RunningStudio> | null = null;
   let reloadStart = 0;
   let failure: string | null = null;
   /** Lines held back at startup, shown if the agent server doesn't come up */
@@ -378,7 +380,6 @@ async function runDev(projectRoot: string, options: DevOptions, freeModels: Free
   started = true;
 
   // Studio, on the first s
-  let studio: Promise<RunningStudio> | null = null;
   const openStudio = async () => {
     try {
       const { url } = await (studio ??= startStudioServer({ gateway: `http://127.0.0.1:${agentPort}`, token: agentKey(projectRoot), projectRoot }));
@@ -390,8 +391,8 @@ async function runDev(projectRoot: string, options: DevOptions, freeModels: Free
     }
   };
 
-  // Stopping
-  const shutdown = async (code = 0) => {
+  // Stopping. A function declaration, so a child that exits during startup can call it
+  async function shutdown(code = 0): Promise<void> {
     if (stopping) return;
     stopping = true;
     if (process.stdin.isTTY) { try { process.stdin.setRawMode(false); } catch { /* not a terminal any more */ } }
@@ -402,7 +403,7 @@ async function runDev(projectRoot: string, options: DevOptions, freeModels: Free
     await studio?.then(s => s.close()).catch(() => {});
     console.log(statusLine('ok', 'stopped', ''));
     process.exit(code);
-  };
+  }
   process.on('SIGINT', () => { void shutdown(0); });
   process.on('SIGTERM', () => { void shutdown(0); });
 

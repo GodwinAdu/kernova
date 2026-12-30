@@ -142,12 +142,30 @@ const kernel = new KernovaKernel({
 | Anthropic | `POST /v1/messages`, `POST /v1/messages/count_tokens` (an estimate) |
 | Gemini | `POST /v1beta/models/{model}:generateContent`, `:streamGenerateContent` (`?alt=sse` or a JSON array), `GET /v1beta/models` |
 | Ollama | `POST /api/chat` (streams NDJSON unless `stream: false`), `GET /api/tags` |
+| Speech, transcription, images (OpenAI's format) | `POST /v1/audio/speech`, `POST /v1/audio/transcriptions`, `POST /v1/images/generations` |
+
+In a framework app (`kernova.config.ts`), turn it on with `gateway: { models: true }`. The agent server then serves it, for the app's own servers.
 
 **What's passed through:**
 - **Requests:** messages, images, tools and tool results, temperature, token limits, stop sequences and JSON output.
 - **Streaming:** each format's own.
 
 - **Responses API:** what Codex uses. Function tools, custom (free-text) tools and MCP tool groups all work. Responses aren't stored, so send the whole conversation each time: `previous_response_id` gets a 400. Tools that OpenAI runs itself, such as `web_search`, are left out.
+
+**Speech, transcription and images** use the providers the app has that can do them, with fallback, as `kernel.models.speak()`, `transcribe()` and `generateImage()` do:
+- **Free:** transcription with a Groq key or Cloudflare Workers AI; speech with a Gemini or Groq key; images with Cloudflare Workers AI.
+- **`model`** may name a provider (`groq`, `cloudflare`) to use only that one. Any other name (`whisper-1`, `tts-1`) means the first provider that can.
+- **Transcription** takes `multipart/form-data`, as OpenAI's does: `file`, and optionally `language`, `prompt` and `response_format` (`json` or `text`).
+- **Speech** takes JSON `{ input, voice? }` (at most 4,096 characters) and answers with the audio itself. Its type, often `audio/wav`, is in `Content-Type`.
+- **Images** take JSON `{ prompt, n?, seed? }` (`n` at most 4) and answer `{ data: [{ b64_json, mime_type }] }`. There's no `url` format: the images aren't hosted anywhere.
+- **No provider for it:** the answer is 501, with what to set up in the message.
+
+```bash
+curl -X POST "$KERNOVA_URL/models/v1/audio/transcriptions" -H "Authorization: Bearer $KERNOVA_API_KEY" \
+  -F file=@note.webm -F language=en
+curl -X POST "$KERNOVA_URL/models/v1/audio/speech" -H "Authorization: Bearer $KERNOVA_API_KEY" \
+  -H 'Content-Type: application/json' -d '{"input":"Akwaaba!"}' -o hello.wav
+```
 
 **Picking the model:**
 - **By name:** `free`, `free:fast`, `free:tools`, `free:vision`, a provider (`groq`), or a provider and model (`groq:openai/gpt-oss-120b`).

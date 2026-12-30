@@ -2,7 +2,7 @@
  * Framework configuration types.
  */
 
-import type { KernelConfig, SkillScriptOptions } from '@kernova/core';
+import type { KernelConfig, ModelApiOptions, SkillScriptOptions } from '@kernova/core';
 
 export interface ModelConfig {
   /**
@@ -170,6 +170,12 @@ export interface KernovaFrameworkConfig {
       requests: number;
       window: string;
     };
+    /**
+     * The model API under /models: the app's models, free ones included, in the OpenAI, Anthropic,
+     * Gemini and Ollama formats, plus speech, transcription and images. For the app's own servers
+     * (KERNOVA_API_KEY), so its web side can transcribe or draw with the app's providers. Off by default
+     */
+    models?: boolean | ModelApiOptions;
     /** Enable WebSocket server alongside HTTP */
     websocket?: boolean | {
       enabled: boolean;
