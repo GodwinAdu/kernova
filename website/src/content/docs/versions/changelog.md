@@ -14,15 +14,32 @@ This page is built from [`CHANGELOG.md`](https://github.com/GodwinAdu/kernova/bl
 
 | Package | Version | What it is |
 |---|---|---|
-| [`@kernova/cli`](https://www.npmjs.com/package/@kernova/cli) | 1.11.2 | Kernova CLI - Developer tools for the Intelligent Systems Runtime |
+| [`@kernova/cli`](https://www.npmjs.com/package/@kernova/cli) | 1.12.0 | Kernova CLI - Developer tools for the Intelligent Systems Runtime |
 | [`@kernova/client`](https://www.npmjs.com/package/@kernova/client) | 0.1.1 | Kernova client: talk to Kernova agents from any JavaScript app (web, React Native, Expo, Node), with streaming and React hooks |
-| [`@kernova/core`](https://www.npmjs.com/package/@kernova/core) | 2.8.2 | Kernova Core - The AI Agent Runtime Engine |
+| [`@kernova/core`](https://www.npmjs.com/package/@kernova/core) | 2.9.0 | Kernova Core - The AI Agent Runtime Engine |
 | [`@kernova/expo`](https://www.npmjs.com/package/@kernova/expo) | 0.1.1 | Kernova for Expo and React Native: chat with your Kernova agents from a mobile app, with streaming replies, auto-detected dev server, and secure token storage |
-| [`@kernova/framework`](https://www.npmjs.com/package/@kernova/framework) | 2.8.2 | Full-stack AI agent framework — frontend + agents in one project |
+| [`@kernova/framework`](https://www.npmjs.com/package/@kernova/framework) | 2.9.0 | Full-stack AI agent framework — frontend + agents in one project |
 | [`@kernova/sdk`](https://www.npmjs.com/package/@kernova/sdk) | 2.3.0 | Kernova SDK - High-level API for building intelligent applications |
 | [`@kernova/types`](https://www.npmjs.com/package/@kernova/types) | 1.4.0 | Kernova Type Definitions - The Universal Object Model |
-| [`create-kernova-app`](https://www.npmjs.com/package/create-kernova-app) | 1.9.2 | Create a full-stack Kernova AI agent app |
+| [`create-kernova-app`](https://www.npmjs.com/package/create-kernova-app) | 1.10.0 | Create a full-stack Kernova AI agent app |
 | [`kernova`](https://www.npmjs.com/package/kernova) | 1.0.1 | The Kernova CLI: run `npx kernova` to create, develop, and deploy AI agent apps |
+
+## [2.9.0] — 2026-12-30
+
+Releases: `@kernova/core` 2.9.0, `@kernova/framework` 2.9.0, `@kernova/cli` 1.12.0, `create-kernova-app` 1.10.0.
+
+The model API can now speak, transcribe and make pictures with the app's own providers, and framework apps can serve it with `gateway.models`. [Upgrading](https://docs-app.kernova.site/versions/upgrading/#from-282-to-290) lists what to check.
+
+### Added
+
+- **Speech, transcription and images in the model API** (`@kernova/core`): `POST /models/v1/audio/speech`, `/models/v1/audio/transcriptions` and `/models/v1/images/generations`, in OpenAI's format. They use the app's providers that can do each one, free ones included, with fallback. They answer 501 when none can. See [Model API](https://docs-app.kernova.site/guides/gateway/#model-api-the-apps-models-for-other-tools).
+- **`gateway.models` in `kernova.config.ts`** (`@kernova/framework`): the agent server serves the model API, for the app's own servers (`KERNOVA_API_KEY`). A framework app's web side can now transcribe, speak and draw with the app's providers.
+
+### Fixed
+
+- **`ctx.useTool('web-search', …)` finds the built-in tool** (`@kernova/framework`), as the agents guide shows. It only matched the kernel's long ID (`_kernova_built-in-tools_web-search`) or the display name (`Web Search`), so the short name failed with "Tool not found".
+- **Model API requests over 1 MB work** (`@kernova/core`). The gateway checked a body's final size against its own 1 MB limit instead of the model API's (20 MB by default), so long conversations from Claude Code or Codex failed with 413.
+- **`kernova dev` stops cleanly when Next.js can't start** (`@kernova/cli`), for example when its port is taken. It crashed with "Cannot access 'shutdown' before initialization".
 
 ## [2.8.2] — 2026-12-29
 

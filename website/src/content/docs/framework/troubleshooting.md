@@ -47,7 +47,7 @@ npm rebuild some-package
 
 **Cause:** pnpm 11 and later wait 24 hours before installing a newly published version (`minimumReleaseAge`). In that day, `@latest`, `pnpm update` and `pnpm create kernova-app` give the version before it.
 
-**Fix:** name the version, for example `pnpm add @kernova/core@2.8.2` or `pnpm create kernova-app@1.9.2`, or wait a day. See [Upgrading](/versions/upgrading/#with-pnpm-new-versions-wait-a-day).
+**Fix:** name the version, for example `pnpm add @kernova/core@2.9.0` or `pnpm create kernova-app@1.10.0`, or wait a day. See [Upgrading](/versions/upgrading/#with-pnpm-new-versions-wait-a-day).
 
 ---
 
