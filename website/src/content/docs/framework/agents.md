@@ -135,7 +135,7 @@ export default defineAgent({
 | `callerInstructions` | System messages sent to `/v1/chat/completions`; empty elsewhere |
 | `data` | The `context` sent with the request |
 | `model(request)` | One model call. Returns `content`, `toolCalls` and `usage`; `onText` gets the text as it's written |
-| `useTool(name, params)` | Runs a tool, with its checks and approval |
+| `useTool(name, params)` | Runs a tool, with its checks and approval. Name it as in `tools`: `web-search` for a built-in tool, or your tool's name |
 | `emit(text)`, `status(text)` | Send a piece of the reply, or show what you're doing |
 | `signal` | Aborted when the person closes the page or presses stop |
 | `trigger`, `autonomous` | What started the run, when no person did |

@@ -7,6 +7,8 @@
  *   Gemini     POST /models/v1beta/models/{model}:generateContent | :streamGenerateContent
  *              GET /models/v1beta/models
  *   Ollama     POST /models/api/chat, GET /models/api/tags
+ *   Media      POST /models/v1/audio/transcriptions, /models/v1/audio/speech, /models/v1/images/generations
+ *              (OpenAI's format, with the providers that can: media.ts)
  *
  * The model name picks the app's model: `free`, `free:fast`, `groq:openai/gpt-oss-120b`; any
  * other name (a client's own) means the app's default model.
@@ -22,6 +24,7 @@ import { readResponses, responsesWriter } from './responses.js';
 import { anthropicModels, anthropicWriter, countAnthropicTokens, readAnthropic } from './anthropic.js';
 import { geminiModels, geminiWriter, readGemini } from './gemini.js';
 import { ollamaTags, ollamaWriter, readOllama } from './ollama.js';
+import { images, speech, transcription, type MediaReply } from './media.js';
 
 export type { ModelApiFormat } from './common.js';
 export { targetFor } from './common.js';
@@ -42,6 +45,8 @@ export interface ModelApiRequest {
   query: URLSearchParams;
   /** The parsed JSON body (null when there is none, or it isn't JSON) */
   body: Record<string, unknown> | null;
+  /** The body as it came: audio uploads are multipart, not JSON */
+  raw?: Uint8Array;
   headers: Record<string, string | string[] | undefined>;
   /** Told once how the request went: the model that answered and its tokens, or the error */
   onAnswer?: (answer: ModelApiAnswer) => void;
@@ -87,6 +92,13 @@ export class ModelApi {
       const writer = openAIWriter(Boolean((body?.stream_options as { include_usage?: unknown } | undefined)?.include_usage));
       await this.run(req, res, writer, () => readOpenAI(this.body(body), this.target(body?.model)), 'openai');
       return true;
+    }
+    if (this.formats.has('openai') && method === 'POST') {
+      const media = MEDIA_ROUTES[path];
+      if (media) {
+        await this.media(req, res, () => media(this.router, req));
+        return true;
+      }
     }
     if (this.formats.has('openai') && path === '/v1/responses' && method === 'POST') {
       await this.run(req, res, responsesWriter(body), () => readResponses(this.body(body), this.target(body?.model)), 'openai');
@@ -199,9 +211,23 @@ export class ModelApi {
     res.end();
   }
 
+  private async media(req: ModelApiRequest, res: ServerResponse, make: () => Promise<MediaReply>): Promise<void> {
+    try {
+      const reply = await make();
+      res.writeHead(reply.status, { 'Content-Type': reply.type, 'Cache-Control': 'no-store', 'X-Kernova-Provider': reply.provider });
+      res.end(reply.body);
+      req.onAnswer?.({ provider: reply.provider, model: reply.model });
+    } catch (error) {
+      req.onAnswer?.({ error: this.describe(error).message });
+      this.fail(res, openAIWriter(false), error);
+    }
+  }
+
   private describe(error: unknown): { status: number; message: string } {
     const message = error instanceof Error ? error.message : String(error);
     if (error instanceof ModelApiError) return { status: error.status, message };
+    // The app has no provider for it (ModelRouter's media calls)
+    if (/^No provider here can |can't .+ here: it isn't set up/.test(message)) return { status: 501, message };
     if (error instanceof NoFreeModelError) return { status: 503, message };
     const status = (error as { status?: unknown })?.status;
     return { status: typeof status === 'number' && status >= 400 && status < 600 ? status : 502, message };
@@ -217,6 +243,15 @@ export class ModelApi {
     res.end(JSON.stringify(body));
   }
 }
+
+const MEDIA_ROUTES: Record<string, (router: ModelRouter, req: ModelApiRequest) => Promise<MediaReply>> = {
+  '/v1/audio/transcriptions': (router, req) => {
+    const type = req.headers['content-type'];
+    return transcription(router, req.raw, (Array.isArray(type) ? type[0] : type) ?? '');
+  },
+  '/v1/audio/speech': (router, req) => speech(router, req.body),
+  '/v1/images/generations': (router, req) => images(router, req.body),
+};
 
 /** The same chunks, telling `onAnswer` who answered once the last one has gone by */
 async function* told(chunks: AsyncIterable<StreamChunk>, onAnswer: (answer: ModelApiAnswer) => void): AsyncGenerator<StreamChunk> {

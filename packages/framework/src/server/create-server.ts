@@ -11,7 +11,7 @@ import { mkdirSync } from 'node:fs';
 import { createServer as createHttpServer } from 'node:http';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import {
-  ApprovalManager, createFreeModeration, generateId, KernovaKernel, now, RateLimiter, setLongInterval, SkillLibrary, skillsPlugin,
+  ApprovalManager, createFreeModeration, generateId, KernovaKernel, ModelApi, MODEL_API_PREFIX, now, RateLimiter, setLongInterval, SkillLibrary, skillsPlugin,
   SKILL_TOOL_NAMES, studioEvent, type LongTimer,
 } from '@kernova/core';
 import { loadConfig } from './load-config.js';
@@ -57,6 +57,7 @@ import type { AgentDefinition as FrameworkAgentDef } from '../types/agent.js';
 import type { MiddlewareContext } from '../types/middleware.js';
 import type { TokenUsage } from '@kernova/types';
 import type { SubmitOptions } from '@kernova/core';
+import { toolIdFor } from './tool-names.js';
 import type { DiscoveredAgent } from './discover-agents.js';
 import type { DiscoveredTool } from './discover-tools.js';
 import type { DiscoveredMemory } from './discover-memory.js';
@@ -1111,6 +1112,41 @@ function buildRoutes(
     });
   }
 
+  // ─── Model API (gateway.models) ────────────────────────────────────────────
+  // The app's models straight, free ones included, with speech, transcription and images: for the
+  // app's own servers (not a USER_ROUTE, so it needs KERNOVA_API_KEY under sign-in)
+
+  if (config.gateway?.models) {
+    const modelApi = new ModelApi(kernel.models, config.gateway.models === true ? {} : config.gateway.models);
+    for (const method of ['GET', 'POST']) {
+      routes.push({
+        method,
+        pattern: /^\/models(?:\/[^?]*)?(?:\?.*)?$/,
+        handler: async (req, res) => {
+          const url = new URL(req.url || '/', 'http://localhost');
+          let body: Record<string, unknown> | null = null;
+          let raw: Buffer | undefined;
+          if (method === 'POST') {
+            const read = await readBytes(req, modelApi.maxBodyBytes);
+            if (read === null) {
+              sendJson(res, 413, { error: 'Request body too large' });
+              return;
+            }
+            raw = read;
+            try {
+              const parsed = JSON.parse(read.toString('utf-8'));
+              body = parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : null;
+            } catch {
+              body = null;
+            }
+          }
+          const handled = await modelApi.handle({ method, path: url.pathname.slice(MODEL_API_PREFIX.length), query: url.searchParams, body, raw, headers: req.headers }, res);
+          if (!handled) sendJson(res, 404, { error: 'Not found', path: url.pathname });
+        },
+      });
+    }
+  }
+
   // ─── OpenAI-compatible endpoint (gateway.openaiCompat) ───────────────────
   // `model` picks the agent by route (default: the first agent). Earlier messages become
   // the conversation history; system messages are passed along as caller instructions.
@@ -1667,8 +1703,8 @@ function createAgentExecutor(
         autonomous: request?.autonomous ?? false,
         signal: request?.signal ?? new AbortController().signal,
         status: (text) => request?.onStatus?.(text),
-        // By the name the app gave it; the kernel's IDs also carry the plugin's
-        useTool: (name, params) => agentTools.useTool(agentTools.listTools().find((t: { id: string; name: string }) => t.name === name)?.id ?? name, params),
+        // By the name the agent lists it by (`web-search`, its own tool's name); the kernel's IDs are longer
+        useTool: (name, params) => agentTools.useTool(toolIdFor(agentTools.listTools(), name), params),
         model: ({ model, ...rest }) => {
           const named = model ? resolveAgentModel(config, model) : undefined;
           return agentTools.turn({ ...rest, ...(named && { model: named.model, ...(named.provider && { provider: named.provider }) }) });
@@ -2287,6 +2323,20 @@ function parseBody(req: IncomingMessage): Promise<Record<string, unknown>> {
         resolve({});
       }
     });
+  });
+}
+
+/** A request's body as bytes, or null when it's over `limit` */
+function readBytes(req: IncomingMessage, limit: number): Promise<Buffer | null> {
+  return new Promise((resolve) => {
+    const chunks: Buffer[] = [];
+    let size = 0;
+    req.on('data', (chunk: Buffer) => {
+      size += chunk.length;
+      if (size <= limit) chunks.push(chunk);
+    });
+    req.on('end', () => resolve(size > limit ? null : Buffer.concat(chunks)));
+    req.on('error', () => resolve(null));
   });
 }
 
