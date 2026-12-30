@@ -120,9 +120,9 @@ export default defineConfig({
 
   // Write package.json
   const deps: Record<string, string> = {
-    '@kernova/framework': '^2.8.2',
-    '@kernova/core': '^2.8.2',
-    '@kernova/cli': '^1.11.2',
+    '@kernova/framework': '^2.9.0',
+    '@kernova/core': '^2.9.0',
+    '@kernova/cli': '^1.12.0',
   };
 
   if (options.framework === 'next') {

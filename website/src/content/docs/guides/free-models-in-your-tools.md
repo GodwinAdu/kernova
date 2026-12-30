@@ -72,7 +72,7 @@ npx @kernova/cli@latest free
 Or, with the CLI installed (`npm i -g @kernova/cli`), just `kernova free`. You'll see:
 
 ```
-  ◆ K E R N O V A  v1.11.2  ·  free
+  ◆ K E R N O V A  v1.12.0  ·  free
 
   ✓ free     ready in 0.2s  ·  9 free models · profile smart
   ✓ keys     Groq, Google Gemini

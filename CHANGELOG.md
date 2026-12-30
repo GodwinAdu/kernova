@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.9.0] — 2026-12-30
+
+Releases: `@kernova/core` 2.9.0, `@kernova/framework` 2.9.0, `@kernova/cli` 1.12.0, `create-kernova-app` 1.10.0.
+
+The model API can now speak, transcribe and make pictures with the app's own providers, and framework apps can serve it with `gateway.models`. [Upgrading](https://docs-app.kernova.site/versions/upgrading/#from-282-to-290) lists what to check.
+
 ### Added
 
 - **Speech, transcription and images in the model API** (`@kernova/core`): `POST /models/v1/audio/speech`, `/models/v1/audio/transcriptions` and `/models/v1/images/generations`, in OpenAI's format. They use the app's providers that can do each one, free ones included, with fallback. They answer 501 when none can. See [Model API](https://docs-app.kernova.site/guides/gateway/#model-api-the-apps-models-for-other-tools).

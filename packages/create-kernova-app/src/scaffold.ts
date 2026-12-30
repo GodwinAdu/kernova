@@ -172,11 +172,11 @@ export default defineConfig({
 
 function packageJsonTemplate(name: string, framework: string, pm: PackageManager): string {
   const deps: Record<string, string> = {
-    // 2.8.2: `store: false` keeps nothing people write; 2.8.1: memory search, delete and privacy fixes; 2.8.0: chats show what the agent is doing (`status`); 2.7.0: Studio (`s` in kernova dev); 2.6.0: free web search (`web-search`, `web-read`); 2.5.1: chats show errors and fall back to models without tools; 2.5.0: free models
+    // 2.9.0: speech, transcription and images in the model API (`gateway.models`); 2.8.2: `store: false` keeps nothing people write; 2.8.1: memory search, delete and privacy fixes; 2.8.0: chats show what the agent is doing (`status`); 2.7.0: Studio (`s` in kernova dev); 2.6.0: free web search (`web-search`, `web-read`); 2.5.1: chats show errors and fall back to models without tools; 2.5.0: free models
     // (`model: 'free'`); 2.3.0: Agent Skills (the skills/ folder)
-    '@kernova/framework': '^2.8.2',
-    '@kernova/core': '^2.8.2',
-    '@kernova/cli': '^1.11.2',
+    '@kernova/framework': '^2.9.0',
+    '@kernova/core': '^2.9.0',
+    '@kernova/cli': '^1.12.0',
     'pg': '^8.22.0',
   };
 
